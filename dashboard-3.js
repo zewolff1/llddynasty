@@ -2805,7 +2805,7 @@ function lldApvRight(p) {
     const r = [];
     if (O.now) r.push(`<u>NOW</u><b class="now${hl('now')}">${cur ? '#' + cur : 'NR'}</b><span class="av">${avg} avg</span>`);
     if (O.ros) r.push(`<u>ROS</u><b class="${hl('ros').trim()}">${lb(p._rROS)}</b>${df(p._rROS)}`);
-    if (O.dyn) r.push(`<u>DYN</u><b class="${hl('dyn').trim()}">${lb(p._rDYN)}</b>${df(p._rDYN)}`);
+    if (O.dyn && !(window.lldGthOn && window.lldGthOn())) r.push(`<u>DYN</u><b class="${hl('dyn').trim()}">${lb(p._rDYN)}</b>${df(p._rDYN)}`);
     return r.length ? `<div class="apv-r3">${r.join('')}</div>` : '';
 }
 function lldApvContract(p) {
@@ -2851,7 +2851,7 @@ function lldApvSetBtn(p) {
 }
 function lldApvRankLine(p) {
     const O = window._apv.on, cur = lldApvNow(p.pid), lb = r => r ? '#' + r : '\u2013', a = [];
-    if (O.now) a.push(`<b>NOW</b> ${cur ? '#' + cur : 'NR'}`); if (O.ros) a.push(`<b>ROS</b> ${lb(p._rROS)}`); if (O.dyn) a.push(`<b>DYN</b> ${lb(p._rDYN)}`);
+    if (O.now) a.push(`<b>NOW</b> ${cur ? '#' + cur : 'NR'}`); if (O.ros) a.push(`<b>ROS</b> ${lb(p._rROS)}`); if (O.dyn && !(window.lldGthOn && window.lldGthOn())) a.push(`<b>DYN</b> ${lb(p._rDYN)}`);
     return a.join(' \u00B7 ');
 }
 function lldApvCtGloss() {
@@ -3227,7 +3227,7 @@ function lldClrFoot(p) {
     const rk = [];
     if (O.now) rk.push(`<span data-k="now"><u>NOW</u><b class="now">${cur ? '#' + cur : 'NR'}</b></span>`);
     if (O.ros) rk.push(`<span data-k="ros"><u>ROS</u><b>${lb(p._rROS)}</b>${df(p._rROS)}</span>`);
-    if (O.dyn) rk.push(`<span data-k="dyn"><u>DYN</u><b>${lb(p._rDYN)}</b>${df(p._rDYN)}</span>`);
+    if (O.dyn && !(window.lldGthOn && window.lldGthOn())) rk.push(`<span data-k="dyn"><u>DYN</u><b>${lb(p._rDYN)}</b>${df(p._rDYN)}</span>`);
     let bb = '';
     if ((O.bb || O.bu || O.co) && x && x.n >= 3) {
         const bo = Math.round(x.boom / x.n * 100), bu = Math.round(x.bust / x.n * 100), col = x.lab === 'Steady' ? '#22c55e' : x.lab === 'Volatile' ? '#ef4444' : '#f5c542', a = [];
@@ -17046,7 +17046,7 @@ function lldGthLaySave(m) { lldSet(lldGthCapKey(), JSON.stringify(m)); }
 function lldGthInfo(row) {
     const r = $(row); let played = r.hasClass('lld-played');
     let sc = parseFloat(r.find('.lld-pscore b').text()), pj = parseFloat(r.find('.proj-popup-trigger').attr('data-proj'));
-    const pid = String(r.attr('data-pid')), pos = (r.find('.pos-open-menu').first().text() || '').trim().toUpperCase();
+    const pid = String(r.attr('data-pid')), pos = (r.find('.pos-open-menu, [class*="pos-text-"]').first().text() || '').trim().toUpperCase();
     if (lldAdmin() && lldBv('gtp') === '1' && (!(pj > 0) || r.attr('data-gtp'))) { // test mode: made-up projections (and scores for about half the players) so points can be tested with no projections
         let h = 0; for (let i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) % 997;
         pj = ({ QB: 18, RB: 12, WR: 11, TE: 8 }[pos] || 9) + (h % 7); played = h % 2 === 0; sc = played ? Math.round(pj * (0.55 + (h % 10) / 10) * 10) / 10 : NaN;
@@ -17095,6 +17095,7 @@ $(document).on('change', '#gth-wild', function () { lldSet(lldGthWildKey(), this
 // Joker's Wild Card: works out the change to the total and fills the ability card
 // ability effect on one row: a round icon with the label in the details, and the change in points under the projection box
 function lldGthFx(row, ico, label, txt, neg, off) {
+    if (window._gthFxOnly && row !== window._gthFxOnly) return; // free agent preview: only the row being previewed gets an icon
     const r = $(row), im = window._lldGthFxImg; off = off || window._lldGthFxOff; txt = String(txt).replace(/\s*ability\s*$/i, '');
     const fx = `<div class="gth-fx${off ? ' off' : ''}" title="${String(label).replace(/"/g, '')}"><span class="gth-ci${im ? ' pic' : ''}">${im ? `<img src="${im}" alt="" onerror="this.parentNode.classList.remove('pic');this.parentNode.textContent='${ico}'">` : ico}</span><span>${label}</span></div>`;
     const ft = r.find('.lld-clr-f').first(); // the footer line (NOW / boom-bust): the character icons sit at its right end
@@ -17377,6 +17378,27 @@ function lldGthAbil1(box, cc, caps, rs, fit, dp, M, bn) {
     box.innerHTML = `<div class="gth-ab"><div class="h"><b>\uD83E\uDE99 ${ab.name}</b></div><p>${ab.desc}</p><select id="gth-wild">${opts}</select><div class="st">${status}</div></div>`;
     return delta;
 }
+// Free agents: show the same character icons and bonus a player would earn if you added him to the lineup you have now
+function lldGthFaPass() {
+    try {
+        if (!(window.lldGthOn && window.lldGthOn())) return;
+        const L = window._gthLast; if (!L) return;
+        const act = lldGthCharList().filter(c => c.on); if (!act.length) return;
+        const sig = act.map(c => c.id).join(',') + '|' + L.caps.map(i => i.pid).join(',') + '|' + L.rs.map(i => i.pid).join(',') + '|' + (window._lldServedWeek || '');
+        const rows = $('.player-row[data-pid]').filter(function () { return !$(this).closest('#tab-team, #gth-lay').length && this.offsetParent !== null && (this.dataset.gfa !== sig || (this.dataset.gfx === '1' && !this.querySelector('.gth-fx'))); }).toArray().slice(0, 40); if (!rows.length) return;
+        const M = LLD_GTH_CAP.mult, saveNeed = window._gthNeed, savePk = window._gthPk, saveImg = window._lldGthFxImg, hid = document.createElement('div');
+        rows.forEach(r => {
+            r.dataset.gfa = sig; $(r).find('.gth-fxs,.gth-fx,.gth-pj').remove();
+            const i = lldGthInfo(r); if (!/^(QB|RB|WR|TE)$/.test(i.pos) || L.rs.concat(L.caps, L.bn).some(x => x.pid === i.pid)) return; i.row = r;
+            const rs = L.rs.concat([i]), fit = { open: L.fit.open, slot: Object.assign({}, L.fit.slot, { [i.pid]: 'ANY' }) }, dp = Math.min(Math.max(0, LLD_GTH_CAP.base - rs.length) * LLD_GTH_CAP.dep, (M - 1) * 50);
+            window._gthFxOnly = r;
+            act.forEach(c => { try { lldGthAbil1(hid, c.id, L.caps, rs, fit, dp, M, L.bn); } catch (e) { } });
+            window._gthFxOnly = null; r.dataset.gfx = $(r).find('.gth-fx').length ? '1' : '';
+        });
+        window._gthNeed = saveNeed; window._gthPk = savePk; window._lldGthFxImg = saveImg; window._gthFxOnly = null;
+    } catch (e) { window._gthFxOnly = null; }
+}
+setInterval(lldGthFaPass, 1500);
 function lldGthCapRender() {
     const onLineup = $('#subtabs-team .sub-tab-btn.active').text().trim().toLowerCase().replace('manage', 'contracts') === 'lineup';
     if (!lldGthOn() || !onLineup) { if (!lldGthOn()) { $('#gth-lay').remove(); document.body.classList.remove('lld-gth-lay'); } return; }
