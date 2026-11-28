@@ -16805,20 +16805,20 @@ function lldGthOn() { try { return LLD_GTH_LEAGUES.indexOf(String(lid)) >= 0 || 
 window.lldGthOn = lldGthOn;
 
 // ---- Gotham tab bar: Squad / Recruit / Gotham, each with the days it is open (grayed when locked) ----
-// Times are Eastern. Change them in your league config: LLD_CONFIG.gothamWeek = { squad:['Tue 00:00','Thu 20:00'], recruit:['Tue 00:00','Wed 09:00'] }
+// Times are Eastern. Nothing is locked until you add the open times to your league config: LLD_CONFIG.gothamWeek = { squad:['Tue 00:00','Thu 20:00'], recruit:['Tue 00:00','Wed 09:00'] }
 function lldGthNavOn() { return lldGet('lld_gth_nav', '1') === '1'; }
 function lldGthEt() { // minutes since Sunday 00:00, Eastern
     const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()), g = t => (p.find(x => x.type === t) || {}).value;
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')) * 1440 + (+g('hour')) * 60 + (+g('minute'));
 }
 function lldGthWin(a) { const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], f = x => { const m = String(x).split(/[ :]/); return D.indexOf(m[0]) * 1440 + (+m[1]) * 60 + (+m[2] || 0); }; return [f(a[0]), f(a[1])]; }
-function lldGthOpenNow(a) { const w = lldGthWin(a), n = lldGthEt(); return w[0] <= w[1] ? (n >= w[0] && n < w[1]) : (n >= w[0] || n < w[1]); }
+function lldGthOpenNow(a) { if (!a) return true; const w = lldGthWin(a), n = lldGthEt(); return w[0] <= w[1] ? (n >= w[0] && n < w[1]) : (n >= w[0] || n < w[1]); }
 function lldGthNav() {
     try {
         if (!lldGthOn()) return;
-        const W = Object.assign({ squad: ['Tue 00:00', 'Thu 20:00'], recruit: ['Tue 00:00', 'Wed 09:00'] }, (LLD.gothamWeek || {}));
+        const W = Object.assign({ squad: null, recruit: null }, (LLD.gothamWeek || {})); // nothing is locked unless LLD_CONFIG.gothamWeek sets the open times
         const on = lldGthNavOn();
-        const M = { 'tab-team': ['Team', 'Squad', 'Tue–Thu', W.squad], 'tab-players': ['Players', 'Recruit', 'Tue–Wed', W.recruit], 'tab-league': ['League', 'Gotham', 'Always', null] };
+        const M = { 'tab-team': ['Team', 'Squad', W.squad ? 'Tue–Thu' : 'Always', W.squad], 'tab-players': ['Players', 'Recruit', W.recruit ? 'Tue–Wed' : 'Always', W.recruit], 'tab-league': ['League', 'Gotham', 'Always', null] };
         document.body.classList.toggle('lld-gnav', on);
         document.querySelectorAll('.league-tabs .tab-btn').forEach(b => {
             const m = /'(tab-[a-z]+)'/.exec(b.getAttribute('onclick') || ''); const d = m && M[m[1]]; if (!d) return;
@@ -17236,7 +17236,7 @@ function lldGthOppRender() {
     if (view !== 'theirs') { pan.innerHTML = ''; return; }
     const cnt = L.caps.concat(L.rs.filter(i => L.fit.slot[i.pid])), ctx = lldGthCtx(cnt, L.bn);
     if (!ctx) { pan.innerHTML = `<div class="gth-oc"><b>Their squad</b><p>${LLD_GTH_NEEDS}</p></div>`; return; }
-    const W = Object.assign({ squad: ['Tue 00:00', 'Thu 20:00'] }, (LLD.gothamWeek || {})), locked = !lldGthOpenNow(W.squad);
+    const W = Object.assign({ squad: null }, (LLD.gothamWeek || {})), locked = !lldGthOpenNow(W.squad);
     const frz = (lldGthCharList().find(c => c.id === 'mrfreeze') || {}).on, tgv = lldGet(lldGthPkKey('mrfreeze'), '');
     // their best projected lineup (read only); tap a starter to make him a captain and see what changes
     const RO = window._gthRealOpp, M = LLD_GTH_CAP.mult, pool = ((RO && RO.all && RO.all.length) ? RO.all : ctx.opp).slice().sort((a, b) => (b.v - a.v) || ((b.last || 0) - (a.last || 0)));
