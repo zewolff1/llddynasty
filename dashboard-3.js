@@ -11864,7 +11864,7 @@ container.find('#players-loader').remove();
         container.prepend(pendingWaiversHtml);
         if (lldApv() && window._apv.view === 'all') {
             const bad = window._dynBad || [], box = t => `<div style="margin:8px 5px;padding:10px 12px;border-radius:10px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;font-size:calc(11px * var(--ts,1));font-weight:800;">${t}</div>`;
-            if (bad.length) container.append(box(`Can't fetch dynasty projections (${bad.map(k => (window._dynErr || {})[k] || (window._dynErr || {}).y27 || 'no file').join('; ')}).`));
+            if (bad.length && !(window.lldGthOn && window.lldGthOn())) container.append(box(`Can't fetch dynasty projections (${bad.map(k => (window._dynErr || {})[k] || (window._dynErr || {}).y27 || 'no file').join('; ')}).`));
             else if (window._dynNote && window._apv.sort === 'dyn') container.append(`<div style="margin:8px 5px;color:var(--text-dim);font-size:calc(10px * var(--ts,1));font-weight:800;">${window._dynNote}</div>`);
         }
         container.append(outputHtml);
@@ -17382,14 +17382,18 @@ function lldGthAbil1(box, cc, caps, rs, fit, dp, M, bn) {
 function lldGthFaPass() {
     try {
         if (!(window.lldGthOn && window.lldGthOn())) return;
-        const L = window._gthLast; if (!L) return;
-        const act = lldGthCharList().filter(c => c.on); if (!act.length) return;
-        const sig = act.map(c => c.id).join(',') + '|' + L.caps.map(i => i.pid).join(',') + '|' + L.rs.map(i => i.pid).join(',') + '|' + (window._lldServedWeek || '');
+        const test = !!(window._gthTry || (lldAdmin() && lldBv('gtp') === '1'));
+        let L = window._gthLast;
+        if (!L) { try { const S = JSON.parse(localStorage.getItem('lld_gth_lastlu_' + lid + '_' + fid) || 'null'); if (S && S.rs) { const f = a => (a || []).map(x => Object.assign({}, x)); L = { caps: f(S.caps), rs: f(S.rs), bn: f(S.bn) }; L.fit = lldGthFit(L.caps, L.rs); } } catch (e) { } }
+        const act = L ? lldGthCharList().filter(c => c.on) : [];
+        const sig = act.map(c => c.id).join(',') + '|' + (L ? L.caps.map(i => i.pid).join(',') + '|' + L.rs.map(i => i.pid).join(',') : '') + '|' + (window._lldServedWeek || '') + '|' + test;
         const rows = $('.player-row[data-pid]').filter(function () { return !$(this).closest('#tab-team, #gth-lay').length && this.offsetParent !== null && (this.dataset.gfa !== sig || (this.dataset.gfx === '1' && !this.querySelector('.gth-fx'))); }).toArray().slice(0, 40); if (!rows.length) return;
         const M = LLD_GTH_CAP.mult, saveNeed = window._gthNeed, savePk = window._gthPk, saveImg = window._lldGthFxImg, hid = document.createElement('div');
         rows.forEach(r => {
             r.dataset.gfa = sig; $(r).find('.gth-fxs,.gth-fx,.gth-pj').remove();
-            const i = lldGthInfo(r); if (!/^(QB|RB|WR|TE)$/.test(i.pos) || L.rs.concat(L.caps, L.bn).some(x => x.pid === i.pid)) return; i.row = r;
+            const i = lldGthInfo(r); // in test mode this also makes up a projection for the row
+            if (test && i.pj > 0) { let h = 0; const pid = String(i.pid); for (let k = 0; k < pid.length; k++) h = (h * 31 + pid.charCodeAt(k)) % 997; const av = (i.pj * (0.85 + (h % 5) / 20)).toFixed(1); $(r).find('.lld-clr-av').text(av + ' avg'); }
+            if (!L || !/^(QB|RB|WR|TE)$/.test(i.pos) || L.rs.concat(L.caps, L.bn).some(x => x.pid === i.pid)) return; i.row = r;
             const rs = L.rs.concat([i]), fit = { open: L.fit.open, slot: Object.assign({}, L.fit.slot, { [i.pid]: 'ANY' }) }, dp = Math.min(Math.max(0, LLD_GTH_CAP.base - rs.length) * LLD_GTH_CAP.dep, (M - 1) * 50);
             window._gthFxOnly = r;
             act.forEach(c => { try { lldGthAbil1(hid, c.id, L.caps, rs, fit, dp, M, L.bn); } catch (e) { } });
@@ -17445,7 +17449,7 @@ function lldGthCapRender() {
     let bh = document.getElementById('gth-bnh'); if (!bh) { $('#slots-bench').before('<div class="gx-sh" id="gth-bnh"><span>Bench</span><em id="gth-bnn"></em></div>'); }
     $('#gth-bnn').text(bn.length);
     place('slots-bench', bn);
-    window._gthLast = { caps, rs, bn, fit }; try { lldGthOppLoad(); lldGthTryBar(); lldGthOppRender(); } catch (e) { console.warn('gth opp', e); }
+    window._gthLast = { caps, rs, bn, fit }; try { const sl = i => ({ pid: i.pid, name: i.name, pos: i.pos, v: i.v, pj: i.pj, slot: i.slot, night: i.night, ko: i.ko, played: i.played }); localStorage.setItem('lld_gth_lastlu_' + lid + '_' + fid, JSON.stringify({ caps: caps.map(sl), rs: rs.map(sl), bn: bn.map(sl) })); } catch (e) { } try { lldGthOppLoad(); lldGthTryBar(); lldGthOppRender(); } catch (e) { console.warn('gth opp', e); }
     $('#slots-bench .empty-slot').hide();
 }
 function lldGthSheet(pid) {
