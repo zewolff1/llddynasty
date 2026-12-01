@@ -17652,8 +17652,9 @@ function lldBetaHtml() {
         ${LLD_TUNE.map(([title, items], i) => `<div class="lld-ft-p ${i === ftTab ? 'on' : ''}" data-i="${i}">${rows(items)}</div>`).join('')}</div>`;
     return `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);">
         ${(lldGthOn() && lldAdmin()) ? `<div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:10px 0 10px;">Beta features</div>${lab('Gotham test: made-up projections and scores when the league has none (only changes the Gotham points math, nothing is saved)') + onoff('gtp')}` : ''}${lldA2hsHtml()}
-    </div>${lldAdmin() ? `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: yearly awards</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the season awards story from weeks 1 to 14, using the weeks scored so far. Only franchises 0000 and 0001 see this.</div><button type="button" class="lld-hdr-btn" id="lld-yrawards">Play yearly awards</button></div>` : ''}`;
+    </div>${lldAdmin() ? `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: yearly awards</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the season awards story from weeks 1 to 14, using the weeks scored so far. Only franchises 0000 and 0001 see this.</div><button type="button" class="lld-hdr-btn" id="lld-yrawards">Play yearly awards</button> <button type="button" class="lld-hdr-btn" id="lld-yrpage">View full page</button></div>` : ''}`;
 }
+$(document).on('click', '#lld-yrpage', async function () { if (!lldAdmin()) return; const b = $(this).prop('disabled', true).text('Loading...'); try { await lldYearSlides(); lldYearPage(); } catch (e) { console.warn('year page', e); } b.prop('disabled', false).text('View full page'); });
 $(document).on('click', '#lld-yrawards', function () { if (!lldAdmin()) return; try { lldOpenStory('year', 0); } catch (e) { console.warn('year awards', e); } });
 function lldFtFill() {
     const box = document.getElementById('lld-ft-prev'); if (!box || !lldBeta()) return;
@@ -19556,9 +19557,11 @@ async function lldYearSlides() {
     const pl = Object.values(P), byTot = (a, b) => b.tot - a.tot || (b.tot / b.g) - (a.tot / a.g);
     const OFF = ['QB', 'RB', 'WR', 'TE'], DEF = ['DL', 'LB', 'DB'], ps = q => recapNormPos(q.p);
     const rng = `Weeks 1 to ${N}${part ? ' · so far' : ''}`;
+    const PG = []; window._lldYearPg = { year: String(year), rng, list: PG };
     out.push(stSlide('#a16207', '#14100a', `<div class="st-k st-a">LLD DYNASTY</div><div class="st-huge st-a" style="--d:.15s">${lldChatEsc(String(year))}</div><div class="st-h st-a" style="--d:.4s">Season awards</div><div class="st-sub st-a" style="--d:.6s">${rng}</div>`));
     const poy = (title, grp, c1, c2) => {
-        const L = pl.filter(q => grp.indexOf(ps(q)) >= 0).sort(byTot).slice(0, 3); if (!L.length) return;
+        const FULL = pl.filter(q => grp.indexOf(ps(q)) >= 0).sort(byTot), L = FULL.slice(0, 3); if (!L.length) return;
+        PG.push({ title, note: 'Points while in a starting lineup', rows: FULL.slice(0, 10).map(q => ({ p: q.p, fid: q.fid, v: q.tot.toFixed(1), sub: q.g + ' wks · ' + (q.tot / q.g).toFixed(1) + '/g' })) });
         const b = L[0];
         out.push(stSlideTm(b.fid, `<div class="st-k st-a">${title}</div>${stPRow(b.p, b.fid, b.tot.toFixed(1), 0.25)}<div class="st-sub st-a" style="--d:.6s">${b.g} of ${N} weeks in a starting lineup · ${(b.tot / b.g).toFixed(1)} per game</div>${L.length > 1 ? `<div class="st-sub st-a" style="--d:.8s">Runners-up</div>${L.slice(1).map((q, i) => stPRow(q.p, q.fid, q.tot.toFixed(1), 0.95 + i * .15)).join('')}` : ''}`));
     };
@@ -19566,10 +19569,12 @@ async function lldYearSlides() {
     const best = grp => grp.map(g => ({ pos: g, x: pl.filter(q => ps(q) === g).sort(byTot)[0] })).filter(z => z.x);
     const posSlide = (title, grp) => { const B = best(grp); if (B.length) out.push(stSlide('#0f766e', '#07110f', `<div class="st-k st-a">${title}</div>${B.map((z, j) => stPRow(z.x.p, z.x.fid, z.x.tot.toFixed(1), 0.2 + j * .15)).join('')}<div class="st-sub st-a" style="--d:.9s">Points while in a starting lineup</div>`)); };
     posSlide('POSITION AWARDS: OFFENSE', OFF); posSlide('POSITION AWARDS: DEFENSE AND KICKER', DEF.concat(['PK']));
+    OFF.concat(DEF, ['PK']).forEach(g => { const F = pl.filter(q => ps(q) === g).sort(byTot).slice(0, 5); if (F.length) PG.push({ title: g + ' OF THE YEAR', note: 'Points while in a starting lineup', rows: F.map(q => ({ p: q.p, fid: q.fid, v: q.tot.toFixed(1), sub: q.g + ' wks' })) }); });
     // Coach of the Year: points gained on gutsy calls minus points lost on overthinks (only weeks with saved projections)
     const C = {}; let judged = 0;
     weeks.forEach(w => { const S = sums[w]; if (!S || S.noProj) return; judged++; (S.calls || []).forEach(c => { const x = C[c.fid] || (C[c.fid] = { fid: c.fid, up: 0, dn: 0 }); x.up += c.margin; }); (S.overs || []).forEach(c => { const x = C[c.fid] || (C[c.fid] = { fid: c.fid, up: 0, dn: 0 }); x.dn += c.margin; }); });
     const CL = Object.values(C).map(x => Object.assign(x, { net: x.up - x.dn })).sort((a, b) => b.net - a.net);
+    if (CL.length) PG.push({ title: 'COACH OF THE YEAR', note: 'Gutsy-call points minus overthinking points', rows: CL.map(x => ({ fid: x.fid, v: (x.net >= 0 ? '+' : '') + x.net.toFixed(1), sub: '+' + x.up.toFixed(1) + ' gutsy / −' + x.dn.toFixed(1) + ' overthinking' })) });
     if (CL.length) {
         const c = CL[0], f1 = v => (v >= 0 ? '+' : '') + v.toFixed(1);
         out.push(stSlideTm(c.fid, `<div class="st-k st-a">COACH OF THE YEAR</div>${stLogo(c.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(c.fid)}</div>${stNum(c.net, 1, 'gold')}<div class="st-sub st-a" style="--d:.6s">net points from start and sit calls</div><div class="st-sub st-a" style="--d:.7s">${f1(c.up)} from gutsy calls · ${f1(-c.dn)} from overthinking</div>${CL.slice(1, 3).map((t, i) => `<div class="st-row st-a" style="--d:${0.9 + i * .15}s;padding:7px 10px;gap:8px"><span style="width:18px;font-weight:900">${i + 2}</span><img src="${getFranchiseLogoUrl(t.fid)}" onerror="this.style.display='none'" style="width:26px;height:26px;border-radius:50%;object-fit:cover"><b style="flex:1;text-align:left;font-size:calc(13px * var(--ts,1))">${stName(t.fid)}</b><i style="font-size:calc(15px * var(--ts,1))">${f1(t.net)}</i></div>`).join('')}<div class="st-sub st-a" style="--d:1.2s">${judged} of ${weeks.length} weeks had saved projections</div>`));
@@ -19580,6 +19585,7 @@ async function lldYearSlides() {
         if (pw.length >= 3) {
             const a1 = lldAllPlayPct(allScores, pw), a0 = lldAllPlayPct(prev, pw);
             const IL = Object.keys(a1).filter(f => a0[f] !== undefined).map(f => ({ fid: f, now: a1[f], was: a0[f], d: a1[f] - a0[f] })).sort((a, b) => b.d - a.d);
+            if (IL.length) PG.push({ title: 'MOST IMPROVED MANAGER', note: 'All-play win % gained vs the same weeks last season', rows: IL.map(x => ({ fid: x.fid, v: (x.d >= 0 ? '+' : '') + (x.d * 100).toFixed(1), sub: (x.was * 100).toFixed(1) + '% to ' + (x.now * 100).toFixed(1) + '%' })) });
             if (IL.length) {
                 const m = IL[0], pc = v => (v * 100).toFixed(1) + '%', sg = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(1);
                 out.push(stSlideTm(m.fid, `<div class="st-k st-a">MOST IMPROVED MANAGER</div>${stLogo(m.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(m.fid)}</div>${stNum(m.d * 100, 1, 'gold')}<div class="st-sub st-a" style="--d:.6s">points of all-play win % gained</div><div class="st-sub st-a" style="--d:.7s">${pc(m.was)} last season to ${pc(m.now)} this season</div>${IL.slice(1, 3).map((t, i) => `<div class="st-row st-a" style="--d:${0.9 + i * .15}s;padding:7px 10px;gap:8px"><span style="width:18px;font-weight:900">${i + 2}</span><img src="${getFranchiseLogoUrl(t.fid)}" onerror="this.style.display='none'" style="width:26px;height:26px;border-radius:50%;object-fit:cover"><b style="flex:1;text-align:left;font-size:calc(13px * var(--ts,1))">${stName(t.fid)}</b><i style="font-size:calc(15px * var(--ts,1))">${sg(t.d)}</i></div>`).join('')}<div class="st-sub st-a" style="--d:1.2s">Compared over weeks ${pw[0]} to ${pw[pw.length - 1]} of both seasons</div>`));
@@ -19605,6 +19611,7 @@ async function lldYearSlides() {
             const L = Object.keys(nums).map(f => ({ fid: f, v: nums[f] })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
             if (!L.length) { out.push(stSlide(c1, c2, `<div class="st-k st-a">${title}</div><div class="st-h st-a" style="--d:.2s">Nothing to show</div><div class="st-sub st-a" style="--d:.4s">${foot.none}</div>`)); return; }
             const w = L[0];
+            PG.push({ title, note: foot.unit, rows: L.map(x => ({ fid: x.fid, v: x.v.toFixed(foot.dec), p: top && top[x.fid] ? top[x.fid].p : null, sub: top && top[x.fid] ? 'Best: ' + top[x.fid].pts.toFixed(1) + ' pts' : '' })) });
             out.push(stSlideTm(w.fid, `<div class="st-k st-a">${title}</div>${stLogo(w.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(w.fid)}</div>${stNum(w.v, foot.dec, 'gold')}<div class="st-sub st-a" style="--d:.6s">${foot.unit}</div>${top && top[w.fid] ? stPRow(top[w.fid].p, w.fid, top[w.fid].pts.toFixed(1), 0.75) : ''}${L.slice(1, 3).map((t, i) => rowT(i, t, t.v.toFixed(foot.dec))).join('')}<div class="st-sub st-a" style="--d:1.25s">${foot.note}</div>`));
         };
         // Waiver Wire Wizard: starter points from free-agent, waiver and blind-bid pickups, counted only for weeks after the add
@@ -19621,9 +19628,29 @@ async function lldYearSlides() {
         // Busiest GM: adds, waivers and trades from week 1 through the end of the weeks counted
         board('busy', 'BUSIEST GM', '#7c3aed', '#0b0220', mv, null, { dec: 0, unit: 'moves: pickups, waivers and trades', note: 'Counted from week 1 on. Trades count for both teams.', none: 'No moves found.' });
     } catch (e) { console.warn('transaction awards', e); }
-    out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(String(year))} awards</div><div class="st-sub st-a" style="--d:.4s">${rng}</div>`));
+    out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(String(year))} awards</div><div class="st-sub st-a" style="--d:.4s">${rng}</div><button type="button" class="st-cta st-a lld-yr-open" style="--d:.6s">See every team</button>`));
     return out;
 }
+function lldYearPage() {
+    const D = window._lldYearPg; if (!D) return;
+    $('#lld-yr-page').remove();
+    const card = a => `<div style="background:rgba(255,255,255,0.02); border:1px solid var(--card-border); border-radius:10px; padding:12px; margin-bottom:10px;">
+        <div style="margin-bottom:8px;"><div style="font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; letter-spacing:1px;">${lldChatEsc(a.title)}</div><div style="font-size:calc(9px * var(--ts,1)); font-weight:700; color:var(--text-dim); margin-top:2px;">${lldChatEsc(a.note || '')}</div></div>
+        ${a.rows.map((r, i) => `<div style="display:flex; align-items:center; gap:8px; padding:6px 0; border-top:${i ? '1px solid rgba(255,255,255,0.05)' : 'none'};">
+            <span style="width:22px; font-size:calc(11px * var(--ts,1)); font-weight:900; color:${i === 0 ? '#f59e0b' : 'var(--text-dim)'}; text-align:center; flex-shrink:0;">${i + 1}</span>
+            ${r.p ? recapHeadshot(r.p.pid, 34) : `<img src="${getFranchiseLogoUrl(r.fid)}" onerror="this.style.display='none'" style="width:30px; height:30px; border-radius:50%; object-fit:cover; flex-shrink:0;">`}
+            <div style="flex:1; min-width:0;"><div style="font-size:calc(12px * var(--ts,1)); font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.p ? lldChatEsc(r.p.name) : lldChatEsc(leagueFranchises[r.fid] || r.fid)}</div>
+            <div style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.p ? lldChatEsc(leagueFranchises[r.fid] || r.fid) + (r.sub ? ' · ' + lldChatEsc(r.sub) : '') : lldChatEsc(r.sub || '')}</div></div>
+            <b style="font-size:calc(13px * var(--ts,1)); font-variant-numeric:tabular-nums; flex-shrink:0;">${lldChatEsc(r.v)}</b>
+        </div>`).join('')}</div>`;
+    $('body').append(`<div id="lld-yr-page" style="position:fixed; inset:0; z-index:100000; background:var(--page-bg, #0f172a); overflow-y:auto; -webkit-overflow-scrolling:touch;">
+        <div style="position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--page-bg, #0f172a); border-bottom:1px solid var(--card-border); z-index:1;">
+            <div><div style="font-size:calc(14px * var(--ts,1)); font-weight:900;">${lldChatEsc(D.year)} Season Awards</div><div style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:700;">${lldChatEsc(D.rng)}</div></div>
+            <button type="button" id="lld-yr-close" style="padding:8px 14px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">Close</button>
+        </div>
+        <div style="max-width:640px; margin:0 auto; padding:14px 16px 40px;">${D.list.map(card).join('')}</div></div>`);
+}
+$(document).on('click', '#lld-yr-close', function () { $('#lld-yr-page').remove(); });
 async function lldStorySlides(kind, wk, idx) {
     if (kind === 'month') return lldMonthSlides(idx);
     if (kind === 'year') return lldYearSlides();
@@ -20070,6 +20097,7 @@ $(document).on('pointerdown', '#lld-story .st-zl, #lld-story .st-zr', function (
 $(document).on('pointerup pointercancel pointerleave', '#lld-story .st-zl, #lld-story .st-zr', function () { clearTimeout(window._stHold); if (LLD_ST.pause) { LLD_ST.pause = false; $('#lld-story').removeClass('paused'); setTimeout(() => { window._stHeld = false; }, 50); } });
 $(document).on('click', '#lld-story .st-zl, #lld-story .st-zr', function (e) { if (window._stHeld) { e.stopImmediatePropagation(); } });
 $(document).on('click', '#lld-story .st-cta', function () {
+    if ($(this).hasClass('lld-yr-open')) { stClose(); lldYearPage(); return; }
     const k = $(this).data('kind'), w = parseInt($(this).data('wk'), 10), st = window._recapState;
     if (LLD_ST.popup) { stClose(); openMatchupPreview(); return; } // started from the Scores tab: finish on its preview popup
     stClose(); if (k === 'month') { st.view = 'month'; st.month = String($(this).data('mo') || ''); } else if (k === 'recap') { st.view = 'week'; st.wk = w; } else { st.view = 'preview'; st.pwk = w; }
