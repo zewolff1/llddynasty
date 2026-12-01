@@ -19506,6 +19506,22 @@ async function lldMonthSlides(key) {
     out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(cur.label)} recap</div><button type="button" class="st-cta st-a" style="--d:.5s" data-kind="month" data-wk="0" data-mo="${cur.key}">Open the full month</button>`));
     return out;
 }
+// {week: {fid: score}} for any season of this league (not cached into the current-season cache)
+async function lldWeekScoresFor(yr) {
+    const out = {};
+    try {
+        const res = await fetch(`${MFL_ORIGIN}/${yr}/export?TYPE=schedule&L=${lid}&JSON=1`, { credentials: 'include', cache: 'no-store' });
+        const data = await res.json(), asArr = v => (Array.isArray(v) ? v : (v ? [v] : []));
+        asArr(data?.schedule?.weeklySchedule).forEach(w => { const wk = parseInt(w.week, 10); asArr(w.matchup).forEach(m => asArr(m.franchise).forEach(f => { const sc = parseFloat(f.score); if (!isNaN(sc) && sc > 0) { out[wk] = out[wk] || {}; out[wk][String(f.id).padStart(4, '0')] = sc; } })); });
+    } catch (e) { console.warn('scores for ' + yr, e); }
+    return out;
+}
+// all-play win % per team over the given weeks (every team against every other team, every week; ties count half)
+function lldAllPlayPct(sc, weeks) {
+    const W = {}, G = {};
+    weeks.forEach(w => { const m = sc[w]; if (!m) return; const ids = Object.keys(m); ids.forEach(a => { ids.forEach(b => { if (a === b) return; G[a] = (G[a] || 0) + 1; W[a] = (W[a] || 0) + (m[a] > m[b] ? 1 : m[a] === m[b] ? 0.5 : 0); }); }); });
+    const o = {}; Object.keys(G).forEach(f => { o[f] = G[f] ? W[f] / G[f] : 0; }); return o;
+}
 // ===== YEARLY AWARDS (beta, 0000/0001): weeks 1 to 14 only, whatever has been scored so far =====
 async function lldYearSlides() {
     const out = [], allScores = await fetchAllWeekScores();
@@ -19538,6 +19554,18 @@ async function lldYearSlides() {
         const c = CL[0], f1 = v => (v >= 0 ? '+' : '') + v.toFixed(1);
         out.push(stSlideTm(c.fid, `<div class="st-k st-a">COACH OF THE YEAR</div>${stLogo(c.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(c.fid)}</div>${stNum(c.net, 1, 'gold')}<div class="st-sub st-a" style="--d:.6s">net points from start and sit calls</div><div class="st-sub st-a" style="--d:.7s">${f1(c.up)} from gutsy calls · ${f1(-c.dn)} from overthinking</div>${CL.slice(1, 3).map((t, i) => `<div class="st-row st-a" style="--d:${0.9 + i * .15}s;padding:7px 10px;gap:8px"><span style="width:18px;font-weight:900">${i + 2}</span><img src="${getFranchiseLogoUrl(t.fid)}" onerror="this.style.display='none'" style="width:26px;height:26px;border-radius:50%;object-fit:cover"><b style="flex:1;text-align:left;font-size:calc(13px * var(--ts,1))">${stName(t.fid)}</b><i style="font-size:calc(15px * var(--ts,1))">${f1(t.net)}</i></div>`).join('')}<div class="st-sub st-a" style="--d:1.2s">${judged} of ${weeks.length} weeks had saved projections</div>`));
     } else out.push(stSlide('#7c3aed', '#0b0220', `<div class="st-k st-a">COACH OF THE YEAR</div><div class="st-h st-a" style="--d:.2s">No start and sit data</div><div class="st-sub st-a" style="--d:.4s">MFL has no saved projections for these weeks, so the calls can't be judged.</div>`));
+    // Most Improved Manager: biggest jump in all-play win % compared with the same weeks last season
+    try {
+        const prev = await lldWeekScoresFor(parseInt(year, 10) - 1), pw = weeks.filter(w => prev[w]);
+        if (pw.length >= 3) {
+            const a1 = lldAllPlayPct(allScores, pw), a0 = lldAllPlayPct(prev, pw);
+            const IL = Object.keys(a1).filter(f => a0[f] !== undefined).map(f => ({ fid: f, now: a1[f], was: a0[f], d: a1[f] - a0[f] })).sort((a, b) => b.d - a.d);
+            if (IL.length) {
+                const m = IL[0], pc = v => (v * 100).toFixed(1) + '%', sg = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(1);
+                out.push(stSlideTm(m.fid, `<div class="st-k st-a">MOST IMPROVED MANAGER</div>${stLogo(m.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(m.fid)}</div>${stNum(m.d * 100, 1, 'gold')}<div class="st-sub st-a" style="--d:.6s">points of all-play win % gained</div><div class="st-sub st-a" style="--d:.7s">${pc(m.was)} last season to ${pc(m.now)} this season</div>${IL.slice(1, 3).map((t, i) => `<div class="st-row st-a" style="--d:${0.9 + i * .15}s;padding:7px 10px;gap:8px"><span style="width:18px;font-weight:900">${i + 2}</span><img src="${getFranchiseLogoUrl(t.fid)}" onerror="this.style.display='none'" style="width:26px;height:26px;border-radius:50%;object-fit:cover"><b style="flex:1;text-align:left;font-size:calc(13px * var(--ts,1))">${stName(t.fid)}</b><i style="font-size:calc(15px * var(--ts,1))">${sg(t.d)}</i></div>`).join('')}<div class="st-sub st-a" style="--d:1.2s">Compared over weeks ${pw[0]} to ${pw[pw.length - 1]} of both seasons</div>`));
+            }
+        } else out.push(stSlide('#0369a1', '#02101c', `<div class="st-k st-a">MOST IMPROVED MANAGER</div><div class="st-h st-a" style="--d:.2s">No last-season scores</div><div class="st-sub st-a" style="--d:.4s">MFL has no scores for ${parseInt(year, 10) - 1} to compare against.</div>`));
+    } catch (e) { console.warn('most improved', e); }
     out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(String(year))} awards</div><div class="st-sub st-a" style="--d:.4s">${rng}</div>`));
     return out;
 }
