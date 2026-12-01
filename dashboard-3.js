@@ -722,6 +722,7 @@ function lldChatPostHtml(it, ctx) {
     return `<button type="button" class="cm-row cm-pc" data-tid="${lldChatEsc(it.id)}"><img class="cm-av" src="${lldChatEsc(ctx.av(it.fid))}" alt=""><span class="cm-mid"><span class="cm-who2">${lldChatEsc(who)}<i>${lldChatClock(it.ms)}</i></span><span class="cm-sub">💬 ${lldChatEsc(it.subject || '(no subject)')}</span>${prev ? `<span class="cm-prev">${lldChatEsc(prev)}</span>` : ''}</span>${it.replies ? `<span class="cm-cnt">${it.replies}</span>` : ''}</button>`;
 }
 function lldChatDigestHtml(it) {
+    if (it.type === 'month') return `<button type="button" class="cm-rc" data-dk="month" data-mk="${lldChatEsc(it.mk)}" data-wk="${it.wk}" style="--rc:#facc15"><span class="rc-ic">🏆</span><span class="rc-mid"><span class="rc-t">${lldChatEsc(it.label)} Recap</span><span class="rc-s">Player of the month, best at each position and the standings</span><span class="rc-time">${lldChatClock(it.ms)}</span></span><span class="rc-go">Read</span></button>`;
     const rc = it.type === 'recap';
     return `<button type="button" class="cm-rc" data-dk="${it.type}" data-wk="${it.wk}" style="--rc:${rc ? '#facc15' : '#38bdf8'}"><span class="rc-ic">${rc ? '🏆' : '🔭'}</span><span class="rc-mid"><span class="rc-t">Week ${it.wk} ${rc ? 'Recap' : 'Preview'}</span><span class="rc-s">${rc ? 'Awards, players of the week, upsets and more' : 'Projected scores and win odds for every matchup'}</span><span class="rc-time">${lldChatClock(it.ms)}</span></span><span class="rc-go">${rc ? 'Read' : 'Preview'}</span></button>`;
 }
@@ -25595,7 +25596,7 @@ async function lldDigestItems() {
     const q = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(k0)).forEach(x => { q[x.type] = parseInt(x.value, 10); });
     const kd = new Date(Date.UTC(q.year, q.month - 1, q.day)); // the kickoff's calendar day in Eastern time
     { let off = 4 - kd.getUTCDay(); if (off > 3) off -= 7; else if (off < -3) off += 7; kd.setUTCDate(kd.getUTCDate() + off); } // the Thursday of opening week, even when the opener is a Wednesday or Sunday game
-    const now = Date.now(), out = [];
+    const now = Date.now(), out = [], rmOf = {};
     for (let w = 1; w <= 18; w++) {
         const th = new Date(kd); th.setUTCDate(th.getUTCDate() + 7 * (w - 1));
         const tu = new Date(th); tu.setUTCDate(tu.getUTCDate() + 5);
@@ -25603,13 +25604,21 @@ async function lldDigestItems() {
         const rm = lldEtMs(tu.getUTCFullYear(), tu.getUTCMonth(), tu.getUTCDate(), 11, 0);  // Tuesday 11:00 AM ET
         if (pm <= now) out.push({ kind: 'digest', type: 'preview', wk: w, ms: pm });
         if (rm <= now) out.push({ kind: 'digest', type: 'recap', wk: w, ms: rm });
+        rmOf[w] = rm;
     }
+    // monthly recap cards: a month shows once it is over (the Tuesday recap after its last week); no December card
+    const mo = [];
+    try {
+        const sc = await fetchAllWeekScores(), wks = Object.keys(sc).map(Number).sort((a, b) => a - b);
+        recapMonths(wks).forEach(m => { const lw = Math.max.apply(0, m.weeks), ms = rmOf[lw]; if (ms && ms <= now && String(m.key) < (String(year) + '-12')) mo.push({ kind: 'digest', type: 'month', mk: m.key, label: m.label, wk: lw, ms }); });
+    } catch (e) { console.warn('month digests', e); }
     const last = t => out.filter(x => x.type === t).slice(-2);
-    return last('preview').concat(last('recap'));
+    return last('preview').concat(last('recap'), mo.slice(-1));
 }
 $(document).on('click', '#lld-chat .cm-rc', function () {
     const t = $(this).data('dk'), w = parseInt($(this).data('wk'), 10);
     lldChatClose();
+    if (t === 'month') { lldOpenStory('month', 0, String($(this).data('mk'))); return; }
     lldOpenStory(t === 'recap' ? 'recap' : 'preview', w); // plays the animation; its last slide opens the full page
 });
 
@@ -25674,6 +25683,7 @@ function lldChatTweetHtml(it, ctx) {
     }
     if (it.kind === 'digest') {
         const r = lldTwRep('recap'), rc = it.type === 'recap';
+        if (it.type === 'month') return lldTwPost(r.av, r.name, r.handle, it.ms, `<div class="tw-txt"><b>${lldChatEsc(String(it.label).toUpperCase())} RECAP:</b> Player of the month, the best at every position and the month's standings.</div><div class="tw-emb tw-play"><span>Full monthly recap story</span><button type="button" class="cm-rc tw-pb" data-dk="month" data-mk="${lldChatEsc(it.mk)}" data-wk="${it.wk}">▶ Play</button></div>`);
         return lldTwPost(r.av, r.name, r.handle, it.ms, `<div class="tw-txt"><b>WEEK ${it.wk} ${rc ? 'RECAP' : 'PREVIEW'}:</b> ${rc ? 'Awards, players of the week, upsets and the standings shake-up.' : 'Projected scores, win odds, X-factors and lineup alerts for every matchup.'}</div><div class="tw-emb tw-play"><span>${rc ? 'Full recap story' : 'Full preview story'}</span><button type="button" class="cm-rc tw-pb" data-dk="${it.type}" data-wk="${it.wk}">▶ Play</button></div>`);
     }
     const A = lldChatEsc(ctx.nm(it.fid)), B = it.fid2 ? lldChatEsc(ctx.nm(it.fid2)) : '';
