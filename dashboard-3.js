@@ -19522,6 +19522,26 @@ function lldAllPlayPct(sc, weeks) {
     weeks.forEach(w => { const m = sc[w]; if (!m) return; const ids = Object.keys(m); ids.forEach(a => { ids.forEach(b => { if (a === b) return; G[a] = (G[a] || 0) + 1; W[a] = (W[a] || 0) + (m[a] > m[b] ? 1 : m[a] === m[b] ? 0.5 : 0); }); }); });
     const o = {}; Object.keys(G).forEach(f => { o[f] = G[f] ? W[f] / G[f] : 0; }); return o;
 }
+// Thursday 1:30 PM ET that opens each NFL week (ms), index = week number; used to place transactions before or after a week
+async function lldWeekStarts() {
+    const k0 = await lldFirstKickoff(), o = {}; if (!k0) return o;
+    const q = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(k0)).forEach(x => { q[x.type] = parseInt(x.value, 10); });
+    const kd = new Date(Date.UTC(q.year, q.month - 1, q.day));
+    { let off = 4 - kd.getUTCDay(); if (off > 3) off -= 7; else if (off < -3) off += 7; kd.setUTCDate(kd.getUTCDate() + off); }
+    for (let w = 1; w <= 19; w++) { const th = new Date(kd); th.setUTCDate(th.getUTCDate() + 7 * (w - 1)); o[w] = lldEtMs(th.getUTCFullYear(), th.getUTCMonth(), th.getUTCDate(), 0, 0); }
+    return o;
+}
+async function lldYearTx() {
+    try { const r = await fetch(`${MFL_ORIGIN}/${year}/export?TYPE=transactions&L=${lid}&COUNT=3000&JSON=1`, { credentials: 'include', cache: 'no-store' }); const d = await r.json(); return [].concat((d && d.transactions && d.transactions.transaction) || []); } catch (e) { return []; }
+}
+async function lldYearSalaries() {
+    const by = {}, sal = {};
+    try {
+        const r = await fetch(`${MFL_ORIGIN}/${year}/export?TYPE=rosters&L=${lid}&JSON=1`, { credentials: 'include', cache: 'no-store' }), d = await r.json();
+        [].concat((d && d.rosters && d.rosters.franchise) || []).forEach(f => { const id = String(f.id).padStart(4, '0'); let tot = 0; [].concat(f.player || []).forEach(p => { const v = parseFloat(p.salary) || 0; sal[String(p.id)] = v; tot += v; }); by[id] = tot; });
+    } catch (e) { }
+    return { by, sal };
+}
 // ===== YEARLY AWARDS (beta, 0000/0001): weeks 1 to 14 only, whatever has been scored so far =====
 async function lldYearSlides() {
     const out = [], allScores = await fetchAllWeekScores();
@@ -19566,6 +19586,41 @@ async function lldYearSlides() {
             }
         } else out.push(stSlide('#0369a1', '#02101c', `<div class="st-k st-a">MOST IMPROVED MANAGER</div><div class="st-h st-a" style="--d:.2s">No last-season scores</div><div class="st-sub st-a" style="--d:.4s">MFL has no scores for ${parseInt(year, 10) - 1} to compare against.</div>`));
     } catch (e) { console.warn('most improved', e); }
+    // Transaction awards: Waiver Wire Wizard, Auction Shark, Moneyball, Busiest GM
+    try {
+        const [tx, WS, SS] = await Promise.all([lldYearTx(), lldWeekStarts(), lldYearSalaries()]);
+        const entries = []; weeks.forEach(wk => { const seen = new Set(); (byWk[wk] || []).forEach(m => { if (!(m.t1.score > 0 || m.t2.score > 0)) return; [m.t1, m.t2].forEach(t => { if (seen.has(t.fid)) return; seen.add(t.fid); t.roster.forEach(p => { if (p.isStarter) entries.push({ wk, fid: t.fid, pid: String(p.pid), p, sc: p.score }); }); }); }); });
+        const ids = s0 => String(s0 || '').split(',').map(x => x.split('_')[0].trim()).filter(x => /^\d+$/.test(x));
+        const ms = t => (parseInt(t.timestamp, 10) || 0) * 1000, F4 = f => String(f || '').padStart(4, '0');
+        const fa = [], au = [], mv = {};
+        const w1 = WS[1] || 0, wEnd = WS[N + 1] || Date.now();
+        tx.forEach(t => {
+            const ty = String(t.type || ''), f = F4(t.franchise), add = ids(String(t.transaction || '').split('|')[0]);
+            if (/^(FREE_AGENT|WAIVER|BBID_WAIVER)$/.test(ty)) { add.forEach(pid => fa.push({ fid: f, pid, ms: ms(t) })); }
+            if (ty === 'AUCTION_WON' && ms(t) < w1) add.forEach(pid => au.push({ fid: f, pid, ms: ms(t) }));
+            if (/^(FREE_AGENT|WAIVER|BBID_WAIVER|TRADE)$/.test(ty) && ms(t) >= w1 && ms(t) < wEnd) { mv[f] = (mv[f] || 0) + 1; if (ty === 'TRADE' && t.franchise2) { const g = F4(t.franchise2); mv[g] = (mv[g] || 0) + 1; } }
+        });
+        const rowT = (n, t, right) => `<div class="st-row st-a" style="--d:${0.9 + n * .15}s;padding:7px 10px;gap:8px"><span style="width:18px;font-weight:900">${n + 2}</span><img src="${getFranchiseLogoUrl(t.fid)}" onerror="this.style.display='none'" style="width:26px;height:26px;border-radius:50%;object-fit:cover"><b style="flex:1;text-align:left;font-size:calc(13px * var(--ts,1))">${stName(t.fid)}</b><i style="font-size:calc(15px * var(--ts,1))">${right}</i></div>`;
+        const board = (key, title, c1, c2, nums, top, foot) => {
+            const L = Object.keys(nums).map(f => ({ fid: f, v: nums[f] })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+            if (!L.length) { out.push(stSlide(c1, c2, `<div class="st-k st-a">${title}</div><div class="st-h st-a" style="--d:.2s">Nothing to show</div><div class="st-sub st-a" style="--d:.4s">${foot.none}</div>`)); return; }
+            const w = L[0];
+            out.push(stSlideTm(w.fid, `<div class="st-k st-a">${title}</div>${stLogo(w.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(w.fid)}</div>${stNum(w.v, foot.dec, 'gold')}<div class="st-sub st-a" style="--d:.6s">${foot.unit}</div>${top && top[w.fid] ? stPRow(top[w.fid].p, w.fid, top[w.fid].pts.toFixed(1), 0.75) : ''}${L.slice(1, 3).map((t, i) => rowT(i, t, t.v.toFixed(foot.dec))).join('')}<div class="st-sub st-a" style="--d:1.25s">${foot.note}</div>`));
+        };
+        // Waiver Wire Wizard: starter points from free-agent, waiver and blind-bid pickups, counted only for weeks after the add
+        { const sc = {}, top = {}; entries.forEach(e => { if (!fa.some(a => a.fid === e.fid && a.pid === e.pid && a.ms < (WS[e.wk] || 0))) return; sc[e.fid] = (sc[e.fid] || 0) + e.sc; const k = e.fid + '|' + e.pid; top[k] = top[k] || { fid: e.fid, p: e.p, pts: 0 }; top[k].pts += e.sc; });
+          const best = {}; Object.values(top).forEach(x => { if (!best[x.fid] || x.pts > best[x.fid].pts) best[x.fid] = x; });
+          board('wiz', 'WAIVER WIRE WIZARD', '#15803d', '#03120a', sc, best, { dec: 1, unit: 'starter points from free-agent and waiver pickups', note: 'Counts only weeks after the add. Best pickup shown.', none: 'No pickups started for any team.' }); }
+        // Auction Shark: starter points from players won in the offseason auction
+        { const sc = {}, top = {}; entries.forEach(e => { if (!au.some(a => a.fid === e.fid && a.pid === e.pid)) return; sc[e.fid] = (sc[e.fid] || 0) + e.sc; const k = e.fid + '|' + e.pid; top[k] = top[k] || { fid: e.fid, p: e.p, pts: 0 }; top[k].pts += e.sc; });
+          const best = {}; Object.values(top).forEach(x => { if (!best[x.fid] || x.pts > best[x.fid].pts) best[x.fid] = x; });
+          board('shark', 'AUCTION SHARK', '#0369a1', '#02101c', sc, best, { dec: 1, unit: 'starter points from offseason auction wins', note: 'Best auction win shown.', none: 'No auction wins found in the transaction log before week 1.' }); }
+        // Moneyball: starter points for every $1M of roster salary
+        { const pts = {}; entries.forEach(e => { pts[e.fid] = (pts[e.fid] || 0) + e.sc; }); const nums = {}; Object.keys(pts).forEach(f => { if (SS.by[f] > 0) nums[f] = pts[f] / SS.by[f]; });
+          board('money', 'MONEYBALL', '#a16207', '#14100a', nums, null, { dec: 1, unit: 'starter points per $1M of salary', note: 'Uses each roster’s salary as it stands now.', none: 'No salary data found.' }); }
+        // Busiest GM: adds, waivers and trades from week 1 through the end of the weeks counted
+        board('busy', 'BUSIEST GM', '#7c3aed', '#0b0220', mv, null, { dec: 0, unit: 'moves: pickups, waivers and trades', note: 'Counted from week 1 on. Trades count for both teams.', none: 'No moves found.' });
+    } catch (e) { console.warn('transaction awards', e); }
     out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(String(year))} awards</div><div class="st-sub st-a" style="--d:.4s">${rng}</div>`));
     return out;
 }
