@@ -124,7 +124,8 @@ function lldSeasonNow(d) {
     d = d || new Date();
     const m = d.getMonth() + 1, day = d.getDate(), md = m * 100 + day;
     if (md >= 1024 && md <= 1101) return 'season_halloween';
-    if (md >= 1115 && md <= 1201) return 'season_thanksgiving';
+    if (md >= 1115 && md <= 1129) return 'season_thanksgiving';
+    if (md >= 1130 && md <= 1201) return 'tundra';
     if (md >= 1202 && md <= 1231) return 'season_christmas';
     if (md >= 901 && md <= 1114) return 'season_fall';
     if (md >= 101 && md <= 228) return 'tundra';
