@@ -19538,7 +19538,7 @@ async function lldYearSalaries() {
     const by = {}, sal = {};
     try {
         const r = await fetch(`${MFL_ORIGIN}/${year}/export?TYPE=rosters&L=${lid}&JSON=1`, { credentials: 'include', cache: 'no-store' }), d = await r.json();
-        [].concat((d && d.rosters && d.rosters.franchise) || []).forEach(f => { const id = String(f.id).padStart(4, '0'); let tot = 0; [].concat(f.player || []).forEach(p => { const v = parseFloat(p.salary) || 0; sal[String(p.id)] = v; tot += v; }); by[id] = tot; });
+        [].concat((d && d.rosters && d.rosters.franchise) || []).forEach(f => { const id = String(f.id).padStart(4, '0'); let tot = 0; [].concat(f.player || []).forEach(p => { let v = parseFloat(p.salary) || 0; if (v >= 1000) v /= 1e6; /* MFL's export gives dollars; the dashboard talks in $M */ sal[String(p.id)] = v; tot += v; }); by[id] = tot; });
     } catch (e) { }
     return { by, sal };
 }
