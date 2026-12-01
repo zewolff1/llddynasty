@@ -17650,9 +17650,10 @@ function lldBetaHtml() {
         <div class="lld-ft-tabs">${LLD_TUNE.map(([title], i) => `<button type="button" class="lld-ft-tab ${i === ftTab ? 'on' : ''}" data-i="${i}">${title.replace('Team logo watermark', 'Watermark').replace('Right side numbers', 'Numbers').replace('Player row', 'Row')}</button>`).join('')}</div>
         ${LLD_TUNE.map(([title, items], i) => `<div class="lld-ft-p ${i === ftTab ? 'on' : ''}" data-i="${i}">${rows(items)}</div>`).join('')}</div>`;
     return `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);">
-        ${(lldGthOn() && lldAdmin()) ? `<div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:10px 0 10px;">Beta features</div>${lab('Gotham test: made-up projections and scores when the league has none (only changes the Gotham points math, nothing is saved)') + onoff('gtp')}` : ''}${lldA2hsHtml()}
+        ${(lldGthOn() && lldAdmin()) ? `<div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:10px 0 10px;">Beta features</div>${lab('Gotham test: made-up projections and scores when the league has none (only changes the Gotham points math, nothing is saved)') + onoff('gtp')}` : ''}${lldA2hsHtml()}${lldAdmin() ? `<div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:14px 0 6px;">Yearly awards (beta)</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the season awards story from weeks 1 to 14, using the weeks scored so far. Only franchises 0000 and 0001 see this.</div><button type="button" class="lld-hdr-btn" id="lld-yrawards">Play yearly awards</button>` : ''}
     </div>`;
 }
+$(document).on('click', '#lld-yrawards', function () { if (!lldAdmin()) return; try { lldOpenStory('year', 0); } catch (e) { console.warn('year awards', e); } });
 function lldFtFill() {
     const box = document.getElementById('lld-ft-prev'); if (!box || !lldBeta()) return;
     let html = '';
@@ -19504,8 +19505,44 @@ async function lldMonthSlides(key) {
     out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(cur.label)} recap</div><button type="button" class="st-cta st-a" style="--d:.5s" data-kind="month" data-wk="0" data-mo="${cur.key}">Open the full month</button>`));
     return out;
 }
+// ===== YEARLY AWARDS (beta, 0000/0001): weeks 1 to 14 only, whatever has been scored so far =====
+async function lldYearSlides() {
+    const out = [], allScores = await fetchAllWeekScores();
+    const all = Object.keys(allScores).map(Number).sort((a, b) => a - b), latest = all.length ? all[all.length - 1] : 0, weeks = all.filter(w => w <= 14);
+    if (!weeks.length) return [stSlide('#334155', '#020617', `<div class="st-h st-a">No completed weeks yet</div>`)];
+    const N = weeks[weeks.length - 1], part = N < 14;
+    const byWk = {}, sums = {};
+    for (let i = 0; i < weeks.length; i += 3) await Promise.all(weeks.slice(i, i + 3).map(async w => { byWk[w] = await fetchRecapWeek(w, w < latest); sums[w] = await getRecapSummary(w, allScores, latest); }));
+    // starters only: a player's points count only for weeks he was in a starting lineup
+    const P = {};
+    weeks.forEach(wk => { const seen = new Set(); (byWk[wk] || []).forEach(m => { if (!(m.t1.score > 0 || m.t2.score > 0)) return; [m.t1, m.t2].forEach(t => { if (seen.has(t.fid)) return; seen.add(t.fid); t.roster.forEach(p => { if (!p.isStarter) return; const q = P[p.pid] || (P[p.pid] = { p, fid: t.fid, tot: 0, g: 0 }); q.tot += p.score; q.g++; q.fid = t.fid; }); }); }); });
+    const pl = Object.values(P), byTot = (a, b) => b.tot - a.tot || (b.tot / b.g) - (a.tot / a.g);
+    const OFF = ['QB', 'RB', 'WR', 'TE'], DEF = ['DL', 'LB', 'DB'], ps = q => recapNormPos(q.p);
+    const rng = `Weeks 1 to ${N}${part ? ' · so far' : ''}`;
+    out.push(stSlide('#a16207', '#14100a', `<div class="st-k st-a">LLD DYNASTY</div><div class="st-huge st-a" style="--d:.15s">${lldChatEsc(String(year))}</div><div class="st-h st-a" style="--d:.4s">Season awards</div><div class="st-sub st-a" style="--d:.6s">${rng}</div>`));
+    const poy = (title, grp, c1, c2) => {
+        const L = pl.filter(q => grp.indexOf(ps(q)) >= 0).sort(byTot).slice(0, 3); if (!L.length) return;
+        const b = L[0];
+        out.push(stSlideTm(b.fid, `<div class="st-k st-a">${title}</div>${stPRow(b.p, b.fid, b.tot.toFixed(1), 0.25)}<div class="st-sub st-a" style="--d:.6s">${b.g} of ${N} weeks in a starting lineup · ${(b.tot / b.g).toFixed(1)} per game</div>${L.length > 1 ? `<div class="st-sub st-a" style="--d:.8s">Runners-up</div>${L.slice(1).map((q, i) => stPRow(q.p, q.fid, q.tot.toFixed(1), 0.95 + i * .15)).join('')}` : ''}`));
+    };
+    poy('OFFENSIVE PLAYER OF THE YEAR', OFF); poy('DEFENSIVE PLAYER OF THE YEAR', DEF);
+    const best = grp => grp.map(g => ({ pos: g, x: pl.filter(q => ps(q) === g).sort(byTot)[0] })).filter(z => z.x);
+    const posSlide = (title, grp) => { const B = best(grp); if (B.length) out.push(stSlide('#0f766e', '#07110f', `<div class="st-k st-a">${title}</div>${B.map((z, j) => stPRow(z.x.p, z.x.fid, z.x.tot.toFixed(1), 0.2 + j * .15)).join('')}<div class="st-sub st-a" style="--d:.9s">Points while in a starting lineup</div>`)); };
+    posSlide('POSITION AWARDS: OFFENSE', OFF); posSlide('POSITION AWARDS: DEFENSE AND KICKER', DEF.concat(['PK']));
+    // Coach of the Year: points gained on gutsy calls minus points lost on overthinks (only weeks with saved projections)
+    const C = {}; let judged = 0;
+    weeks.forEach(w => { const S = sums[w]; if (!S || S.noProj) return; judged++; (S.calls || []).forEach(c => { const x = C[c.fid] || (C[c.fid] = { fid: c.fid, up: 0, dn: 0 }); x.up += c.margin; }); (S.overs || []).forEach(c => { const x = C[c.fid] || (C[c.fid] = { fid: c.fid, up: 0, dn: 0 }); x.dn += c.margin; }); });
+    const CL = Object.values(C).map(x => Object.assign(x, { net: x.up - x.dn })).sort((a, b) => b.net - a.net);
+    if (CL.length) {
+        const c = CL[0], f1 = v => (v >= 0 ? '+' : '') + v.toFixed(1);
+        out.push(stSlideTm(c.fid, `<div class="st-k st-a">COACH OF THE YEAR</div>${stLogo(c.fid, 96)}<div class="st-h st-a" style="--d:.2s">${stName(c.fid)}</div>${stNum(c.net, 1, 'gold')}<div class="st-sub st-a" style="--d:.6s">net points from start and sit calls</div><div class="st-sub st-a" style="--d:.7s">${f1(c.up)} from gutsy calls · ${f1(-c.dn)} from overthinking</div>${CL.slice(1, 3).map((t, i) => `<div class="st-row st-a" style="--d:${0.9 + i * .15}s;padding:7px 10px;gap:8px"><span style="width:18px;font-weight:900">${i + 2}</span><img src="${getFranchiseLogoUrl(t.fid)}" onerror="this.style.display='none'" style="width:26px;height:26px;border-radius:50%;object-fit:cover"><b style="flex:1;text-align:left;font-size:calc(13px * var(--ts,1))">${stName(t.fid)}</b><i style="font-size:calc(15px * var(--ts,1))">${f1(t.net)}</i></div>`).join('')}<div class="st-sub st-a" style="--d:1.2s">${judged} of ${weeks.length} weeks had saved projections</div>`));
+    } else out.push(stSlide('#7c3aed', '#0b0220', `<div class="st-k st-a">COACH OF THE YEAR</div><div class="st-h st-a" style="--d:.2s">No start and sit data</div><div class="st-sub st-a" style="--d:.4s">MFL has no saved projections for these weeks, so the calls can't be judged.</div>`));
+    out.push(stSlide('#1e293b', '#020617', `<div class="st-k st-a">THAT'S A WRAP</div><div class="st-h st-a" style="--d:.15s">${lldChatEsc(String(year))} awards</div><div class="st-sub st-a" style="--d:.4s">${rng}</div>`));
+    return out;
+}
 async function lldStorySlides(kind, wk, idx) {
     if (kind === 'month') return lldMonthSlides(idx);
+    if (kind === 'year') return lldYearSlides();
     if (kind === 'mrecap') { // just your own matchup for that week
         const f0 = String(fid).padStart(4, '0'), ms0 = await fetchRecapWeek(wk, wk < (parseInt(window._lldServedWeek, 10) || 99)), m0 = ms0.find(x => x.t1.fid === f0 || x.t2.fid === f0);
         if (!m0) return [stSlide('#334155', '#0b0f19', `<div class="st-k st-a">WEEK ${wk}</div><div class="st-h st-a" style="--d:.2s">No game found</div>`)];
