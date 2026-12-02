@@ -5311,6 +5311,7 @@ function lldSyncCommishBtn() {
 }
 $(document).on('click touchend', '.open-settings-btn', function () { lldSyncCommishBtn(); setTimeout(lldSyncCommishBtn, 400); try { $('.settings-tab-btn[data-target="tab-sleeper"]').toggle(typeof lldSltOn === 'function' && lldSltOn()); } catch (e) { } });
 $(document).on('click', '#settings-commish-toggle', function() {
+    if (myFid !== '0000' && myFid !== '0001' && !window._commishToggleUrl) return; // not a commissioner login: nothing to switch to
     if (window.LLD_STANDALONE && typeof window.lldAppBecome === 'function') { $(this).text('Switching\u2026'); window.lldAppBecome(myFid === '0000' ? '0001' : '0000'); return; } // standalone app: no MFL page to click, so the app asks MFL itself
     if (window._commishToggleUrl) {
         window.location.href = window._commishToggleUrl;
@@ -27326,7 +27327,7 @@ setInterval(lldMyBlockTab, 1000); $(lldMyBlockTab);
     function acctMenu() {
         const hdr = $('#team-settings-modal .settings-header > div').first(); let h = '';
         const f = String(window._lldMyFid || '').padStart(4, '0');
-        const appCommish = !!(window.LLD_STANDALONE && typeof window.lldAppBecome === 'function');
+        const appCommish = !!(window.LLD_STANDALONE && typeof window.lldAppBecome === 'function' && (f === '0000' || f === '0001')); // only the commissioner's two franchises can switch
         if (window._commishToggleUrl || appCommish) h += `<button type="button" class="am-i" data-a="role">${f === '0000' ? 'Switch to Owner (0001)' : 'Switch to Commish (0000)'}</button>`;
         try { const L = (window.LLD_STANDALONE && window.lldAppLeagues) ? window.lldAppLeagues() : []; if (L.length > 1) { h += '<div class="am-h">League</div>'; L.forEach(l => { h += `<button type="button" class="am-i" data-a="lg" data-id="${l.id}">${l.active ? '\u2713 ' : ''}${String(l.name).replace(/</g, '&lt;')}</button>`; }); } } catch (e) { }
         const m10 = hdr.find('a').filter(function () { return /Msg 10/.test(this.textContent); }); if (m10.length && !window.LLD_STANDALONE) h += `<a class="am-i" href="${m10.attr('href')}">Message 10</a>`;
