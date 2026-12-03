@@ -8994,8 +8994,28 @@ let isConfirming = false;
                 type: "POST", 
                 url: submitTargetURL, 
                 data: payloadData, 
-                success: function() {
+                success: async function(resp) {
                     window._lldOptFlag = false;
+                    // MFL answers 200 even when it refuses a lineup, so read it back and compare before saying it saved
+                    const want = Array.from(currentDoc.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value).filter(v => !irPids.has(v) && !taxiPids.has(v));
+                    let err = '';
+                    try {
+                        const txt = String(resp || ''), nmOf = v => { try { return $('.player-row[data-pid="' + v + '"]').first().attr('data-pname') || v; } catch (e) { return v; } };
+                        let miss = [], extra = [];
+                        for (let k = 0; k < 3; k++) {
+                            if (k) await new Promise(r => setTimeout(r, 1500));
+                            const f = await fetch(`${MFL_ORIGIN}/${year}/lineup?L=${lid}&F=${fid}${window._lldLineupWeek ? '&WEEK=' + window._lldLineupWeek + '&W=' + window._lldLineupWeek : ''}&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+                            const doc = new DOMParser().parseFromString(await f.text(), 'text/html');
+                            const got = new Set(Array.from(doc.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value).filter(v => !irPids.has(v) && !taxiPids.has(v)));
+                            miss = want.filter(v => !got.has(v)); extra = [...got].filter(v => !want.includes(v));
+                            if (!miss.length && !extra.length) break;
+                        }
+                        if (miss.length || extra.length) {
+                            const hint = (txt.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/[^.!?]*(lock|started|cannot|not allowed|invalid|illegal|must|exceed|maximum|minimum|requirement)[^.!?]*[.!?]?/i) || [''])[0].trim().slice(0, 200);
+                            err = 'MFL did not keep the change.\nWanted in: ' + (miss.map(nmOf).join(', ') || 'none') + '\nStill in: ' + (extra.map(nmOf).join(', ') || 'none') + (hint ? '\nMFL said: ' + hint : '');
+                        }
+                    } catch (e) { console.warn('lineup readback', e); }
+                    if (err) { alert(err); window._lldLineupWeek = window._lldLineupWeek; window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return; }
                     alert("Lineup saved successfully!");
                     originalStarterIds.clear();
                     currentDoc.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => { originalStarterIds.add(cb.value); });
