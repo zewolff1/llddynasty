@@ -9011,7 +9011,7 @@ let isConfirming = false;
                             if (!miss.length && !extra.length) break;
                         }
                         if (miss.length || extra.length) {
-                            const hint = (txt.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/[^.!?]*(lock|started|cannot|not allowed|invalid|illegal|must|exceed|maximum|minimum|requirement)[^.!?]*[.!?]?/i) || [''])[0].trim().slice(0, 200);
+                            const hint = (() => { const t = txt.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' '), i = t.search(/Submit Lineup|Lineup Submitted|Starting Lineup|lineup/i), m = t.slice(Math.max(0, i)).match(/[^.!?]{0,160}(lock|cannot|not allowed|invalid|illegal|must|exceed|maximum|minimum|requirement|too many|too few)[^.!?]{0,160}[.!?]?/i); const h = m ? m[0].trim().slice(0, 200) : ''; return /My Account|Become Commissioner/i.test(h) ? '' : h; })();
                             err = 'MFL did not keep the change.\nWanted in: ' + (miss.map(nmOf).join(', ') || 'none') + '\nStill in: ' + (extra.map(nmOf).join(', ') || 'none') + (hint ? '\nMFL said: ' + hint : '');
                         }
                     } catch (e) { console.warn('lineup readback', e); }
