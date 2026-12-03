@@ -9015,7 +9015,22 @@ let isConfirming = false;
                             err = 'MFL did not keep the change.\nWanted in: ' + (miss.map(nmOf).join(', ') || 'none') + '\nStill in: ' + (extra.map(nmOf).join(', ') || 'none') + (hint ? '\nMFL said: ' + hint : '');
                         }
                     } catch (e) { console.warn('lineup readback', e); }
-                    if (err) { alert(err); window._lldLineupWeek = window._lldLineupWeek; window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return; }
+                    if (err) {
+                        // the lineup form dropped something: try MFL's lineup import, which accepts the same list and says exactly why when it refuses
+                        let why = '', fixed = false;
+                        try {
+                            const wk = window._lldLineupWeek || window._lldServedWeek || '', F4 = String(fid).padStart(4, '0');
+                            const ir = await fetch(`${MFL_ORIGIN}/${year}/import?TYPE=lineup&L=${lid}&FRANCHISE=${F4}${wk ? '&WEEK=' + wk : ''}&STARTERS=${want.join(',')}&JSON=0&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+                            const it = (await ir.text()).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+                            why = it.slice(0, 220);
+                            const f2 = await fetch(`${MFL_ORIGIN}/${year}/lineup?L=${lid}&F=${fid}${wk ? '&WEEK=' + wk + '&W=' + wk : ''}&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+                            const d2 = new DOMParser().parseFromString(await f2.text(), 'text/html');
+                            const got2 = new Set(Array.from(d2.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value).filter(v => !irPids.has(v) && !taxiPids.has(v)));
+                            fixed = want.every(v => got2.has(v)) && [...got2].every(v => want.includes(v));
+                        } catch (e) { why = 'Import failed: ' + (e && e.message || e); }
+                        if (fixed) { alert('Lineup saved (MFL needed the second try).'); originalStarterIds.clear(); want.forEach(v => originalStarterIds.add(v)); window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return; }
+                        alert(err + (why ? '\n\nMFL import said: ' + why : '')); window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return;
+                    }
                     alert("Lineup saved successfully!");
                     originalStarterIds.clear();
                     currentDoc.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => { originalStarterIds.add(cb.value); });
