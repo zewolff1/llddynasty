@@ -16229,7 +16229,7 @@ async function lldStRender(container) {
     container.html('<div id="stt"><div class="loading-text" style="text-align:center; padding:30px; color:var(--text-dim);">Loading standings…</div></div>');
     try {
         const S = await lldStatsLoad(); st.S = S;
-        if (!S.W) { $('#stt').html('<div class="sub" style="padding:30px 10px;text-align:center;color:var(--text-dim)">No completed weeks yet. The table appears after the first week is scored.</div>'); return; }
+        if (!S.W) { $('#stt').html('<div class="sub" style="padding:30px 10px;text-align:center;color:var(--text-dim)">No completed weeks yet. The table appears after the first week is scored.' + (lldAdmin() && S.D && S.D.diag ? '<br><small style="opacity:.7">Weeks with scores: ' + (S.D.diag.scored.join(', ') || 'none') + (S.D.diag.dropped ? ' (newest dropped: games still in progress)' : '') + ' · matchups loaded: ' + JSON.stringify(S.D.diag.m || {}) + '</small>' : '') + '</div>'); return; }
         const P = LLD_ST_PRE[st.V] || LLD_ST_PRE.ov, cols = st.V === 'cu' ? (st.cols || P.cols) : P.cols;
         lldStDraw(); await lldStLoadExtras(S, cols); lldStDraw();
     } catch (e) { console.warn('standings table', e); container.html('<div style="text-align:center; color:#ef4444; padding:20px; font-weight:800;">Could not load the standings table.</div><div style="text-align:center"><button type="button" class="stt-old" id="stt-old">Show the old standings list</button></div>'); }
@@ -26959,13 +26959,13 @@ async function lldSxPlayers(D, pids) {
 }
 async function lldSxBatch(items, n, fn) { for (let i = 0; i < items.length; i += n) { await Promise.all(items.slice(i, i + n).map(fn)); await new Promise(r => setTimeout(r, 150)); } }
 async function lldStatsLoad(force) {
-    if (!force && window._lldSX && Date.now() - window._lldSX.t < 600000) return window._lldSX.S;
+    if (!force && window._lldSX && window._lldSX.S && window._lldSX.S.W && Date.now() - window._lldSX.t < 600000) return window._lldSX.S;
     if (window._lldSXp) return window._lldSXp;
     const prog = m => { $('.lld-sx-loading').text(m); };
     window._lldSXp = (async () => {
         window._lldSXdiag = '';
         const idk = 'sx_' + year + '_' + lid + '_' + myFid;
-        if (!force) { try { const c = await lldIdbGet(idk); if (c && c.D && Date.now() - c.t < lldGameTtl()) { prog('Loading saved stats\u2026'); const S0 = lldStatsBuild(c.D); window._lldSX = { S: S0, t: Date.now() }; return S0; } } catch (e) { console.warn('stats cache', e); } }
+        if (!force) { try { const c = await lldIdbGet(idk); if (c && c.D && c.D.weeks && c.D.weeks.length && Date.now() - c.t < lldGameTtl()) { prog('Loading saved stats\u2026'); const S0 = lldStatsBuild(c.D); window._lldSX = { S: S0, t: Date.now() }; return S0; } } catch (e) { console.warn('stats cache', e); } }
         const cfg = Object.assign({ reg: 14, playoffTeams: 6, byes: 2, boomPct: 0.25 }, LLD.stats || {});
         await lldEnsureFranchiseNames();
         const fids = Object.keys(leagueFranchises).sort();
@@ -26988,13 +26988,14 @@ async function lldStatsLoad(force) {
         });
         if (!sc) throw new Error('schedule unavailable');
         window._schedScoresCache = window._schedScoresCache || all;
-        let wks = Object.keys(all).map(Number).sort((a, b) => a - b);
-        // drop the newest week while its games are still being played
-        if (wks.length) {
+        let wks = Object.keys(all).map(Number).sort((a, b) => a - b); D.diag = { scored: wks.slice(), dropped: false };
+        // drop the newest week while its games are still being played (never an older week: those are finished)
+        const curW = parseInt(window._lldServedWeek, 10) || 0;
+        if (wks.length && (!curW || wks[wks.length - 1] >= curW)) {
             try {
                 const last = wks[wks.length - 1], ls = await lldSxJson('liveScoring', '&W=' + last);
                 const fr = []; lldSxArr(ls && ls.liveScoring && ls.liveScoring.matchup).forEach(m => lldSxArr(m.franchise).forEach(f => fr.push(f)));
-                if (fr.length && fr.some(f => parseInt(f.gameSecondsRemaining, 10) > 0)) wks = wks.slice(0, -1);
+                if (fr.length && fr.some(f => parseInt(f.gameSecondsRemaining, 10) > 0)) { wks = wks.slice(0, -1); D.diag.dropped = true; }
             } catch (e) { }
         }
         lldSxArr(sc && sc.schedule && sc.schedule.weeklySchedule).forEach(w => {
@@ -27024,6 +27025,7 @@ async function lldStatsLoad(force) {
                 });
             });
             if (Object.keys(teams).length) D.weeks.push({ wk, teams });
+            D.diag.m = D.diag.m || {}; D.diag.m[wk] = (byWk[wk] || []).length;
         });
         prog('Loading rosters…');
         const ro = await lldSxJson('rosters');
@@ -27051,7 +27053,7 @@ async function lldStatsLoad(force) {
         } catch (e) { console.warn('stats free agents', e); }
         prog('Crunching numbers…');
         await new Promise(r => setTimeout(r, 30));
-        try { await lldIdbSet(idk, { t: Date.now(), D }); } catch (e) { }
+        if (D.weeks.length) { try { await lldIdbSet(idk, { t: Date.now(), D }); } catch (e) { } }
         const S = lldStatsBuild(D);
         window._lldSX = { S, t: Date.now() };
         return S;
