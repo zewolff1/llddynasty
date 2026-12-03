@@ -14716,7 +14716,7 @@ const LLD_GTH_ABD = {
     "Mad Hatter": [["Tea Party", "One of your starters counts the higher of this week and last week."]],
     "Hugo Strange": [["Failed Evaluation", "You gain a bonus when your opponent's top two starters both miss their projections."]],
     "Killer Croc": [["Cold-Blooded", "You gain a bonus for each opposing starter who scores less than he did last week."]],
-    "Deadshot": [["Empty Chamber", "A bonus for each empty ability slot."]],
+    "Deadshot": [["Called Shot", "Pick one of your starters. If he beats his projection, you gain a bonus of a share of his points. If he misses, nothing happens."]],
     "Amanda Waller": [["Black Files", "A bonus for each unique ability used this season."]],
     "Victor Zsasz": [["Tally Marks", "A bonus for each player you started last week who was cut."]],
     "Anarky": [["Redistribution", "You are lower in the waiver order than your opponent: a bonus."]],
@@ -17106,7 +17106,7 @@ function lldGthFx(row, ico, label, txt, neg, off) {
 }
 // ---- Gotham: the rest of the character abilities. Every number is in LLD_GTH_X so you can tune it. ----
 // Abilities that need league data (the opponent's lineup, last week, standings, streaks, waiver order...) use made-up numbers while Test mode is on, and say "needs league data" when it is off.
-const LLD_GTH_X = { oracle: 25, mallet: 25, arkhamPct: 2, kiss: 0.25, venomPct: 1, defectPct: 10, burglar: 2, clockPct: 2, pyg: 1, firefly: 10, hugoPct: 5, croc: 1, deadPct: 3, wallerPct: 0.5, zsasz: 2, wvPct: 3, thorne: 10, moth: 10, mask: 1, cond: 1.5, vent: 1, clue: 0.25, polkaPct: 10, hush: 2, stroke: 2, slowPct: 3, slowMax: 15, pengPct: 1.5, mindCap: 0.5, freezeRate: 1 };
+const LLD_GTH_X = { oracle: 25, mallet: 25, arkhamPct: 2, kiss: 0.25, venomPct: 1, defectPct: 10, burglar: 2, clockPct: 2, pyg: 1, firefly: 10, hugoPct: 5, croc: 1, calledPct: 20, wallerPct: 0.5, zsasz: 2, wvPct: 3, thorne: 10, moth: 10, mask: 1, cond: 1.5, vent: 1, clue: 0.25, polkaPct: 10, hush: 2, stroke: 2, slowPct: 3, slowMax: 15, pengPct: 1.5, mindCap: 0.5, freezeRate: 1 };
 function lldGthH(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
 function lldGthR(seed) { let a = lldGthH(seed); return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const LLD_GTH_OPPN = ['Patrick Mahomes', 'Saquon Barkley', 'Jahmyr Gibbs', 'Ja\'Marr Chase', 'Zay Flowers', 'DK Metcalf', 'Jameson Williams', 'Mark Andrews', 'James Cook', 'Trey McBride', 'Derrick Henry', 'Nico Collins', 'Joe Burrow', 'Tyreek Hill'];
@@ -17142,7 +17142,7 @@ const LLD_GTH_XA = {
     madhatter: ['Tea Party', '\uD83C\uDFA9', 1, c => { const g = i => c.ctx.mp[i.pid].last - i.v; const sl = c.pk('Whose score counts higher?', c.cnt.map(i => ({ v: i.name, pos: i.pos, a: i.name, b: `${i.pos} · this week ${i.v.toFixed(1)} · last week ${c.ctx.mp[i.pid].last.toFixed(1)}`, s: Math.max(0, g(i)) }))), best = c.pickMine(); if (!best) return { d: 0, st: 'Choose which starter counts the higher of this week and last week.', btn: sl }; c.list.forEach(i => { if (g(i) > 0) lldGthFx(i.row, '\uD83C\uDFA9', 'Counts last week\'s score', `+${g(i).toFixed(1)} ability`, false, i._bn || c.pv || i !== best); }); if (!best || g(best) <= 0) return { d: 0, btn: sl, st: 'Every starter scored more this week than last: no bonus.' }; return { d: g(best), btn: sl, st: `${best.name} counts last week's ${c.ctx.mp[best.pid].last.toFixed(1)} instead of ${best.v.toFixed(1)}: <b class="up">+${g(best).toFixed(1)}</b>` }; }],
     hugostrange: ['Failed Evaluation', '🧪', 1, c => { const t = c.ctx.opp.slice().sort((a, b) => b.v - a.v).slice(0, 2), ok = t.length === 2 && t.every(o => o.v < o.pj), d = ok ? c.total * LLD_GTH_X.hugoPct / 100 : 0; return { d, st: ok ? `Their top two (${t.map(o => o.name).join(', ')}) both missed their projections: <b class="up">+${d.toFixed(1)}</b>` : 'Their top two starters did not both miss: no bonus.' }; }],
     killercroc: ['Cold-Blooded', '🐊', 1, c => { const n = c.ctx.opp.filter(o => o.v < o.last).length, d = n * LLD_GTH_X.croc; return { d, st: `${n} of their starters scored less than last week, +${LLD_GTH_X.croc} each: <b class="up">+${d.toFixed(1)}</b>` }; }],
-    deadshot: ['Empty Chamber', '🎯', 0, c => { const e = Math.max(0, 2 - lldGthCharList().filter(x => x.on).length), d = c.total * e * LLD_GTH_X.deadPct / 100; return { d, st: `${e} empty ability slot${e === 1 ? '' : 's'} (you can start 2 characters), +${LLD_GTH_X.deadPct}% each: <b class="up">+${d.toFixed(1)}</b>` }; }],
+    deadshot: ['Called Shot', '🎯', 0, c => { const P = LLD_GTH_X.calledPct, bn = i => c.pts(i) * P / 100; let best = null; try { best = c.pickMine(); } catch (e) { if (window._gthTry) best = c.cnt.slice().sort((a, b) => b.v - a.v)[0] || null; } const sl = c.pk('Call your shot', c.cnt.map(i => ({ v: i.name, pos: i.pos, a: i.name, b: `${i.pos} · projected ${i.pj ? i.pj.toFixed(1) : '?'}`, s: bn(i) }))); if (!best) return { d: 0, st: 'Choose the starter you are calling.', btn: sl }; const hit = best.pj > 0 && best.v >= best.pj, b = bn(best); c.list.forEach(i => { if (i === best) lldGthFx(i.row, '🎯', `Called Shot: beat ${best.pj ? best.pj.toFixed(1) : 'proj'}`, best.played ? (hit ? `+${b.toFixed(1)} ability` : '0.0 ability') : `+${b.toFixed(1)} if he hits`, false, i._bn || c.pv); }); if (best.played) return hit ? { d: b, btn: sl, st: `Hit! ${best.name} beat his projection of ${best.pj.toFixed(1)}: <b class="up">+${b.toFixed(1)}</b>` } : { d: 0, btn: sl, st: `Missed. ${best.name} fell short of ${best.pj ? best.pj.toFixed(1) : 'his projection'}: no bonus.` }; return { d: 0, btn: sl, st: `${best.name} beats ${best.pj ? best.pj.toFixed(1) : 'his projection'}: <b class="up">+${b.toFixed(1)}</b> (${P}% of his points). If he misses, nothing.` }; }],
     amandawaller: ['Black Files', '📁', 1, c => { const d = c.total * c.ctx.used * LLD_GTH_X.wallerPct / 100; return { d, st: `${c.ctx.used} different abilities used this season, +${LLD_GTH_X.wallerPct}% each: <b class="up">+${d.toFixed(1)}</b>` }; }],
     victorzsasz: ['Tally Marks', '📊', 1, c => { const d = c.ctx.cutStarted * LLD_GTH_X.zsasz; return { d, st: `${c.ctx.cutStarted} player${c.ctx.cutStarted === 1 ? '' : 's'} you started last week were cut, +${LLD_GTH_X.zsasz} each: <b class="up">+${d.toFixed(1)}</b>` }; }],
     anarchy: ['Redistribution', '🅰️', 1, c => { const ok = c.ctx.myWv > c.ctx.oppWv, d = ok ? c.total * LLD_GTH_X.wvPct / 100 : 0; return { d, st: ok ? `You are #${c.ctx.myWv} in the waiver order, they are #${c.ctx.oppWv}: <b class="up">+${d.toFixed(1)}</b>` : `You are higher in the waiver order (#${c.ctx.myWv} vs #${c.ctx.oppWv}): no bonus.` }; }],
@@ -17381,6 +17381,8 @@ function lldGthAbil1(box, cc, caps, rs, fit, dp, M, bn) {
     return delta;
 }
 // Free agents: show the same character icons and bonus a player would earn if you added him to the lineup you have now
+// abilities that depend on a player's history with YOUR team (streaks, bench weeks) or on a pick: a free agent has none, so he gets no icon for them
+const LLD_GTH_FA_SKIP = ['bane', 'penguin', 'solomongrundy', 'polkadotman', 'deadshot', 'anarchy', 'tonyzucco'];
 function lldGthFaPass() {
     try {
         if (!(window.lldGthOn && window.lldGthOn())) return;
@@ -17398,7 +17400,7 @@ function lldGthFaPass() {
             if (!L || !/^(QB|RB|WR|TE)$/.test(i.pos) || L.rs.concat(L.caps, L.bn).some(x => x.pid === i.pid)) return; i.row = r;
             const rs = L.rs.concat([i]), fit = { open: L.fit.open, slot: Object.assign({}, L.fit.slot, { [i.pid]: 'ANY' }) }, dp = Math.min(Math.max(0, LLD_GTH_CAP.base - rs.length) * LLD_GTH_CAP.dep, (M - 1) * 50);
             window._gthFxOnly = r;
-            act.forEach(c => { try { lldGthAbil1(hid, c.id, L.caps, rs, fit, dp, M, L.bn); } catch (e) { } });
+            act.forEach(c => { if (LLD_GTH_FA_SKIP.indexOf(c.id) >= 0) return; try { lldGthAbil1(hid, c.id, L.caps, rs, fit, dp, M, L.bn); } catch (e) { } });
             window._gthFxOnly = null; r.dataset.gfx = $(r).find('.gth-fx').length ? '1' : '';
         });
         window._gthNeed = saveNeed; window._gthPk = savePk; window._lldGthFxImg = saveImg; window._gthFxOnly = null;
