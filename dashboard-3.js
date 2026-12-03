@@ -17389,7 +17389,10 @@ function lldGthFaPass() {
         const test = !!(window._gthTry || (lldAdmin() && lldBv('gtp') === '1'));
         let L = window._gthLast;
         if (!L) { try { const S = JSON.parse(localStorage.getItem('lld_gth_lastlu_' + lid + '_' + fid) || 'null'); if (S && S.rs) { const f = a => (a || []).map(x => Object.assign({}, x)); L = { caps: f(S.caps), rs: f(S.rs), bn: f(S.bn) }; L.fit = lldGthFit(L.caps, L.rs); } } catch (e) { } }
-        const act = L ? lldGthCharList() : []; // every character you own, started or not
+        let act = L ? lldGthCharList() : []; // every character you own, started or not
+        // the roster can be briefly empty while the lineup page reloads: keep the last good list so the icons don't vanish and come back
+        if (act.length) { window._gthFaChars = act; } else if (window._gthFaChars) { act = window._gthFaChars; }
+        if (L && !act.length) return; // no characters known: leave whatever icons are showing
         const sig = act.map(c => c.id).join(',') + '|' + (L ? L.caps.map(i => i.pid).join(',') + '|' + L.rs.map(i => i.pid).join(',') : '') + '|' + (window._lldServedWeek || '') + '|' + test;
         const rows = $('.player-row[data-pid]').filter(function () { return !$(this).closest('#tab-team, #gth-lay').length && this.offsetParent !== null && (this.dataset.gfa !== sig || (this.dataset.gfx === '1' && !this.querySelector('.gth-fx'))); }).toArray().slice(0, 40); if (!rows.length) return;
         const M = LLD_GTH_CAP.mult, saveNeed = window._gthNeed, savePk = window._gthPk, saveImg = window._lldGthFxImg, hid = document.createElement('div');
