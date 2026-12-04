@@ -6,13 +6,13 @@
 @media (prefers-color-scheme:dark){:root{--bg:#05070e;--fg:#f2f5ff;--dim:#8a93ae;--line:#242c46;--chip:#101626;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
-.wrap{max-width:420px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 .bar{display:flex;gap:8px;align-items:center}
 .bar label{font-size:11px;font-weight:800;color:var(--dim);letter-spacing:.8px;text-transform:uppercase}
 select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--fg);flex:1;min-width:0}
 .note{font-size:11px;color:var(--dim);line-height:1.5}
-.story{position:relative;height:calc(100dvh - 120px);min-height:520px;max-height:760px;width:100%;border-radius:22px;overflow:hidden;background:#070b18;color:#f2f5ff;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.story{position:relative;height:calc(100dvh - 78px - env(safe-area-inset-bottom,0px));min-height:520px;width:100%;border-radius:22px;overflow:hidden;background:#070b18;color:#f2f5ff;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .prog{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:3px;z-index:5}
 .prog i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.22)}
 .prog i.done{background:#fff}
@@ -44,7 +44,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .wp{height:7px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:6px}.wp i{display:block;height:100%;background:#4d8dff}
 .gl{font-size:12px;line-height:1.7;color:#d6dcf0}.gl b{color:#f5b524}
 .tight .row{padding:5px 10px}.tight .mid{gap:0;justify-content:flex-start;padding-top:2px}.tight .h{font-size:22px;margin:4px 0 8px}.tight .k{margin-top:4px}.tight .lg{width:30px;height:30px}
-.scr .mid{justify-content:flex-start}.scr{padding-bottom:44px}
+.scr .mid{justify-content:flex-start}.stk{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:-30px -20px 0;padding:34px 16px 10px;background:#0d1f45;border-bottom:1px solid rgba(255,255,255,.1)}.stk>.tp:last-child{justify-content:flex-end;text-align:right;flex-direction:row-reverse}.scr{padding-bottom:44px}
 .tp:active{background:rgba(255,255,255,.1)}
 .btn{margin-top:10px;align-self:center;padding:11px 22px;border-radius:999px;border:0;background:#fff;color:#0a0f22;font-weight:900;font-size:13px;cursor:pointer}
 .err{padding:30px 20px;color:#fff}
@@ -52,7 +52,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 <div class="wrap">
   <div class="bar"><label for="vw">View as</label><select id="vw"><option value="">Whole league</option></select></div>
   <div class="story" id="st"><div class="prog" id="pg"></div><div class="hit l" id="hl"></div><div class="hit r" id="hr"></div><div id="sl"><div class="sl bg1"><div class="mid" style="text-align:center"><div class="h">Loading the league…</div><div class="s">Pulling this season and the history from Sleeper.</div></div></div></div><div class="cnt" id="cnt"></div></div>
-  <div class="note" id="foot">Swipe left and right, or tap the screen edges.</div>
+  <details class="note"><summary style="cursor:pointer;font-weight:800;padding:4px 0">About the numbers</summary><div id="foot">Swipe left and right, or tap the screen edges.</div></details>
 </div>
 <script>
 (function(){
@@ -197,8 +197,9 @@ function gameSlides(A,B,n,byes){
   var a=A.o,b=B.o,na=esc(teamOf(a).name),nb=esc(teamOf(b).name),p=Math.round(winChance(a,b)*100);p=Math.max(5,Math.min(95,p));
   var ap=allPlay(a,b),r=h2h(a,b),lead=r.w>r.l?a:(r.l>r.w?b:null),rv=revenge(a,b),pr='data-a="'+esc(a)+'" data-b="'+esc(b)+'" data-ra="'+A.rid+'" data-rb="'+B.rid+'"';
   var winnerTo=byes?'Winner plays the #'+(n===1?byes:byes-n+1<1?1:byes-n+1)+' seed.':'';
-  var s1='<div class="sl bg4 scr"><div class="k">Round 1 · Week '+CUR.ps+' · Game '+n+'</div><div class="h">#'+A.seed+' vs #'+B.seed+'</div><div class="mid"><div class="vs"><div class="side tp" data-act="trips" data-o="'+esc(a)+'" style="cursor:pointer">'+lg(a)+'<b>'+na+'</b><small>#'+A.seed+' seed · '+rec(A.R)+'</small></div><div class="vsb">VS</div><div class="side tp" data-act="trips" data-o="'+esc(b)+'" style="cursor:pointer">'+lg(b)+'<b>'+nb+'</b><small>#'+B.seed+' seed · '+rec(B.R)+'</small></div></div>'
-   +'<div class="s" style="text-align:center">'+winnerTo+'</div>'+'<div class="tape">'+cmpRow(f1(A.R.pf),'Points for',f1(B.R.pf),'pts',pr,A.R.pf>=B.R.pf?'w':'',B.R.pf>A.R.pf?'w':'')+cmpRow(f1(mean(A.R.sc)),'Per game',f1(mean(B.R.sc)),'pts',pr)+'<div class="wp"><i style="width:'+p+'%"></i></div>'+cmpRow(p+'% to win','Scoring model',(100-p)+'%','wc',pr)+'</div>'
+  var side=function(o,R,sd){return '<div class="tp" data-act="trips" data-o="'+esc(o)+'" style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer">'+lg(o,40)+'<div style="min-width:0"><b style="display:block;font-size:13px;line-height:1.15">'+esc(teamOf(o).name)+'</b><small style="font-size:10px;color:#a9b3d1;font-weight:700">#'+sd+' seed · '+rec(R)+'</small></div></div>'};
+  var s1='<div class="sl bg4 scr"><div class="stk">'+side(a,A.R,A.seed)+'<div class="vsb">VS</div>'+side(b,B.R,B.seed)+'</div><div class="k">Round 1 · Week '+CUR.ps+' · Game '+n+'</div><div class="mid">'
+   +'<div class="tape">'+cmpRow(f1(A.R.pf),'Points for',f1(B.R.pf),'pts',pr,A.R.pf>=B.R.pf?'w':'',B.R.pf>A.R.pf?'w':'')+cmpRow(f1(mean(A.R.sc)),'Per game',f1(mean(B.R.sc)),'pts',pr)+'<div class="wp"><i style="width:'+p+'%"></i></div>'+cmpRow(p+'% to win','Scoring model',(100-p)+'%','wc',pr)+'</div>'
    +(ap.n?'<div class="tape"><div class="cmp"><span></span><em style="color:#f5b524">All-play this season</em><span></span></div>'+cmpRow(Math.round(ap.w/ap.n*100)+'%',ap.n+' weekly scores',Math.round((ap.n-ap.w)/ap.n*100)+'%','apm',pr,ap.w*2>=ap.n?'w':'',ap.w*2<ap.n?'w':'')+'<div class="s" style="text-align:center;font-size:11px">'+na+' outscored '+nb+' in '+ap.w+' of '+ap.n+' weeks.</div></div>':'')
    +'<div class="s" style="text-align:center;font-size:10px">Tap any stat for the details</div>@@HIST@@</div></div>';
   var sa=seedRecord(A.seed),sb=seedRecord(B.seed),ln=function(act,html){return '<div class="tp" data-act="'+act+'" '+pr+' style="cursor:pointer;padding:3px 4px;border-radius:8px">'+html+'</div>'};
