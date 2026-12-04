@@ -8941,6 +8941,7 @@ $(document).off('click', '.year-selector-item').on('click', '.year-selector-item
 
 let isConfirming = false; 
     window.confirmAndSubmit = function() { if (window._lldLineupBlock) { alert("MFL will not accept a lineup until your IR problem is fixed."); return; }
+        try { if (lldGthOn()) { const CL = lldGthCharList(); if (CL.some(c => c.role === 'leader') && !CL.some(c => c.on && c.role === 'leader')) { alert('MFL needs exactly one Coach started (your league requires 1). Start your leader (Joker) before you submit.'); return; } } } catch (e) { }
         if (isConfirming) return; isConfirming = true;        
         const { added, removed } = getLineupChanges();
         let message = "Are you sure you want to save these changes?\n\n";
@@ -17543,6 +17544,21 @@ $(document).on('click', '.gx-ph[data-slot]', function (e) {
     if (e.target.closest('.proj-popup-trigger, .pa-breakdown-trigger')) return;
     e.stopImmediatePropagation(); e.preventDefault();
     const lay = lldGthLay(); lay[String($(it).data('pid'))] = window._gthPick.cap ? 'cap' : 'rs'; lldGthLaySave(lay); window._gthPick = null;
+    try { hideMenu(); } catch (x) { $('#player-context-menu').removeClass('active'); } lldGthCapRender();
+}, true));
+// The normal "swap with" list on a player: in the Gotham layout it swaps the two players' groups (Captain / Reserves / Bench) instead of ticking MFL boxes
+['click', 'touchend'].forEach(ev => document.addEventListener(ev, function (e) {
+    if (!document.body.classList.contains('lld-gth-lay')) return;
+    const it = e.target.closest && e.target.closest('.swap-item:not(.active-player-preview)');
+    if (!it || window._gthPick || document.querySelector('#menu-player-info-container .gth-pick-h') || !$('#player-context-menu').hasClass('active')) return;
+    const sPid = String((typeof activePlayerRow !== 'undefined' && activePlayerRow && activePlayerRow.data('pid')) || window._modalCurrentPid || ''), tPid = String($(it).data('pid') || '');
+    if (!sPid || !tPid || sPid === tPid) return;
+    const grp = pid => { const r = $(`#gth-lay .player-row[data-pid="${pid}"], #slots-bench .player-row[data-pid="${pid}"]`).first(); return !r.length ? null : r.closest('#slots-captain').length ? 'cap' : r.closest('#slots-reserves').length ? 'rs' : 'bn'; };
+    const gs = grp(sPid), gt = grp(tPid); if (!gs || !gt) return;
+    if (e.target.closest('.proj-popup-trigger, .pa-breakdown-trigger')) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (window._gthSwT && Date.now() - window._gthSwT < 600) return; window._gthSwT = Date.now(); // touchend and click both arrive on a phone: act once
+    const lay = lldGthLay(); lay[sPid] = gt; lay[tPid] = gs; lldGthLaySave(lay);
     try { hideMenu(); } catch (x) { $('#player-context-menu').removeClass('active'); } lldGthCapRender();
 }, true));
 // Position buttons open the Captain / Reserves / Bench bar instead of the normal slot menu while Gotham layout is showing.
