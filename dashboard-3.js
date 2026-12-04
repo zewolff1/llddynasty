@@ -8941,6 +8941,7 @@ $(document).off('click', '.year-selector-item').on('click', '.year-selector-item
 
 let isConfirming = false; 
     window.confirmAndSubmit = function() { if (window._lldLineupBlock) { alert("MFL will not accept a lineup until your IR problem is fixed."); return; }
+        if (typeof myFid !== 'undefined' && String(fid) !== String(myFid) && myFid !== '0000') { alert("You are logged in as your own team, so MFL would save this to YOUR lineup, not theirs.\n\nSwitch to Commish first (Account menu, then Switch to Commish), open this team again, and submit."); return; }
         try { if (lldGthOn()) { const CL = lldGthCharList(); if (CL.some(c => c.role === 'leader') && !CL.some(c => c.on && c.role === 'leader')) { alert('MFL needs exactly one Coach started (your league requires 1). Start your leader (Joker) before you submit.'); return; } } } catch (e) { }
         if (isConfirming) return; isConfirming = true;        
         const { added, removed } = getLineupChanges();
