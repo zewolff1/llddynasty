@@ -21,14 +21,24 @@ section{display:none;flex-direction:column;gap:12px;padding-top:6px}section.on{d
 .ch{display:flex;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.07)}.ch:first-of-type{border-top:0}
 .av{flex:none;width:50px;height:50px;border-radius:50%;background:#222 center/cover;border:2px solid var(--red)}
 .cb{flex:1;min-width:0}.cb>b{display:block;font-size:16px}.ab{color:var(--mut);font-size:14px;margin-top:2px;line-height:1.45}.ab i{font-style:normal;font-weight:800;color:var(--red)}
-.try{margin-top:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--red);background:none;color:var(--red);font:inherit;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.08em;cursor:pointer}
+.tryb{margin-top:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--red);background:none;color:var(--red);font:inherit;font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.08em;cursor:pointer}
 /*GTUT_CSS*/
+/*ENGINE_CSS*/
+:root{--card-bg:#15171b;--card-border:#2c3036;--accent-teal:#3fd0b4;--accent-blue:#f0524a;--text-dim:#8e949c;--page-bg:#0a0a0c;--ts:1}
 #gtut .guide{top:62px!important}#gtut .av{overflow:hidden}#gtut .av img,#gtut .fx{width:22px!important;height:22px!important;overflow:hidden}#gtut .fx img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 ;text-align:center;color:var(--mut);font-size:12px}
 </style></head><body><div class="wrap">
 <header><h1>Fantasy Gotham</h1><p class="sub">A one-season league. Build a team of NFL players, then add Gotham characters whose abilities change how your points count.</p></header>
 <nav id="nav"></nav><div id="pages"></div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script>
+var fid='0001',lid='62528',currentDoc=null,myFid='0000',LLD_GTH={features:{}};window._lldServedWeek=9;
+function lldAdmin(){return false}function lldBv(){return ''}function lldGthOn(){return true}
+function lldGet(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}}function lldSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+window.LLD_CONFIG={characters:{}};
+/*ENGINE_JS*/
+</script>
 <script>
 /*GTUT_JS*/
 var ICM={'🃏':'0800','🐈':'0804','📅':'0802'};function ICIMG(ic){return ICM[ic]?'<img src="../content/characters/'+ICM[ic]+'.jpg" alt="">':ic}
@@ -37,7 +47,7 @@ var D=/*DATA*/null;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function box(t,b){return '<div class="box"><h2>'+t+'</h2><p>'+b+'</p></div>'}
 function walk(a){return '<div class="walk"><h2>Walkthrough</h2>'+a.map(function(x,k){return '<div class="st"><b class="n">'+(k+1)+'</b><span>'+x+'</span></div>'}).join('')+'</div>'}
-function list(role){return '<div>'+D.ch.filter(function(c){return c.role===role}).map(function(c){return '<div class="ch"><div class="av" style="background-image:url('+esc(c.img)+')"></div><div class="cb"><b>'+esc(c.name)+'</b>'+(c.ab.length?c.ab.map(function(x){return '<div class="ab"><i>'+esc(x[0])+'</i> · '+esc(x[1])+'</div>'}).join(''):'<div class="ab">Ability coming soon.</div>')+'<button type="button" class="try" data-n="'+esc(c.name)+'">Try it on my lineup</button></div></div>'}).join('')+'</div>'}
+function list(role){return '<div>'+D.ch.filter(function(c){return c.role===role}).map(function(c){return '<div class="ch"><div class="av" style="background-image:url('+esc(c.img)+')"></div><div class="cb"><b>'+esc(c.name)+'</b>'+(c.ab.length?c.ab.map(function(x){return '<div class="ab"><i>'+esc(x[0])+'</i> · '+esc(x[1])+'</div>'}).join(''):'<div class="ab">Ability coming soon.</div>')+'<button type="button" class="tryb" data-k="'+esc(c.id)+'" data-n="'+esc(c.name)+'">Try it on my lineup</button></div></div>'}).join('')+'</div>'}
 var T=[
 ['Lineup','<div id="gtut"><div class="guide" id="gt-guide"></div><div id="gt-page"></div></div>'],
 ['Characters',
@@ -58,6 +68,7 @@ var T=[
 var nav=document.getElementById('nav'),pg=document.getElementById('pages');
 T.forEach(function(t,i){var b=document.createElement('button');b.type='button';b.innerHTML=t[0];b.onclick=function(){go(i)};nav.appendChild(b);var s=document.createElement('section');s.innerHTML=t[1];pg.appendChild(s)});
 var mounted=false;function go(i){if(i===0&&!mounted){mounted=true;lldGthTutMount(document.getElementById('gtut'),'lineup')}[].forEach.call(nav.children,function(b,k){b.className=k===i?'on':''});[].forEach.call(pg.children,function(s,k){s.className=k===i?'on':''});try{history.replaceState(null,'','#'+i)}catch(e){}window.scrollTo(0,0)}
-T.forEach(function(t,i){});document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.try');if(!b)return;var n=b.getAttribute('data-n'),map={'Joker':'joker','Catwoman':'cat','Calendar Man':'cal'};go(0);var m=document.querySelector('#gtut [data-mode="chars"]');if(m&&!document.querySelector('#gtut [data-mode="chars"].on'))m.click();var id=map[n];setTimeout(function(){if(id){var s=document.querySelector('#gtut [data-cs="'+id+'"]');if(s&&!s.closest('.cr.on'))s.click()}else lldPlayedToast('Practice has Joker, Catwoman and Calendar Man. Try one of them.')},50)});
+T.forEach(function(t,i){});D.ch.forEach(function(c){window.LLD_CONFIG.characters[c.id]={name:c.name,role:c.role,img:c.img}});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest(".tryb");if(!b)return;var n=b.getAttribute('data-n'),id=b.getAttribute('data-k');try{lldGthTryOpen(n,id)}catch(er){console.warn(er);lldPlayedToast('That ability cannot be tried yet.')}});
 var h=parseInt((location.hash||'').slice(1),10);go(h>=0&&h<T.length?h:0);
 </script></body></html>
