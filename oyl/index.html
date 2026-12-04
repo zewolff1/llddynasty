@@ -206,11 +206,13 @@ function gameSlides(A,B,n,byes){
    +'@@HIST@@</div></div>';
   var sa=seedRecord(A.seed),sb=seedRecord(B.seed),ln=function(act,html){return '<div class="tp" data-act="'+act+'" '+pr+' style="cursor:pointer;padding:3px 4px;border-radius:8px">'+html+'</div>'};
   var s2='<div class="sl bg4"><div class="k">The history · #'+A.seed+' vs #'+B.seed+'</div><div class="h">'+na+' vs '+nb+'</div><div class="mid"><div class="tape">'+'<div class="cmp" style="font-size:10px;color:#a9b3d1"><span>'+na.split(' ')[0]+'</span><em></em><span>'+nb.split(' ')[0]+'</span></div>'+cmpRow(r.w,'Regular-season wins'+(r.t?' ('+r.t+' ties)':''),r.l,'reg',pr,r.w>=r.l?'w':'',r.l>r.w?'w':'')
-   +'<div class="cmp"><span class="tp" data-act="sdpo" data-sd="'+A.seed+'" style="cursor:pointer;border-radius:8px">'+sa+'</span><em>Playoff record as that seed</em><span class="tp" data-act="sdpo" data-sd="'+B.seed+'" style="cursor:pointer;border-radius:8px">'+sb+'</span></div></div>'
+   +'</div>'
    +(function(){var Ms=meetings(a,b).sort(function(x,y){return (+y.s-+x.s)||(y.wk-x.wk)});
      if(!Ms.length)return '<div class="tape gl">These two haven\'t met before. First time.</div>';
      if(Ms.length<=2)return '<div class="tape gl"><b>Met '+(Ms.length===1?'once':'twice')+' before</b>'+Ms.map(function(m){var w=m.pa>m.pb,t=m.pa===m.pb;return '<div style="padding:3px 4px">'+esc(m.s)+' · Week '+m.wk+(m.po?' · Playoffs':'')+': '+(t?'tie':esc(teamOf(w?a:b).name)+' won')+', '+f1(m.pa)+'–'+f1(m.pb)+'</div>'}).join('')+'</div>';
-     return '<div class="tape gl">'+ln('reg','<b>Series:</b> '+(lead?esc(teamOf(lead).name)+' leads':'Tied'))+ln('pmeet','<b>Playoff meetings:</b> '+r.pm+(r.pm?' ('+na+' won '+r.pw+')':''))+(r.big?ln('big','<b>Biggest blowout:</b> '+esc(teamOf(r.big.win).name)+' by '+f1(r.big.m)+' in '+esc(r.big.s)):'')+(r.close?ln('close','<b>Closest game:</b> '+f1(r.close.m)+' points, '+esc(r.close.s)+', '+esc(teamOf(r.close.win).name)+' won'):'')+(r.lastg?ln('last','<b>Last meeting:</b> '+esc(r.lastg.s)+', Week '+r.lastg.wk+', '+f1(r.lastg.pa)+'-'+f1(r.lastg.pb)):'')+'</div>'})()
+     var all=Ms.slice(),bg=all.slice().sort(function(x,y){return y.m-x.m})[0],cl=all.filter(function(m){return m.m>0}).sort(function(x,y){return x.m-y.m})[0],ls=Ms[0];
+     var sc=function(lab,m,act){if(!m)return '';return cmpRow(f1(m.pa),lab+' · '+esc(m.s),f1(m.pb),act,pr,m.pa>m.pb?'w':'',m.pb>m.pa?'w':'')};
+     return '<div class="tape">'+sc('Biggest blowout',bg,'big')+sc('Closest game',cl,'close')+sc('Last meeting',ls,'last')+'</div>'})()
    +(rv?'<div class="tape" style="border-color:#f5b524;text-align:center;font-weight:800;font-size:12px">REVENGE GAME: '+esc(teamOf(rv.loser).name)+' lost to '+esc(teamOf(rv.winner).name)+' in the '+esc(rv.season)+' playoffs</div>':'')
    +'<div class="s" style="text-align:center;font-size:10px">Tap any stat for the details</div></div></div>';
   var hist='<div class="k" style="margin-top:6px;text-align:center">The history · tap any stat</div>'+s2.slice(s2.indexOf('<div class="mid">')+17,s2.lastIndexOf('</div></div>'));
