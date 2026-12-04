@@ -44,6 +44,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .wp{height:7px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:6px}.wp i{display:block;height:100%;background:#4d8dff}
 .gl{font-size:12px;line-height:1.7;color:#d6dcf0}.gl b{color:#f5b524}
 .tight .row{padding:5px 10px}.tight .mid{gap:0;justify-content:flex-start;padding-top:2px}.tight .h{font-size:22px;margin:4px 0 8px}.tight .k{margin-top:4px}.tight .lg{width:30px;height:30px}
+.scr .mid{justify-content:flex-start}.scr{padding-bottom:44px}
 .tp:active{background:rgba(255,255,255,.1)}
 .btn{margin-top:10px;align-self:center;padding:11px 22px;border-radius:999px;border:0;background:#fff;color:#0a0f22;font-weight:900;font-size:13px;cursor:pointer}
 .err{padding:30px 20px;color:#fff}
@@ -105,6 +106,9 @@ function derive(S){
     if(m.p===1&&m.w!=null)S.champ=+m.w;
     if(m.w!=null&&m.l!=null&&(m.p==null||m.p===1))S.pgames.push({r:m.r,w:+m.w,l:+m.l,fin:m.p===1});
   });
+  // playoff-week games that are not part of the championship bracket (consolation, toilet bowl, third place) don't count anywhere
+  var pairs={};S.pgames.forEach(function(g){var A=S.rosters[g.w]&&S.rosters[g.w].owner,B=S.rosters[g.l]&&S.rosters[g.l].owner;if(A&&B)pairs[[A,B].sort().join('|')]=1});
+  if(S.pgames.length)S.games=S.games.filter(function(g){return g.wk<S.ps||pairs[[g.oa,g.ob].sort().join('|')]});
   // byes: teams that appear in a round after round 1 without playing round 1
   return S;
 }
@@ -193,17 +197,18 @@ function gameSlides(A,B,n,byes){
   var a=A.o,b=B.o,na=esc(teamOf(a).name),nb=esc(teamOf(b).name),p=Math.round(winChance(a,b)*100);p=Math.max(5,Math.min(95,p));
   var ap=allPlay(a,b),r=h2h(a,b),lead=r.w>r.l?a:(r.l>r.w?b:null),rv=revenge(a,b),pr='data-a="'+esc(a)+'" data-b="'+esc(b)+'" data-ra="'+A.rid+'" data-rb="'+B.rid+'"';
   var winnerTo=byes?'Winner plays the #'+(n===1?byes:byes-n+1<1?1:byes-n+1)+' seed.':'';
-  var s1='<div class="sl bg4"><div class="k">Round 1 · Week '+CUR.ps+' · Game '+n+'</div><div class="h">#'+A.seed+' vs #'+B.seed+'</div><div class="mid"><div class="vs"><div class="side tp" data-act="trips" data-o="'+esc(a)+'" style="cursor:pointer">'+lg(a)+'<b>'+na+'</b><small>#'+A.seed+' seed · '+rec(A.R)+'</small></div><div class="vsb">VS</div><div class="side tp" data-act="trips" data-o="'+esc(b)+'" style="cursor:pointer">'+lg(b)+'<b>'+nb+'</b><small>#'+B.seed+' seed · '+rec(B.R)+'</small></div></div>'
-   +'<div class="tape">'+cmpRow(f1(A.R.pf),'Points for',f1(B.R.pf),'pts',pr,A.R.pf>=B.R.pf?'w':'',B.R.pf>A.R.pf?'w':'')+cmpRow(f1(mean(A.R.sc)),'Per game',f1(mean(B.R.sc)),'pts',pr)+'<div class="wp"><i style="width:'+p+'%"></i></div>'+cmpRow(p+'% to win','Scoring model',(100-p)+'%','wc',pr)+'</div>'
+  var s1='<div class="sl bg4 scr"><div class="k">Round 1 · Week '+CUR.ps+' · Game '+n+'</div><div class="h">#'+A.seed+' vs #'+B.seed+'</div><div class="mid"><div class="vs"><div class="side tp" data-act="trips" data-o="'+esc(a)+'" style="cursor:pointer">'+lg(a)+'<b>'+na+'</b><small>#'+A.seed+' seed · '+rec(A.R)+'</small></div><div class="vsb">VS</div><div class="side tp" data-act="trips" data-o="'+esc(b)+'" style="cursor:pointer">'+lg(b)+'<b>'+nb+'</b><small>#'+B.seed+' seed · '+rec(B.R)+'</small></div></div>'
+   +'<div class="s" style="text-align:center">'+winnerTo+'</div>'+'<div class="tape">'+cmpRow(f1(A.R.pf),'Points for',f1(B.R.pf),'pts',pr,A.R.pf>=B.R.pf?'w':'',B.R.pf>A.R.pf?'w':'')+cmpRow(f1(mean(A.R.sc)),'Per game',f1(mean(B.R.sc)),'pts',pr)+'<div class="wp"><i style="width:'+p+'%"></i></div>'+cmpRow(p+'% to win','Scoring model',(100-p)+'%','wc',pr)+'</div>'
    +(ap.n?'<div class="tape"><div class="cmp"><span></span><em style="color:#f5b524">All-play this season</em><span></span></div>'+cmpRow(Math.round(ap.w/ap.n*100)+'%',ap.n+' weekly scores',Math.round((ap.n-ap.w)/ap.n*100)+'%','apm',pr,ap.w*2>=ap.n?'w':'',ap.w*2<ap.n?'w':'')+'<div class="s" style="text-align:center;font-size:11px">'+na+' outscored '+nb+' in '+ap.w+' of '+ap.n+' weeks.</div></div>':'')
-   +'<div class="s" style="text-align:center;font-size:10px">Tap any stat for the details</div></div><div class="s" style="text-align:center">'+winnerTo+'</div></div>';
+   +'<div class="s" style="text-align:center;font-size:10px">Tap any stat for the details</div>@@HIST@@</div></div>';
   var sa=seedRecord(A.seed),sb=seedRecord(B.seed),ln=function(act,html){return '<div class="tp" data-act="'+act+'" '+pr+' style="cursor:pointer;padding:3px 4px;border-radius:8px">'+html+'</div>'};
   var s2='<div class="sl bg4"><div class="k">The history · #'+A.seed+' vs #'+B.seed+'</div><div class="h">'+na+' vs '+nb+'</div><div class="mid"><div class="tape">'+'<div class="cmp" style="font-size:10px;color:#a9b3d1"><span>'+na.split(' ')[0]+'</span><em></em><span>'+nb.split(' ')[0]+'</span></div>'+cmpRow(r.w,'Regular-season wins'+(r.t?' ('+r.t+' ties)':''),r.l,'reg',pr,r.w>=r.l?'w':'',r.l>r.w?'w':'')
    +'<div class="cmp"><span class="tp" data-act="sdpo" data-sd="'+A.seed+'" style="cursor:pointer;border-radius:8px">'+sa+'</span><em>Playoff record as that seed</em><span class="tp" data-act="sdpo" data-sd="'+B.seed+'" style="cursor:pointer;border-radius:8px">'+sb+'</span></div></div>'
    +(r.w+r.l+r.t+r.pm?'<div class="tape gl">'+ln('reg','<b>Series:</b> '+(lead?esc(teamOf(lead).name)+' leads':'Tied'))+ln('pmeet','<b>Playoff meetings:</b> '+r.pm+(r.pm?' ('+na+' won '+r.pw+')':''))+(r.big?ln('big','<b>Biggest blowout:</b> '+esc(teamOf(r.big.win).name)+' by '+f1(r.big.m)+' in '+esc(r.big.s)):'')+(r.close?ln('close','<b>Closest game:</b> '+f1(r.close.m)+' points, '+esc(r.close.s)+', '+esc(teamOf(r.close.win).name)+' won'):'')+(r.lastg?ln('last','<b>Last meeting:</b> '+esc(r.lastg.s)+', Week '+r.lastg.wk+', '+f1(r.lastg.pa)+'-'+f1(r.lastg.pb)):'')+'</div>':'<div class="tape gl">These two haven\'t met in the data yet.</div>')
    +(rv?'<div class="tape" style="border-color:#f5b524;text-align:center;font-weight:800;font-size:12px">REVENGE GAME: '+esc(teamOf(rv.loser).name)+' lost to '+esc(teamOf(rv.winner).name)+' in the '+esc(rv.season)+' playoffs</div>':'')
    +'<div class="s" style="text-align:center;font-size:10px">Tap any stat for the details</div></div></div>';
-  return [s1,s2]}
+  var hist='<div class="k" style="margin-top:16px;text-align:center">The history</div>'+s2.slice(s2.indexOf('<div class="mid">')+17,s2.lastIndexOf('</div></div>'));
+  return [s1.replace('@@HIST@@',function(){return hist})]}
 /* ---------- tap-for-details sheets ---------- */
 function sheet(sub,title,rows,note){
   var el=$('odp');if(!el){el=document.createElement('div');el.id='odp';el.style.cssText='position:absolute;left:0;right:0;bottom:0;max-height:74%;overflow-y:auto;z-index:8;background:#0b1226;border-top:2px solid #f5b524;border-radius:18px 18px 0 0;padding:14px 16px 22px;box-shadow:0 -12px 30px rgba(0,0,0,.5)';$('st').appendChild(el)}
