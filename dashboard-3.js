@@ -17504,11 +17504,8 @@ function lldGthCapRender() {
 function lldGthOpenSwap(row) {
     const pid = String(row.dataset.pid), $r = $(row);
     if ($r.hasClass('lld-played')) { try { lldPlayedToast($r.hasClass('lld-live') ? 'In a game right now. Locked.' : 'Already played this week. Locked.'); } catch (e) { } return; }
-    activePlayerRow = $r; window._modalCurrentPid = pid;
-    const tg = $r.find('.player-name-slot, .player-img-wrapper').first(); if (!tg.length) { lldGthSheet(pid); return; }
-    tg.trigger('click');
-    setTimeout(() => { try {
-        $('#tab-btn-lineup').trigger('click');
+    activePlayerRow = $r; window._modalCurrentPid = pid; $('.gx-mvbar,.gx-pick').remove();
+    try {
         const grp = r => r.closest('#slots-captain').length ? 'cap' : r.closest('#slots-reserves').length ? 'rs' : 'bn', GL = { cap: 'Captain', rs: 'Reserve', bn: 'Bench' };
         const G = {}; $('#gth-lay .player-row[data-pid], #slots-bench .player-row[data-pid]').not('.empty-slot').each(function () { G[String(this.dataset.pid)] = grp($(this)); });
         syncProjFromDisplay();
@@ -17519,12 +17516,15 @@ function lldGthOpenSwap(row) {
             return { pid: cb.value, name, shortName, pos, realPos, team, proj: getRowProj(rw), sec: rw.querySelectorAll('td')[1]?.textContent.split('(')[0].trim() || 'BYE', g: G[cb.value] };
         }).filter(Boolean);
         const ord = { cap: 0, rs: 1, bn: 2 }; ps.sort((a, b) => ord[a.g] - ord[b.g] || b.proj - a.proj);
-        const cur = G[pid], o = (k, t, sm) => `<button class="mv ${k === 'cap' ? 'cap ' : ''}${cur === k ? 'on' : ''}" data-mv="${k}">${t}<small>${sm}</small></button>`;
-        const list = $('#modal-swap-list').empty();
+        const cur = G[pid], nm = $r.attr('data-pname') || $r.find('.full-name, .player-name-slot').first().text().trim() || 'Player', o = (k, t, sm) => `<button class="mv ${k === 'cap' ? 'cap ' : ''}${cur === k ? 'on' : ''}" data-mv="${k}">${t}<small>${sm}</small></button>`;
+        $('#menu-move-action').hide();
+        $('#menu-player-info-container').html(`<div class="empty-slot-header gth-sw-h">${lldShEsc(nm)} · ${GL[cur] || ''}</div>`);
+        const list = $('#quick-swap-list').empty();
         list.append(`<div class="gx-mvbar gx-inmodal" data-pid="${pid}">${o('cap', '★ Captain', 'Always starts')}${o('rs', 'Reserves', 'Starts if it fits')}${o('bn', 'Bench', "Doesn't start")}</div><div class="gth-swh">Or swap places with</div>`);
-        ps.forEach(p => { const el = $(buildSwapRow(p)); el.attr('data-gthg', p.g).find('.swap-name, .full-name').first().after(`<span class="gth-grp ${p.g}">${GL[p.g]}</span>`); list.append(el); });
+        ps.forEach(p => { const el = $(buildSwapRow(p)); el.find('.swap-name, .full-name').first().after(`<span class="gth-grp ${p.g}">${GL[p.g]}</span>`); list.append(el); });
         if (!ps.length) list.append('<div style="padding:16px;text-align:center;color:var(--text-dim)">No one to swap with.</div>');
-    } catch (e) { console.warn('gth swap list', e); } }, 40);
+        $('#player-context-menu').addClass('active');
+    } catch (e) { console.warn('gth swap menu', e); lldGthSheet(pid); }
 }
 function lldGthSheet(pid) {
     const had = $(`.gx-mvbar[data-pid="${pid}"]`).length; $('.gx-mvbar,.gx-pick').remove(); if (had) return;
@@ -17541,7 +17541,7 @@ $(document).on('click', '.gx-mvbar .mv', function (e) {
     else if (k === 'cap' && capIds.indexOf(pid) < 0 && capIds.length >= LLD_GTH_CAP.max) {
         bar.addClass('sw').html('<div class="q">Captains are full. Swap with which captain?</div>' + capIds.map(c => `<button class="mv cap" data-sw="${c}">${lldShEsc($(`#slots-captain .player-row[data-pid="${c}"]`).attr('data-pname') || c)}</button>`).join('')); return;
     } else lay[pid] = k;
-    lldGthLaySave(lay); lldGthCapRender(); if (bar.hasClass('gx-inmodal')) { $('#smart-player-modal').fadeOut(150); $('body').css('overflow', ''); }
+    lldGthLaySave(lay); lldGthCapRender(); if (bar.hasClass('gx-inmodal')) { try { hideMenu(); } catch (x) { $('#player-context-menu').removeClass('active'); } }
 });
 // Tapping an empty Gotham spot opens the normal quick-swap menu (same rows as setting your lineup) with the players who can go there.
 $(document).on('click', '.gx-ph[data-slot]', function (e) {
