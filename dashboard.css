@@ -4571,6 +4571,7 @@ body.lld-ct-tab #player-rows-container .pos-group-header{display:none !important
 #gx-sheet .mv.cap.on{border-color:#f59e0b;background:rgba(245,158,11,.12)}
 .move-handle-btn{cursor:pointer}
 .gx-mvbar{display:flex;gap:6px;margin:-2px 0 8px;padding:8px;border:1px solid #26325e;border-radius:12px;background:#101834}
+.gx-mvbar.gx-inmodal{margin:8px 12px}.gth-swh{padding:6px 14px;font-size:10px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}.gth-grp{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;background:rgba(255,255,255,.08);color:var(--text-dim)}.gth-grp.cap{background:rgba(245,158,11,.18);color:#f59e0b}.gth-grp.rs{background:rgba(74,222,128,.15);color:#4ade80}
 .gx-mvbar .mv{flex:1;font:inherit;font-size:12px;font-weight:800;border:1px solid #26325e;background:transparent;color:#f1f4ff;border-radius:10px;padding:10px 4px;cursor:pointer;text-align:center}
 .gx-mvbar .mv small{display:block;font-size:9px;font-weight:700;color:#8f9cc7;margin-top:2px}
 .gx-mvbar .mv.on{border-color:#2dd4bf;background:rgba(45,212,191,.12)}

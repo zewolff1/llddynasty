@@ -17500,6 +17500,32 @@ function lldGthCapRender() {
     window._gthLast = { caps, rs, bn, fit }; try { const sl = i => ({ pid: i.pid, name: i.name, pos: i.pos, v: i.v, pj: i.pj, slot: i.slot, night: i.night, ko: i.ko, played: i.played }); localStorage.setItem('lld_gth_lastlu_' + lid + '_' + fid, JSON.stringify({ caps: caps.map(sl), rs: rs.map(sl), bn: bn.map(sl) })); } catch (e) { } try { lldGthOppLoad(); lldGthTryBar(); lldGthOppRender(); } catch (e) { console.warn('gth opp', e); }
     $('#slots-bench .empty-slot').hide();
 }
+// Tap the C / R / BN pill: open the normal player sheet on Set Lineup (as in the other leagues), with a list that swaps Captain / Reserve / Bench places
+function lldGthOpenSwap(row) {
+    const pid = String(row.dataset.pid), $r = $(row);
+    if ($r.hasClass('lld-played')) { try { lldPlayedToast($r.hasClass('lld-live') ? 'In a game right now. Locked.' : 'Already played this week. Locked.'); } catch (e) { } return; }
+    activePlayerRow = $r; window._modalCurrentPid = pid;
+    const tg = $r.find('.player-name-slot, .player-img-wrapper').first(); if (!tg.length) { lldGthSheet(pid); return; }
+    tg.trigger('click');
+    setTimeout(() => { try {
+        $('#tab-btn-lineup').trigger('click');
+        const grp = r => r.closest('#slots-captain').length ? 'cap' : r.closest('#slots-reserves').length ? 'rs' : 'bn', GL = { cap: 'Captain', rs: 'Reserve', bn: 'Bench' };
+        const G = {}; $('#gth-lay .player-row[data-pid], #slots-bench .player-row[data-pid]').not('.empty-slot').each(function () { G[String(this.dataset.pid)] = grp($(this)); });
+        syncProjFromDisplay();
+        const ps = Array.from(currentDoc.querySelectorAll('table.report tr.oddtablerow, table.report tr.eventablerow')).map(rw => {
+            const cb = rw.querySelector('input[type="checkbox"]'), pL = rw.querySelector('td a[class*="position_"]');
+            if (!cb || !pL || !G[cb.value] || cb.value === pid || (window._lldPlayedPids && window._lldPlayedPids.has(cb.value))) return null;
+            const { name, shortName, pos, realPos, team } = parseMFLName(pL.textContent);
+            return { pid: cb.value, name, shortName, pos, realPos, team, proj: getRowProj(rw), sec: rw.querySelectorAll('td')[1]?.textContent.split('(')[0].trim() || 'BYE', g: G[cb.value] };
+        }).filter(Boolean);
+        const ord = { cap: 0, rs: 1, bn: 2 }; ps.sort((a, b) => ord[a.g] - ord[b.g] || b.proj - a.proj);
+        const cur = G[pid], o = (k, t, sm) => `<button class="mv ${k === 'cap' ? 'cap ' : ''}${cur === k ? 'on' : ''}" data-mv="${k}">${t}<small>${sm}</small></button>`;
+        const list = $('#modal-swap-list').empty();
+        list.append(`<div class="gx-mvbar gx-inmodal" data-pid="${pid}">${o('cap', '★ Captain', 'Always starts')}${o('rs', 'Reserves', 'Starts if it fits')}${o('bn', 'Bench', "Doesn't start")}</div><div class="gth-swh">Or swap places with</div>`);
+        ps.forEach(p => { const el = $(buildSwapRow(p)); el.attr('data-gthg', p.g).find('.swap-name, .full-name').first().after(`<span class="gth-grp ${p.g}">${GL[p.g]}</span>`); list.append(el); });
+        if (!ps.length) list.append('<div style="padding:16px;text-align:center;color:var(--text-dim)">No one to swap with.</div>');
+    } catch (e) { console.warn('gth swap list', e); } }, 40);
+}
 function lldGthSheet(pid) {
     const had = $(`.gx-mvbar[data-pid="${pid}"]`).length; $('.gx-mvbar,.gx-pick').remove(); if (had) return;
     const lay = lldGthLay(), row = $(`#gth-lay .player-row[data-pid="${pid}"], #slots-bench .player-row[data-pid="${pid}"]`).first();
@@ -17515,7 +17541,7 @@ $(document).on('click', '.gx-mvbar .mv', function (e) {
     else if (k === 'cap' && capIds.indexOf(pid) < 0 && capIds.length >= LLD_GTH_CAP.max) {
         bar.addClass('sw').html('<div class="q">Captains are full. Swap with which captain?</div>' + capIds.map(c => `<button class="mv cap" data-sw="${c}">${lldShEsc($(`#slots-captain .player-row[data-pid="${c}"]`).attr('data-pname') || c)}</button>`).join('')); return;
     } else lay[pid] = k;
-    lldGthLaySave(lay); lldGthCapRender();
+    lldGthLaySave(lay); lldGthCapRender(); if (bar.hasClass('gx-inmodal')) { $('#smart-player-modal').fadeOut(150); $('body').css('overflow', ''); }
 });
 // Tapping an empty Gotham spot opens the normal quick-swap menu (same rows as setting your lineup) with the players who can go there.
 $(document).on('click', '.gx-ph[data-slot]', function (e) {
@@ -17550,7 +17576,8 @@ $(document).on('click', '.gx-ph[data-slot]', function (e) {
 ['click', 'touchend'].forEach(ev => document.addEventListener(ev, function (e) {
     if (!document.body.classList.contains('lld-gth-lay')) return;
     const it = e.target.closest && e.target.closest('.swap-item:not(.active-player-preview)');
-    if (!it || window._gthPick || document.querySelector('#menu-player-info-container .gth-pick-h') || !$('#player-context-menu').hasClass('active')) return;
+    const inSheet = it && $(it).closest('#modal-swap-list').length && $('#smart-player-modal').is(':visible');
+    if (!it || window._gthPick || document.querySelector('#menu-player-info-container .gth-pick-h') || (!inSheet && !$('#player-context-menu').hasClass('active'))) return;
     const sPid = String((typeof activePlayerRow !== 'undefined' && activePlayerRow && activePlayerRow.data('pid')) || window._modalCurrentPid || ''), tPid = String($(it).data('pid') || '');
     if (!sPid || !tPid || sPid === tPid) return;
     const grp = pid => { const r = $(`#gth-lay .player-row[data-pid="${pid}"], #slots-bench .player-row[data-pid="${pid}"]`).first(); return !r.length ? null : r.closest('#slots-captain').length ? 'cap' : r.closest('#slots-reserves').length ? 'rs' : 'bn'; };
@@ -17559,13 +17586,13 @@ $(document).on('click', '.gx-ph[data-slot]', function (e) {
     e.stopImmediatePropagation(); e.preventDefault();
     if (window._gthSwT && Date.now() - window._gthSwT < 600) return; window._gthSwT = Date.now(); // touchend and click both arrive on a phone: act once
     const lay = lldGthLay(); lay[sPid] = gt; lay[tPid] = gs; lldGthLaySave(lay);
-    try { hideMenu(); } catch (x) { $('#player-context-menu').removeClass('active'); } lldGthCapRender();
+    try { hideMenu(); } catch (x) { $('#player-context-menu').removeClass('active'); } if (inSheet) { $('#smart-player-modal').fadeOut(150); $('body').css('overflow', ''); } lldGthCapRender();
 }, true));
 // Position buttons open the Captain / Reserves / Bench bar instead of the normal slot menu while Gotham layout is showing.
 ['click', 'touchend'].forEach(ev => document.addEventListener(ev, function (e) {
     if (!document.body.classList.contains('lld-gth-lay')) return;
     const b = e.target.closest && e.target.closest('#gth-lay .move-handle-btn, #slots-bench .move-handle-btn'); if (!b) return;
-    e.stopImmediatePropagation(); e.preventDefault(); if (ev === 'click') { const row = b.closest('.player-row'); if (row && row.dataset.pid) lldGthSheet(String(row.dataset.pid)); }
+    e.stopImmediatePropagation(); e.preventDefault(); if (ev === 'click') { const row = b.closest('.player-row'); if (row && row.dataset.pid) lldGthOpenSwap(row); }
 }, true));
 LLD_GTH.features.captain = { render: lldGthCapRender };
 setInterval(() => { try { if (lldGthOn()) lldGthCapRender(); } catch (e) { } }, 2500);
