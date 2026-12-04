@@ -56,7 +56,7 @@ var T=[
 ];
 var nav=document.getElementById('nav'),pg=document.getElementById('pages');
 T.forEach(function(t,i){var b=document.createElement('button');b.type='button';b.innerHTML=t[0];b.onclick=function(){go(i)};nav.appendChild(b);var s=document.createElement('section');s.innerHTML=t[1];pg.appendChild(s)});
-var mounted=false;function go(i){if(T[i][0]==='Practice'&&!mounted){mounted=true;lldGthTutMount(document.getElementById('gtut'),'lineup')}[].forEach.call(nav.children,function(b,k){b.className=k===i?'on':''});[].forEach.call(pg.children,function(s,k){s.className=k===i?'on':''});try{history.replaceState(null,'','#'+i)}catch(e){}window.scrollTo(0,0)}
+var mounted=false;function go(i){if(i===0&&!mounted){mounted=true;lldGthTutMount(document.getElementById('gtut'),'lineup')}[].forEach.call(nav.children,function(b,k){b.className=k===i?'on':''});[].forEach.call(pg.children,function(s,k){s.className=k===i?'on':''});try{history.replaceState(null,'','#'+i)}catch(e){}window.scrollTo(0,0)}
 T.forEach(function(t,i){});document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.try');if(!b)return;var n=b.getAttribute('data-n'),map={'Joker':'joker','Catwoman':'cat','Calendar Man':'cal'};go(0);var m=document.querySelector('#gtut [data-mode="chars"]');if(m&&!document.querySelector('#gtut [data-mode="chars"].on'))m.click();var id=map[n];setTimeout(function(){if(id){var s=document.querySelector('#gtut [data-cs="'+id+'"]');if(s&&!s.closest('.cr.on'))s.click()}else lldPlayedToast('Practice has Joker, Catwoman and Calendar Man. Try one of them.')},50)});
 var h=parseInt((location.hash||'').slice(1),10);go(h>=0&&h<T.length?h:0);
 </script></body></html>
