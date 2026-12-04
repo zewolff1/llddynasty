@@ -25,7 +25,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .h{font-size:28px;font-weight:900;line-height:1.1;margin:8px 0 6px;text-wrap:balance}
 .s{font-size:13px;color:#a9b3d1;line-height:1.45}
 .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0;padding-block:6px}
-.row{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:13px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:13px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
 .seed{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:900;font-size:13px;background:#4d8dff;color:#fff;flex-shrink:0}
 .row.bye .seed,.seed.gold{background:#f5b524;color:#1a1200}
 .lg{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:11px;color:#fff;flex-shrink:0;overflow:hidden;background-size:cover;background-position:center}
@@ -43,6 +43,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .cmp span:last-child{text-align:right}.cmp em{font-style:normal;font-size:9px;color:#a9b3d1;text-transform:uppercase;letter-spacing:.8px;align-self:center;text-align:center}.cmp .w{color:#7fb0ff}
 .wp{height:7px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:6px}.wp i{display:block;height:100%;background:#4d8dff}
 .gl{font-size:12px;line-height:1.7;color:#d6dcf0}.gl b{color:#f5b524}
+.tight .row{padding:5px 10px}.tight .mid{gap:0;justify-content:flex-start;padding-top:2px}.tight .h{font-size:22px;margin:4px 0 8px}.tight .k{margin-top:4px}.tight .lg{width:30px;height:30px}
 .btn{margin-top:10px;align-self:center;padding:11px 22px;border-radius:999px;border:0;background:#fff;color:#0a0f22;font-weight:900;font-size:13px;cursor:pointer}
 .err{padding:30px 20px;color:#fff}
 </style></head><body>
@@ -120,12 +121,13 @@ function lg(o,sz){var t=teamOf(o),st=sz?'width:'+sz+'px;height:'+sz+'px;':'',u=a
 function ownerOfRid(S,rid){return S.rosters[rid]&&S.rosters[rid].owner}
 function ownersTripped(S){var o={};Object.keys(S.trip).forEach(function(r){var x=ownerOfRid(S,r);if(x)o[x]=1});return o}
 function history(o){
-  var trips=0,titles=0,last=null,streak=0,run=true;
+  var trips=0,titles=0,last=null,streak=0,run=true,pw=0,pl=0,fin=0;
   var done=SEA.filter(function(S){return S.status==='complete'});
   done.forEach(function(S){var tr=ownersTripped(S);if(tr[o]){trips++;if(!last)last=+S.season}});
   done.forEach(function(S){var rid=Object.keys(S.rosters).find(function(r){return S.rosters[r].owner===o});if(rid&&S.champ!=null&&String(rid)===String(S.champ))titles++});
+  done.forEach(function(S){var rid=Object.keys(S.rosters).find(function(r){return S.rosters[r].owner===o});if(!rid)return;if(S.final[rid])fin++;S.pgames.forEach(function(g){if(String(g.w)===String(rid))pw++;else if(String(g.l)===String(rid))pl++})});
   for(var i=0;i<done.length;i++){if(ownersTripped(done[i])[o]&&run)streak++;else run=false}
-  return {trips:trips,titles:titles,last:last,streak:streak,n:done.length}
+  return {trips:trips,titles:titles,last:last,streak:streak,n:done.length,pw:pw,pl:pl,fin:fin}
 }
 function h2h(a,b){
   var r={w:0,l:0,t:0,pm:0,pw:0,big:null,close:null,lastg:null};
@@ -160,7 +162,7 @@ function slides(){
   var s=[],pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:(pt>=4?0:0)),F=CUR.order.slice(0,pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}}),M=CUR.order.slice(pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}});
   var first=SEA.length?SEA[SEA.length-1].season:CUR.season,live=CUR.played>=CUR.ps-1;
   s.push('<div class="sl bg1"><div class="mid"><div class="k">Out of Your League · '+esc(CUR.season)+'</div><div class="h" style="font-size:36px">'+(live?'The playoffs are here.':'If the playoffs started today')+'</div><div class="s">'+(live?pt+' teams made it. ':'Through week '+CUR.played+'. ')+(byes?'The top '+byes+' get a bye.':'')+'</div></div><div class="s" style="text-align:center">Swipe to continue</div></div>');
-  s.push('<div class="sl bg2"><div class="k">'+(live?'Congratulations':'The playoff picture')+'</div><div class="h">Your '+esc(CUR.season)+' playoff teams</div><div class="mid">'+F.map(function(t){return '<div class="row'+(t.seed<=byes?' bye':'')+'"><span class="seed">'+t.seed+'</span>'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+(t.seed<=byes?'First-round bye':'Plays in Week '+CUR.ps)+'</small></div><div class="rc">'+rec(t.R)+'<small>'+f1(t.R.pf)+' PF</small></div></div>'}).join('')+'</div></div>');
+  s.push('<div class="sl bg2 tight"><div class="k">'+(live?'Congratulations':'The playoff picture')+'</div><div class="h">Your '+esc(CUR.season)+' playoff teams</div><div class="mid">'+F.map(function(t){return '<div class="row'+(t.seed<=byes?' bye':'')+'"><span class="seed">'+t.seed+'</span>'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+(t.seed<=byes?'First-round bye':'Plays in Week '+CUR.ps)+'</small></div><div class="rc">'+rec(t.R)+'<small>'+f1(t.R.pf)+' PF</small></div></div>'+poStats(t.o)}).join('')+'</div></div>');
   s.push('<div class="sl bg2"><div class="k">The résumés</div><div class="h">Who has been here before</div><div class="mid">'+F.map(function(t){var h=history(t.o),note=h.streak>1?ord(h.streak)+' straight trip':(h.n&&h.last&&h.last<+CUR.season-1?'First trip since '+h.last:(h.trips?'Back again':'First trip in this data'));return '<div class="row">'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+note+'</small></div><div class="rc">'+h.titles+(h.titles===1?' title':' titles')+'<small>'+h.trips+' of '+h.n+' seasons</small></div></div>'}).join('')+'</div><div class="s" style="text-align:center">Since '+esc(first)+'. Titles are championship-game wins.</div></div>');
   var top=F[0],th=history(top.o);
   s.push('<div class="sl bg3"><div class="k">Top of the bracket</div><div class="h">The #1 seed</div><div class="mid"><div class="big">'+lg(top.o)+'<b>'+esc(teamOf(top.o).name)+'</b><small>'+rec(top.R)+' · '+f1(top.R.pf)+' points for</small><small>'+th.titles+' title'+(th.titles===1?'':'s')+' · '+th.trips+' playoff trips since '+esc(first)+'</small></div></div><div class="s" style="text-align:center">'+(byes>=1?'Rests in Week '+CUR.ps+'.':'')+'</div></div>');
@@ -179,6 +181,9 @@ function slides(){
   s.push('<div class="sl bg1"><div class="mid" style="text-align:center"><div class="k">Good luck</div><div class="h">See you at the bracket.</div><div class="s">Round 1 kicks off in Week '+CUR.ps+'.</div></div></div>');
   return s}
 function allPlayDraft(){return null}
+function poStats(o){var h=history(o),g=h.pw+h.pl,pct=g?Math.round(h.pw/g*100)+'%':'–',cl=h.titles+'-'+Math.max(0,h.fin-h.titles);
+  var c=function(v,l){return '<div style="flex:1;text-align:center"><b style="display:block;font-size:13px;font-variant-numeric:tabular-nums">'+v+'</b><span style="font-size:8px;color:#a9b3d1;text-transform:uppercase;letter-spacing:.7px;font-weight:800">'+l+'</span></div>'};
+  return '<div style="display:flex;gap:4px;margin:-3px 4px 6px;padding:4px 6px;border-radius:0 0 12px 12px;background:rgba(255,255,255,.04)">'+c(h.trips,'Playoff trips')+c(cl,'Title game W-L')+c(pct+' <span style="font-size:9px;font-weight:700;color:#a9b3d1">('+h.pw+'-'+h.pl+')</span>','Playoff win %')+'</div>'}
 function gameSlides(A,B,n,byes){
   var a=A.o,b=B.o,na=esc(teamOf(a).name),nb=esc(teamOf(b).name),p=Math.round(winChance(a,b)*100);p=Math.max(5,Math.min(95,p));
   var ap=allPlay(a,b),r=h2h(a,b),lead=r.w>r.l?a:(r.l>r.w?b:null),rv=revenge(a,b);
