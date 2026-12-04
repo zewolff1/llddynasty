@@ -17533,8 +17533,10 @@ function lldGthSheet(pid) {
     const o = (k, t, s) => `<button class="mv ${k === 'cap' ? 'cap ' : ''}${cur === k ? 'on' : ''}" data-mv="${k}">${t}<small>${s}</small></button>`;
     row.after(`<div class="gx-mvbar" data-pid="${pid}">${o('cap', '★ Captain', 'Always starts')}${o('rs', 'Reserves', 'Starts if it fits')}${o('bn', 'Bench', "Doesn't start")}</div>`);
 }
-$(document).on('click', '.gx-mvbar .mv', function (e) {
+$(document).on('click touchend', '.gx-mvbar .mv', function (e) {
     e.preventDefault(); e.stopPropagation();
+    if (e.type === 'touchend' && typeof touchMoved !== 'undefined' && touchMoved) return;
+    if (window._gthMvT && Date.now() - window._gthMvT < 600) return; window._gthMvT = Date.now();
     const bar = $(this).closest('.gx-mvbar'), pid = String(bar.attr('data-pid')), k = this.dataset.mv, sw = this.dataset.sw, lay = lldGthLay();
     const capIds = $('#slots-captain .player-row[data-pid]').toArray().map(r => String(r.dataset.pid));
     if (sw) { lay[sw] = lay[pid] === 'bn' ? 'bn' : 'rs'; lay[pid] = 'cap'; }
@@ -17592,7 +17594,10 @@ $(document).on('click', '.gx-ph[data-slot]', function (e) {
 ['click', 'touchend'].forEach(ev => document.addEventListener(ev, function (e) {
     if (!document.body.classList.contains('lld-gth-lay')) return;
     const b = e.target.closest && e.target.closest('#gth-lay .move-handle-btn, #slots-bench .move-handle-btn'); if (!b) return;
-    e.stopImmediatePropagation(); e.preventDefault(); if (ev === 'click') { const row = b.closest('.player-row'); if (row && row.dataset.pid) lldGthOpenSwap(row); }
+    e.stopImmediatePropagation(); e.preventDefault(); // on a phone only touchend arrives (preventDefault cancels the click), so act on either one, once
+    if (ev === 'touchend' && typeof touchMoved !== 'undefined' && touchMoved) return;
+    if (window._gthPillT && Date.now() - window._gthPillT < 600) return; window._gthPillT = Date.now();
+    const row = b.closest('.player-row'); if (row && row.dataset.pid) lldGthOpenSwap(row);
 }, true));
 LLD_GTH.features.captain = { render: lldGthCapRender };
 setInterval(() => { try { if (lldGthOn()) lldGthCapRender(); } catch (e) { } }, 2500);
