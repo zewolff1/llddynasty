@@ -9023,7 +9023,8 @@ let isConfirming = false;
                         let why = '', fixed = false;
                         try {
                             const wk = window._lldLineupWeek || window._lldServedWeek || '', F4 = String(fid).padStart(4, '0');
-                            const ir = await fetch(`${MFL_ORIGIN}/${year}/import?TYPE=lineup&L=${lid}&FRANCHISE=${F4}${wk ? '&WEEK=' + wk : ''}&STARTERS=${want.join(',')}&JSON=0&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+                            const ip = new URLSearchParams(); ip.append('TYPE', 'lineup'); ip.append('L', lid); ip.append('FRANCHISE_ID', F4); ip.append('FRANCHISE', F4); if (wk) { ip.append('W', wk); ip.append('WEEK', wk); } ip.append('STARTERS', want.join(',')); ip.append('JSON', '0');
+                            const ir = await fetch(`${MFL_ORIGIN}/${year}/import`, { method: 'POST', body: ip, credentials: 'include' });
                             const it = (await ir.text()).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
                             why = it.slice(0, 220);
                             const f2 = await fetch(`${MFL_ORIGIN}/${year}/lineup?L=${lid}&F=${fid}${wk ? '&WEEK=' + wk + '&W=' + wk : ''}&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
@@ -9032,7 +9033,7 @@ let isConfirming = false;
                             fixed = want.every(v => got2.has(v)) && [...got2].every(v => want.includes(v));
                         } catch (e) { why = 'Import failed: ' + (e && e.message || e); }
                         if (fixed) { alert('Lineup saved (MFL needed the second try).'); originalStarterIds.clear(); want.forEach(v => originalStarterIds.add(v)); window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return; }
-                        alert(err + (why ? '\n\nMFL import said: ' + why : '')); window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return;
+                        alert(err + (why ? '\n\nMFL import said: ' + why : '') + '\n\n[team ' + fid + ' · logged in as ' + myFid + ' · ' + (isOverride ? 'commish form' : 'lineup form') + ']'); window._teamDataDirty = true; try { loadTeamData(); } catch (e) { } return;
                     }
                     alert("Lineup saved successfully!");
                     originalStarterIds.clear();
