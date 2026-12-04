@@ -8986,6 +8986,7 @@ let isConfirming = false;
                 
             } else {
                 submitTargetURL = `${MFL_ORIGIN}/${year}/lineup?L=${lid}&F=${fid}`;
+                try { lldGthSyncMfl(); } catch (e) { }
                 const normalForm = currentDoc.querySelector('form[name="lineupForm"]') || currentDoc.querySelector('form');
                 payloadData = lldWithComment($(normalForm).serialize() + '&submit=Submit%20Lineup'); 
             }
@@ -17078,6 +17079,8 @@ function lldLdrApply() {
 const LLD_GTH_CAP = { mult: 1.5, max: 3, slots: ['ANY','ANY','ANY','ANY','ANY','ANY','ANY','ANY','ANY','ANY'], base: 8, dep: 2 }; // 10 starters in any combination (MFL: 1 Head Coach, 1-2 Def, 10 players); captains are 3 of the 10
 const LLD_GTH_ELIG = { ANY: ['QB', 'RB', 'WR', 'TE'], QB: ['QB'], RB: ['RB'], WR: ['WR'], TE: ['TE'], FLEX: ['RB', 'WR', 'TE'] };
 function lldGthCapKey() { return 'lld_gth_lay_' + String(fid).padStart(4, '0'); }
+// before Submit: tick the MFL checkboxes to match the Captain / Reserve layout so MFL gets a real lineup (it needs at least 8 starters), not just the characters
+function lldGthSyncMfl() { try { const S = window._gthSync; if (!lldGthOn() || !S || !currentDoc) return; S.all.forEach(pid => { const cb = currentDoc.querySelector(`input[value="${pid}"]`); if (cb) cb.checked = S.on.has(pid); }); } catch (e) { console.warn('gth sync', e); } }
 function lldGthLay() { try { return JSON.parse(lldGet(lldGthCapKey(), '{}')) || {}; } catch (e) { return {}; } }
 function lldGthLaySave(m) { lldSet(lldGthCapKey(), JSON.stringify(m)); }
 function lldGthInfo(row) {
@@ -17468,6 +17471,8 @@ function lldGthCapRender() {
     const place = (cont, list) => { const el = document.getElementById(cont); list.forEach((i, k) => { if (el.children[k] !== i.row) el.insertBefore(i.row, el.children[k] || null); }); };
     place('slots-captain', caps); place('slots-reserves', rs);
     const nc = rs.filter(i => fit.slot[i.pid]).length;
+    // what MFL has to hold: Captains plus the Reserves that count (the layout is only kept on this device until it is sent to MFL on Submit)
+    window._gthSync = { on: new Set(caps.map(i => i.pid).concat(rs.filter(i => fit.slot[i.pid]).map(i => i.pid))), all: caps.concat(rs, bn).map(i => i.pid) };
     const dp = Math.min(Math.max(0, LLD_GTH_CAP.base - rs.length) * LLD_GTH_CAP.dep, (M - 1) * 50);
     let capPts = 0, bonus = 0, best = 0;
     caps.forEach(i => { const b = i.v * (M - 1); capPts += i.v; bonus += b; const d = $(i.row).find('.lld-det').first(); d.append(`<div class="gth-bn">★ ×${M} · +${b.toFixed(1)}</div>`); $(i.row).find('.move-handle-btn').first().text('C'); });
