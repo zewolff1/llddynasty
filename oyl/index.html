@@ -64,12 +64,12 @@ function cget(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return 
 function cset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 /* ---------- load one season, reduced to what we use ---------- */
 async function loadSeason(id){
-  var ck='oyl3:'+id,c=cget(ck);if(c&&c.status==='complete')return c;
+  var ck='oyl4:'+id,c=cget(ck);if(c&&c.status==='complete')return c;
   var lg=await J('/league/'+id),ps=+(lg.settings&&lg.settings.playoff_week_start)||15,pt=+(lg.settings&&lg.settings.playoff_teams)||6;
   var wks=[];for(var w=1;w<=18;w++)wks.push(w);
   var all=await Promise.all([J('/league/'+id+'/rosters'),J('/league/'+id+'/users'),J('/league/'+id+'/winners_bracket').catch(function(){return[]})].concat(wks.map(function(w){return J('/league/'+id+'/matchups/'+w).catch(function(){return[]})})));
   var S={id:id,season:String(lg.season),status:lg.status,ps:ps,pt:pt,prev:lg.previous_league_id&&lg.previous_league_id!=='0'?lg.previous_league_id:'',rosters:{},users:{},weeks:{},bracket:all[2]||[]};
-  (all[0]||[]).forEach(function(r){S.rosters[r.roster_id]={owner:r.owner_id}});
+  (all[0]||[]).forEach(function(r){var st=r.settings||{};S.rosters[r.roster_id]={owner:r.owner_id,w:st.wins,l:st.losses,t:st.ties||0,pf:(+st.fpts||0)+((+st.fpts_decimal||0)/100),has:st.wins!=null&&st.fpts!=null}});
   (all[1]||[]).forEach(function(u){S.users[u.user_id]={name:(u.metadata&&u.metadata.team_name)||u.display_name||'Team',av:(u.metadata&&u.metadata.avatar)||u.avatar||''}});
   wks.forEach(function(w,i){S.weeks[w]=(all[3+i]||[]).filter(function(m){return m&&m.matchup_id!=null}).map(function(m){return {rid:m.roster_id,mid:m.matchup_id,pts:+m.points||0}})});
   if(lg.status==='complete')cset(ck,S);
@@ -87,6 +87,7 @@ function derive(S){
       if(w<S.ps){S.played=Math.max(S.played,w);[[a,b],[b,a]].forEach(function(x){var R=reg[x[0].rid];if(!R)return;R.pf+=x[0].pts;R.sc.push(x[0].pts);if(x[0].pts>x[1].pts)R.w++;else if(x[0].pts<x[1].pts)R.l++;else R.t++;});}
     });
   }
+  Object.keys(reg).forEach(function(r){var o=S.rosters[r];if(o&&o.has){reg[r].w=+o.w||0;reg[r].l=+o.l||0;reg[r].t=+o.t||0;reg[r].pf=o.pf}});
   S.reg=reg;
   S.order=Object.keys(reg).sort(function(a,b){var A=reg[a],B=reg[b];return (B.w+B.t/2)-(A.w+A.t/2)||B.pf-A.pf});
   S.seed={};S.order.forEach(function(r,i){S.seed[r]=i+1});
@@ -113,9 +114,9 @@ var SEA=[],CUR,T={},OWN=[];
 function teamOf(o){return T[o]||{name:'Former team',av:'',c:'#64748b',i:'?'}}
 function color(n){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%360;return 'hsl('+h+',55%,42%)'}
 function initials(n){var w=String(n).replace(/[^A-Za-z0-9& ]/g,'').split(/\s+/).filter(Boolean);return ((w[0]||'?')[0]+((w[1]||w[0]||'?')[w[1]?0:1]||'')).toUpperCase()}
-function lg(o,sz){var t=teamOf(o),st=sz?'width:'+sz+'px;height:'+sz+'px;':'';
-  if(t.av)return '<span class="lg" style="'+st+'background-image:url(https://sleepercdn.com/avatars/thumbs/'+encodeURIComponent(t.av)+');background-color:'+t.c+'"></span>';
-  return '<span class="lg" style="'+st+'background:'+t.c+'">'+esc(t.i)+'</span>'}
+function avUrl(av){if(!av)return '';return /^https?:/i.test(av)?av:'https://sleepercdn.com/avatars/thumbs/'+encodeURIComponent(av)}
+function lg(o,sz){var t=teamOf(o),st=sz?'width:'+sz+'px;height:'+sz+'px;':'',u=avUrl(t.av);
+  return '<span class="lg" style="'+st+'background:'+t.c+';position:relative">'+esc(t.i)+(u?'<img src="'+esc(u)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'')+'</span>'}
 function ownerOfRid(S,rid){return S.rosters[rid]&&S.rosters[rid].owner}
 function ownersTripped(S){var o={};Object.keys(S.trip).forEach(function(r){var x=ownerOfRid(S,r);if(x)o[x]=1});return o}
 function history(o){
