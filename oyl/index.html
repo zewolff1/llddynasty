@@ -70,7 +70,7 @@ async function loadSeason(id){
   var all=await Promise.all([J('/league/'+id+'/rosters'),J('/league/'+id+'/users'),J('/league/'+id+'/winners_bracket').catch(function(){return[]})].concat(wks.map(function(w){return J('/league/'+id+'/matchups/'+w).catch(function(){return[]})})));
   var S={id:id,season:String(lg.season),status:lg.status,ps:ps,pt:pt,prev:lg.previous_league_id&&lg.previous_league_id!=='0'?lg.previous_league_id:'',rosters:{},users:{},weeks:{},bracket:all[2]||[]};
   (all[0]||[]).forEach(function(r){var st=r.settings||{};S.rosters[r.roster_id]={owner:r.owner_id,w:st.wins,l:st.losses,t:st.ties||0,pf:(+st.fpts||0)+((+st.fpts_decimal||0)/100),has:st.wins!=null&&st.fpts!=null}});
-  (all[1]||[]).forEach(function(u){S.users[u.user_id]={name:(u.metadata&&u.metadata.team_name)||u.display_name||'Team',av:(u.metadata&&u.metadata.avatar)||u.avatar||''}});
+  (all[1]||[]).forEach(function(u){S.users[u.user_id]={un:String(u.username||'').toLowerCase(),name:(u.metadata&&u.metadata.team_name)||u.display_name||'Team',av:(u.metadata&&u.metadata.avatar)||u.avatar||''}});
   wks.forEach(function(w,i){S.weeks[w]=(all[3+i]||[]).filter(function(m){return m&&m.matchup_id!=null}).map(function(m){return {rid:m.roster_id,mid:m.matchup_id,pts:+m.points||0}})});
   if(lg.status==='complete')cset(ck,S);
   return S;
@@ -123,7 +123,7 @@ function history(o){
   var trips=0,titles=0,last=null,streak=0,run=true;
   var done=SEA.filter(function(S){return S.status==='complete'});
   done.forEach(function(S){var tr=ownersTripped(S);if(tr[o]){trips++;if(!last)last=+S.season}});
-  done.forEach(function(S){var rid=Object.keys(S.rosters).find(function(r){return S.rosters[r].owner===o});if(rid&&S.champ!=null&&+rid===S.champ)titles++});
+  done.forEach(function(S){var rid=Object.keys(S.rosters).find(function(r){return S.rosters[r].owner===o});if(rid&&S.champ!=null&&String(rid)===String(S.champ))titles++});
   for(var i=0;i<done.length;i++){if(ownersTripped(done[i])[o]&&run)streak++;else run=false}
   return {trips:trips,titles:titles,last:last,streak:streak,n:done.length}
 }
@@ -151,7 +151,7 @@ function winChance(a,b){var S=CUR,ra=Object.keys(S.rosters).find(function(r){ret
   var A=S.reg[ra].sc,B=S.reg[rb].sc;return Phi((mean(A)-mean(B))/Math.sqrt(sd(A)*sd(A)+sd(B)*sd(B)))}
 function seedOdds(){var rows=[];for(var k=1;k<=CUR.pt;k++){var n=0,sm=0,fi=0,ti=0;
   SEA.forEach(function(S){if(S.status!=='complete'||S.champ==null)return;var rid=Object.keys(S.seed).find(function(r){return S.seed[r]===k});if(!rid)return;n++;
-    if(S.semi[rid])sm++;if(S.final[rid])fi++;if(S.champ===+rid)ti++});
+    if(S.semi[rid])sm++;if(S.final[rid])fi++;if(String(S.champ)===String(rid))ti++});
   rows.push({n:n,sm:n?Math.round(sm/n*100):0,fi:n?Math.round(fi/n*100):0,ti:n?Math.round(ti/n*100):0})}return rows}
 /* ---------- slides ---------- */
 var S_=[],idx=0,dir=1,me='';
@@ -193,6 +193,51 @@ function gameSlides(A,B,n,byes){
    +(rv?'<div class="tape" style="border-color:#f5b524;text-align:center;font-weight:800;font-size:12px">REVENGE GAME: '+esc(teamOf(rv.loser).name)+' lost to '+esc(teamOf(rv.winner).name)+' in the '+esc(rv.season)+' playoffs</div>':'')
    +'</div></div>';
   return [s1,s2]}
+
+/* ---------- pre-Sleeper seasons (2011-2019) from the league's own spreadsheet ---------- */
+var LEG_MAP={"Alex McCarthy":"charlescheese25","Billy Bono":"new","Brian Docimo":"packmasta","Chris Pagano":"whattheduck1111","Dan Anderson":"new","Daniel Medrano":"new","Dave Andersen":"daverouter","David Lance":"new","Erin Andersen":"emandersen87","Gene Molisso":"capitolgene","Glen Gingles":"ggingles93","Glenn Wolff":"gcwolff12","Jessica Wolff":"jwolff12|dillon16","John Chiromeras":"new","Josh Bryant":"jbryant17","Matt Lubanski, Jessica Wolff":"jwolff12|dillon16","Rich Stelletell":"new","Ryan McCarthy":"ryanj81599","The Phantom Team":"ignore","Wendy Wolff":"wendysue","Zachary Wolff":"zach4pack10|zach4pack12"};
+async function addLegacy(){
+  var txt;try{var r=await fetch('legacy.tsv');if(!r.ok)throw 0;txt=await r.text()}catch(e){console.warn('no legacy data');return 0}
+  var lines=txt.split(/\r?\n/).filter(function(x){return x.trim()}),rows=[];
+  lines.slice(1).forEach(function(l){var c=l.split('\t');if(c.length<6)return;rows.push({season:c[0].trim(),wk:+c[1],a:c[2].trim(),pa:+c[3],b:c[4].trim(),pb:+c[5],po:(c[6]||'').trim().toUpperCase()==='Y'})});
+  // match spreadsheet names to Sleeper owners by username or team name
+  var byKey={};SEA.forEach(function(S){Object.keys(S.users).forEach(function(o){var u=S.users[o];if(u.un&&!byKey[u.un])byKey[u.un]=o;var nm=String(u.name).toLowerCase();if(!byKey[nm])byKey[nm]=o})});
+  var own={};
+  function owner(name){if(name in own)return own[name];var t=LEG_MAP[name],o=null;
+    if(t&&t.toLowerCase()==='ignore')o=null;
+    else{if(t&&t.toLowerCase()!=='new')t.split('|').some(function(k){var h=byKey[k.trim().toLowerCase()];if(h){o=h;return true}});
+      if(!o){o='legacy_'+name.toLowerCase().replace(/[^a-z0-9]+/g,'_');if(!T[o])T[o]={name:name,av:'',c:color(name),i:initials(name)}}}
+    own[name]=o;return o}
+  var bySeason={};rows.forEach(function(g){(bySeason[g.season]=bySeason[g.season]||[]).push(g)});
+  var out=[];
+  Object.keys(bySeason).forEach(function(yr){
+    var G=bySeason[yr],S={id:'legacy'+yr,season:yr,status:'complete',pt:6,rosters:{},games:[],reg:{},trip:{},semi:{},final:{},champ:null,pgames:[],seed:{},legacy:true};
+    var pw=G.filter(function(g){return g.po}).map(function(g){return g.wk}),weeks=pw.filter(function(w,i){return pw.indexOf(w)===i}).sort(function(a,b){return a-b});
+    S.ps=weeks.length?weeks[0]:99;
+    G.forEach(function(g){var a=owner(g.a),b=owner(g.b);if(a)S.rosters[a]={owner:a};if(b)S.rosters[b]={owner:b};
+      if(!a||!b)return;
+      S.games.push({season:yr,wk:g.wk,oa:a,ob:b,pa:g.pa,pb:g.pb,po:g.po});
+      if(!g.po)[[a,g.pa,g.pb],[b,g.pb,g.pa]].forEach(function(x){var R=S.reg[x[0]]||(S.reg[x[0]]={w:0,l:0,t:0,pf:0,sc:[]});R.pf+=x[1];R.sc.push(x[1]);if(x[1]>x[2])R.w++;else if(x[1]<x[2])R.l++;else R.t++})});
+    Object.keys(S.rosters).forEach(function(o){if(!S.reg[o])S.reg[o]={w:0,l:0,t:0,pf:0,sc:[]}});
+    S.order=Object.keys(S.reg).sort(function(x,y){var A=S.reg[x],B=S.reg[y];return (B.w+B.t/2)-(A.w+A.t/2)||B.pf-A.pf});
+    S.played=S.ps-1;
+    var pg=S.games.filter(function(g){return g.po});
+    if(weeks.length){
+      var last=weeks[weeks.length-1],semiW=weeks.length>1?weeks[weeks.length-2]:null;
+      pg.forEach(function(g){var w=g.pa>=g.pb?g.oa:g.ob,l=w===g.oa?g.ob:g.oa;S.trip[g.oa]=1;S.trip[g.ob]=1;
+        if(g.wk===semiW){S.semi[g.oa]=1;S.semi[g.ob]=1}
+        if(g.wk===last){S.final[g.oa]=1;S.final[g.ob]=1;S.champ=w}
+        S.pgames.push({r:g.wk,w:w,l:l,fin:g.wk===last})});
+      // seeds: bye teams (in the semis without playing round 1) are 1-2, then the other playoff teams, each ordered by regular-season rank
+      var r1={};pg.forEach(function(g){if(g.wk<semiW){r1[g.oa]=1;r1[g.ob]=1}});
+      var rank=function(x){return S.order.indexOf(x)},byes=Object.keys(S.semi).filter(function(o){return !r1[o]}).sort(function(x,y){return rank(x)-rank(y)}),pl=Object.keys(r1).sort(function(x,y){return rank(x)-rank(y)}),seq=byes.concat(pl);
+      S.order.forEach(function(o){if(seq.indexOf(o)<0)seq.push(o)});
+      seq.forEach(function(o,i){S.seed[o]=i+1});
+    } else S.order.forEach(function(o,i){S.seed[o]=i+1});
+    out.push(S)});
+  out.sort(function(a,b){return +b.season-+a.season});
+  out.forEach(function(S){SEA.push(S)});
+  return out.length}
 /* ---------- viewer ---------- */
 function build(){S_=slides();idx=0;$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}
 function show(i){if(i<0||i>=S_.length)return;dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length}
@@ -209,13 +254,14 @@ async function main(){
   try{
     var id=LEAGUE,guard=0;
     while(id&&guard++<12){var S=await loadSeason(id);derive(S);SEA.push(S);id=S.prev}
-    CUR=SEA[0];
+    CUR=SEA[0];var nLeg=0;
+    try{nLeg=await addLegacy()}catch(e){console.warn('legacy',e)}
     // team identity: current season owners
     Object.keys(CUR.rosters).forEach(function(r){var o=CUR.rosters[r].owner,u=CUR.users[o]||{name:'Team '+r,av:''};T[o]={name:u.name,av:u.av,c:color(u.name),i:initials(u.name)}});
-    SEA.forEach(function(S){Object.keys(S.rosters).forEach(function(r){var o=S.rosters[r].owner;if(o&&!T[o]){var u=S.users[o]||{name:'Former team',av:''};T[o]={name:u.name,av:u.av,c:color(u.name),i:initials(u.name)}}})});
+    SEA.forEach(function(S){Object.keys(S.rosters).forEach(function(r){var o=S.rosters[r].owner;if(o&&!T[o]){var u=(S.users||{})[o]||{name:'Former team',av:''};T[o]={name:u.name,av:u.av,c:color(u.name),i:initials(u.name)}}})});
     CUR.order.forEach(function(r){var o=CUR.rosters[r].owner;OWN.push(o);var op=document.createElement('option');op.value=o;op.textContent=T[o].name;$('vw').appendChild(op)});
     try{var sv=localStorage.getItem('oyl_me');if(sv&&OWN.indexOf(sv)>=0){me=sv;$('vw').value=sv}}catch(e){}
-    $('foot').textContent='Swipe left and right, or tap the screen edges. Seeds follow wins, then points for; if the league uses division winners or another tiebreaker the seeds can differ. History is built from Sleeper seasons back to '+SEA[SEA.length-1].season+'. Win chance is a simple model from this season\'s weekly scoring.';
+    $('foot').textContent='Swipe left and right, or tap the screen edges. Seeds follow wins, then points for; if the league uses division winners or another tiebreaker the seeds can differ. History covers '+SEA.length+' seasons back to '+SEA[SEA.length-1].season+(nLeg?' (the earliest '+nLeg+' come from the league spreadsheet and their seeds are rebuilt from the regular season)':'')+'. Win chance is a simple model from this season\'s weekly scoring.';
     build();
   }catch(e){
     console.error(e);$('sl').innerHTML='<div class="sl bg1 err"><div class="h">Could not load the league</div><div class="s">'+esc(e&&e.message||e)+'</div><div class="s" style="margin-top:10px">League: '+esc(LEAGUE)+'. Try again in a minute.</div></div>';
