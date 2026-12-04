@@ -13,5 +13,5 @@ const ch=Object.keys(cfg).map(id=>{const c=cfg[id],s=slug(c.name),ab=lk[s]||lk[s
 const data={M,MX,BS,DP,N,cap:(M-1)*50,ch};
 const cs=js.indexOf('const GTUT_CSS = '),ce=js.indexOf('\n',cs),CSS=new Function(js.slice(cs,ce).replace('const GTUT_CSS =','return'))();
 const ms=js.indexOf('function lldGthTutMount('),me=js.indexOf('function lldGthTutInit()'),MOUNT=js.slice(ms,me);
-let html=fs.readFileSync(path.join(__dirname,'template.html'),'utf8').replace('/*DATA*/null',()=>JSON.stringify(data).replace(/</g,'\\u003c')).replace('/*GTUT_CSS*/',()=>CSS).replace('/*GTUT_JS*/',()=>MOUNT);
+let html=fs.readFileSync(path.join(__dirname,'template.html'),'utf8').replace('/*DATA*/null',()=>JSON.stringify(data).replace(/</g,'\\u003c')).replace('/*GTUT_CSS*/',()=>CSS.replace(/#1e293b/g,'#15171b').replace(/#334155/g,'#2c3036').replace(/#94a3b8/g,'#8e949c').replace(/#64748b/g,'#6b7076').replace(/rgba\(148,163,184,/g,'rgba(255,255,255,')).replace('/*GTUT_JS*/',()=>MOUNT);
 fs.writeFileSync(path.join(__dirname,'index.html'),html);console.log('built',ch.length,'characters',JSON.stringify({M,MX,BS,DP,N}));
