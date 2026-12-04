@@ -47,6 +47,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .scr .mid{justify-content:flex-start}.stk{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:-30px -20px 0;padding:34px 16px 10px;background:#0d1f45;border-bottom:1px solid rgba(255,255,255,.1)}.stk>.tp:last-child{justify-content:flex-end;text-align:right;flex-direction:row-reverse}.scr{padding-bottom:44px}
 .scr .mid{gap:6px;padding-block:4px}.scr .k{margin-top:8px}.scr .tape{padding:5px 10px}.scr .cmp{padding:2px 0;font-size:12px}.scr .gl{font-size:11px;line-height:1.4}.scr .gl>.tp,.scr .gl>div{padding:2px 3px!important}.scr .wp{margin-top:3px;height:6px}.scr .s{font-size:11px}.scr .stk{padding-bottom:8px}.scr{padding-bottom:34px}
 .tight.sl{padding:26px 16px 22px}.tight .row{padding:3px 9px;gap:8px}.tight .lg{width:26px;height:26px;font-size:9px}.tight .nm b{font-size:13px}.tight .nm small,.tight .rc small{font-size:9px}.tight .rc{font-size:12px}.tight .h{font-size:20px;margin:2px 0 6px}.tight .seed{width:22px;height:22px;font-size:11px}.tight .mid>div[style*='margin:-3px']{margin:-2px 4px 4px!important;padding:2px 6px!important}.tight .mid .cmp,.tight .mid [data-act]{line-height:1.15}
+.rr{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:11px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);transition:top .8s cubic-bezier(.3,.8,.3,1);box-sizing:border-box}.rr.mv{background:rgba(255,255,255,.13)}.rr .seed{width:22px;height:22px;font-size:11px}.rr .nm{flex:1;min-width:0}.rd{font-size:10px;font-weight:900;min-width:24px;text-align:right;transition:opacity .3s}.rrec{font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}.rline{position:absolute;left:0;right:0;border-top:2px dashed #f5b524;z-index:3;pointer-events:none}.rline span{position:absolute;right:0;top:-1px;font-size:8px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:#f5b524;background:#101a3d;padding:0 4px;line-height:1}.rbtn{border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:11px;padding:6px 12px;cursor:pointer}.wks{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;justify-content:center}.wkc{border:0;min-width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.1);color:#cfd6ee;font-weight:800;font-size:11px;cursor:pointer}.wkc.on{background:#f5b524;color:#1a1200}
 .tp:active{background:rgba(255,255,255,.1)}
 .btn{margin-top:10px;align-self:center;padding:11px 22px;border-radius:999px;border:0;background:#fff;color:#0a0f22;font-weight:900;font-size:13px;cursor:pointer}
 .err{padding:30px 20px;color:#fff}
@@ -165,11 +166,46 @@ function seedOdds(){var rows=[];for(var k=1;k<=CUR.pt;k++){var n=0,sm=0,fi=0,ti=
 /* ---------- slides ---------- */
 var S_=[],idx=0,dir=1,me='';
 function rec(r){return r.w+'-'+r.l+(r.t?'-'+r.t:'')}
+
+/* ---------- week-by-week standings race ---------- */
+var RACE=null;
+function raceData(){
+  var Ws=[];for(var w=1;w<CUR.ps;w++){var L=(CUR.weeks[w]||[]).filter(function(x){return x.pts>0});if(L.length>=4)Ws.push(w)}
+  if(Ws.length<3)return null;
+  var ids=Object.keys(CUR.rosters);
+  function run(useMed){var cum={};ids.forEach(function(r){cum[r]={w:0,l:0,t:0,pf:0}});var out=[];
+    Ws.forEach(function(w){var L=(CUR.weeks[w]||[]).filter(function(x){return x.pts>0}),sc=L.map(function(x){return x.pts}).sort(function(a,b){return a-b}),med=sc.length%2?sc[(sc.length-1)/2]:(sc[sc.length/2-1]+sc[sc.length/2])/2,by={};
+      L.forEach(function(x){(by[x.mid]=by[x.mid]||[]).push(x)});
+      L.forEach(function(x){var c=cum[x.rid];if(!c)return;c.pf+=x.pts;var o=(by[x.mid]||[]).filter(function(y){return y!==x})[0];if(o){if(x.pts>o.pts)c.w++;else if(x.pts<o.pts)c.l++;else c.t++}if(useMed){if(x.pts>med)c.w++;else if(x.pts<med)c.l++;else c.t++}});
+      var ord=ids.slice().sort(function(a,b){var A=cum[a],B=cum[b];return (B.w+B.t/2)-(A.w+A.t/2)||B.pf-A.pf}),pos={},rec={};ord.forEach(function(r,i){pos[r]=i;rec[r]=cum[r].w+'-'+cum[r].l+(cum[r].t?'-'+cum[r].t:'')});out.push({w:w,pos:pos,rec:rec})});
+    var m=0;ids.forEach(function(r){if(cum[r].w===(+CUR.reg[r].w||0))m++});return {out:out,m:m}}
+  var a=run(true),b=run(false),best=a.m>=b.m?a:b;
+  return {ids:ids,steps:best.out};
+}
+function raceSlide(rc,pt){
+  RACE={rc:rc,pt:pt,i:0};var n=rc.ids.length,rh=n>12?30:38,first=rc.steps[0];
+  var rows=rc.ids.map(function(r){var o=CUR.rosters[r].owner;return '<div class="rr" data-r="'+r+'" style="top:'+first.pos[r]*rh+'px;height:'+(rh-4)+'px"><span class="seed'+(first.pos[r]<pt?' gold':'')+'">'+(first.pos[r]+1)+'</span>'+lg(o,24)+'<div class="nm"><b style="font-size:12px">'+esc(teamOf(o).name)+'</b></div><span class="rd"></span><span class="rrec">'+first.rec[r]+'</span></div>'}).join('');
+  var chips=rc.steps.map(function(st,i){return '<button type="button" data-wk="'+i+'" class="wkc">'+st.w+'</button>'}).join('');
+  return '<div class="sl bg2 tight race"><div class="k">The season so far</div><div class="h">Week by week</div><div style="display:flex;align-items:center;justify-content:space-between;margin:2px 2px 6px"><b id="rwk" style="font-size:15px">Week '+first.w+'</b><button type="button" data-play="1" id="rpl" class="rbtn">⏸ Pause</button></div><div id="race" style="position:relative;height:'+n*rh+'px" data-rh="'+rh+'">'+rows+'<div class="rline" style="top:'+(pt*rh-2)+'px"><span>Playoff line</span></div></div><div class="wks">'+chips+'</div><div class="s" style="text-align:center;font-size:10px;margin-top:6px">Records include the weekly median game. Tap a week to jump to it.</div></div>';
+}
+function raceGo(i){
+  if(!RACE)return;var rc=RACE.rc,st=rc.steps[i],prev=rc.steps[i-1],pt=RACE.pt;RACE.i=i;
+  var rh=+$('race').getAttribute('data-rh');
+  $('race').querySelectorAll('.rr').forEach(function(el){var r=el.getAttribute('data-r'),ps=st.pos[r],d=prev?prev.pos[r]-ps:0;el.style.top=ps*rh+'px';var sd=el.querySelector('.seed');sd.textContent=ps+1;sd.className='seed'+(ps<pt?' gold':'');el.querySelector('.rrec').textContent=st.rec[r];var dl=el.querySelector('.rd');dl.textContent=d>0?'▲'+d:(d<0?'▼'+(-d):'');dl.style.color=d>0?'#4ade80':'#f87171';dl.style.opacity=d?1:0;el.style.zIndex=d?2:1;el.classList.toggle('mv',!!d)});
+  $('rwk').textContent='Week '+st.w+(i===rc.steps.length-1?' · final standings':'');
+  document.querySelectorAll('.wkc').forEach(function(b,k){b.className='wkc'+(k===i?' on':'')});
+}
+function raceStop(){if(window._rt){clearInterval(window._rt);window._rt=null}}
+function racePlay(from){
+  raceStop();var rc=RACE.rc;var pl=$('rpl');if(pl)pl.textContent='⏸ Pause';var i=from;raceGo(i);
+  window._rt=setInterval(function(){i++;if(i>=rc.steps.length){raceStop();if($('rpl'))$('rpl').textContent='↻ Replay';return}raceGo(i)},1300);
+}
 function slides(){
   var s=[],pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:(pt>=4?0:0)),F=CUR.order.slice(0,pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}}),M=CUR.order.slice(pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}});
   var first=SEA.length?SEA[SEA.length-1].season:CUR.season,live=CUR.played>=CUR.ps-1;
   s.push('<div class="sl bg1"><div class="mid"><div class="k">Out of Your League · '+esc(CUR.season)+'</div><div class="h" style="font-size:36px">'+(live?'The playoffs are here.':'If the playoffs started today')+'</div><div class="s">'+(live?pt+' teams made it. ':'Through week '+CUR.played+'. ')+(byes?'The top '+byes+' get a bye.':'')+'</div></div><div class="s" style="text-align:center">Swipe to continue</div></div>');
   s.push('<div class="sl bg2 tight"><div class="k">'+(live?'Congratulations':'The playoff picture')+'</div><div class="h">Your '+esc(CUR.season)+' playoff teams</div><div class="mid">'+F.map(function(t){return '<div class="row'+(t.seed<=byes?' bye':'')+'"><span class="seed">'+t.seed+'</span>'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+(t.seed<=byes?'First-round bye':'Plays in Week '+CUR.ps)+'</small></div><div class="rc">'+f1(t.R.pf)+'<small>Points for</small></div></div>'+seasonStats(t)}).join('')+'</div><div class="s" style="text-align:center;font-size:10px">Tap any stat for more</div></div>');
+  var rc=raceData();if(rc)s.push(raceSlide(rc,pt));
   s.push('<div class="sl bg2 tight"><div class="k">The résumés</div><div class="h">Who has been here before</div><div class="mid">'+F.map(function(t){var h=history(t.o),note=h.yrs<=1?'First season in the league':h.streak>1?ord(h.streak)+' straight trip':(h.n&&h.last&&h.last<+CUR.season-1?'First trip since '+h.last:(h.trips?'Back again':'First trip in this data'));return '<div class="row">'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+note+'</small></div><div class="rc">'+(h.yrs<=1?'Rookie':h.titles+(h.titles===1?' title':' titles'))+'<small>'+(h.yrs<=1?'Year 1':'Berry Bowl'+(h.titles===1?'':'s'))+'</small></div></div>'+poStats(t.o)}).join('')+'</div><div class="s" style="text-align:center">Since '+esc(first)+'. Titles are championship-game wins. Tap any stat for more.</div></div>');
   var top=F[0],th=history(top.o);
 
@@ -313,13 +349,15 @@ function seedDetail(k,stage){
 function hideDetail(){var el=$('odp');if(el)el.style.display='none'}
 /* ---------- viewer ---------- */
 function build(){S_=slides();idx=0;$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}
-function show(i){if(i<0||i>=S_.length)return;hideDetail();dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length}
+function show(i){if(i<0||i>=S_.length)return;raceStop();hideDetail();dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length;if(el.querySelector('#race'))setTimeout(function(){if(idx===i&&$('race'))racePlay(0)},350)}
 function wire(){
   var sx=0,sy=0;
   $('st').addEventListener('touchstart',function(e){var t=e.changedTouches[0];sx=t.clientX;sy=t.clientY},{passive:true});
   $('st').addEventListener('touchend',function(e){var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4){window._sw=Date.now();show(idx+(dx<0?1:-1))}},{passive:true});
   
   $('st').addEventListener('click',function(e){var cl=e.target.closest&&e.target.closest('[data-close]');if(cl){hideDetail();return}
+    var wk=e.target.closest&&e.target.closest('[data-wk]');if(wk){raceStop();if($('rpl'))$('rpl').textContent='▶ Play';raceGo(+wk.getAttribute('data-wk'));return}
+    var pb=e.target.closest&&e.target.closest('[data-play]');if(pb){if(window._rt){raceStop();pb.textContent='▶ Play'}else racePlay(RACE.i>=RACE.rc.steps.length-1?0:RACE.i);return}
     var ac=e.target.closest&&e.target.closest('[data-act]');if(ac&&$('sl').contains(ac)){act(ac);return}
     var row=e.target.closest&&e.target.closest('[data-seed]');
     if(row&&$('sl').contains(row)){var c=e.target.closest('[data-stage]');seedDetail(+row.getAttribute('data-seed'),c?c.getAttribute('data-stage'):'all');return}
