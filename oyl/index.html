@@ -71,14 +71,14 @@ function cget(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return 
 function cset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 /* ---------- load one season, reduced to what we use ---------- */
 async function loadSeason(id){
-  var ck='oyl6:'+id,c=cget(ck);if(c&&c.status==='complete')return c;
+  var ck='oyl7:'+id,c=cget(ck);if(c&&c.status==='complete')return c;
   var lg=await J('/league/'+id),ps=+(lg.settings&&lg.settings.playoff_week_start)||15,pt=+(lg.settings&&lg.settings.playoff_teams)||6;
   var wks=[];for(var w=1;w<=18;w++)wks.push(w);
   var all=await Promise.all([J('/league/'+id+'/rosters'),J('/league/'+id+'/users'),J('/league/'+id+'/winners_bracket').catch(function(){return[]})].concat(wks.map(function(w){return J('/league/'+id+'/matchups/'+w).catch(function(){return[]})})));
   var S={id:id,rp:(lg.roster_positions||[]).filter(function(x){return x!=='BN'&&x!=='IR'&&x!=='TAXI'}),season:String(lg.season),status:lg.status,ps:ps,pt:pt,prev:lg.previous_league_id&&lg.previous_league_id!=='0'?lg.previous_league_id:'',rosters:{},users:{},weeks:{},bracket:all[2]||[]};
   (all[0]||[]).forEach(function(r){var st=r.settings||{};S.rosters[r.roster_id]={owner:r.owner_id,w:st.wins,l:st.losses,t:st.ties||0,pf:(+st.fpts||0)+((+st.fpts_decimal||0)/100),has:st.wins!=null&&st.fpts!=null}});
   (all[1]||[]).forEach(function(u){S.users[u.user_id]={un:String(u.username||'').toLowerCase(),dn:String(u.display_name||'').toLowerCase(),name:(u.metadata&&u.metadata.team_name)||u.display_name||'Team',av:(u.metadata&&u.metadata.avatar)||u.avatar||''}});
-  wks.forEach(function(w,i){S.weeks[w]=(all[3+i]||[]).filter(function(m){return m&&m.matchup_id!=null}).map(function(m){return {rid:m.roster_id,mid:m.matchup_id,pts:+m.points||0,sp:m.starters_points||[]}})});
+  wks.forEach(function(w,i){S.weeks[w]=(all[3+i]||[]).filter(function(m){return m&&m.matchup_id!=null}).map(function(m){return {rid:m.roster_id,mid:m.matchup_id,pts:+m.points||0,sp:m.starters_points||[],st:m.starters||[],pp:m.players_points||{}}})});
   if(lg.status==='complete')cset(ck,S);
   return S;
 }
@@ -312,6 +312,91 @@ function meetings(a,b){var out=[];SEA.forEach(function(S){S.games.forEach(functi
 function mrows(list,a,b){return list.map(function(m){var w=m.pa>m.pb,t=m.pa===m.pb;return srow(t?'T':(w?'W':'L'),t?GRY:(w?GRN:RED),esc(m.s)+' · Week '+m.wk+(m.po?' · Playoffs':''),(w?esc(teamOf(a).name):(t?'Tie':esc(teamOf(b).name)))+(t?'':' won by '+f1(m.m)),f1(m.pa)+'–'+f1(m.pb))})}
 function wkList(rid){var out=[];for(var w=1;w<CUR.ps;w++){var me=(CUR.weeks[w]||[]).find(function(x){return String(x.rid)===String(rid)});if(!me||!(me.pts>0))continue;var opp=(CUR.weeks[w]||[]).find(function(x){return x.mid===me.mid&&String(x.rid)!==String(rid)}),all=(CUR.weeks[w]||[]).filter(function(x){return x.pts>0});out.push({w:w,pts:me.pts,opp:opp,all:all})}return out}
 function rname(rid){return esc(teamOf(CUR.rosters[rid].owner).name)}
+
+/* ---------- season recap for teams that missed the playoffs ---------- */
+var EX=null;
+function secH(t){return '<div style="font-size:10px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:#f5b524;margin:12px 2px 6px">'+t+'</div>'}
+function normPos(p){p=String(p||'?').toUpperCase();return p==='DEF'?'D/ST':p}
+async function loadExtras(){
+  if(EX&&EX.season===CUR.season)return EX;
+  var id=CUR.id,wks=[];for(var w=1;w<=18;w++)wks.push(w);
+  var r=await Promise.all([
+    J('/league/'+id+'/drafts').then(function(d){d=d||[];var dd=d.filter(function(x){return x.status==='complete'})[0]||d[0];return dd?J('/draft/'+dd.draft_id+'/picks'):[]}).catch(function(){return null}),
+    Promise.all(wks.map(function(w){return J('/league/'+id+'/transactions/'+w).catch(function(){return[]})})),
+    J('/players/nfl').then(function(d){var o={};Object.keys(d).forEach(function(k){var p=d[k];o[k]={n:p.full_name||((p.first_name||'')+' '+(p.last_name||'')).trim()||k,p:normPos(p.position||(p.fantasy_positions||[])[0])}});return o}).catch(function(){return null})]);
+  EX={season:CUR.season,picks:r[0],tx:[].concat.apply([],r[1]||[]),pl:r[2]};return EX}
+function ownerGames(S,o){return (S.games||[]).filter(function(g){return g.oa===o||g.ob===o}).sort(function(a,b){return a.wk-b.wk}).map(function(g){var a=g.oa===o;return {wk:g.wk,m:(a?g.pa:g.pb),o:(a?g.pb:g.pa)}})}
+function bestRun(gs){var b=0,c=0;gs.forEach(function(g){if(g.m>g.o){c++;if(c>b)b=c}else c=0});return b}
+function recordsFor(o){
+  var out=[],cur=CUR,older=SEA.slice(1),mine=ownerGames(cur,o);if(!mine.length)return out;
+  var hi=Math.max.apply(null,mine.map(function(g){return g.m})),mg=Math.max.apply(null,mine.map(function(g){return g.m-g.o})),run=bestRun(mine);
+  var pHi=0,pMg=0,pRun=0,pPf=0,lHi=0,lMg=0,lRun=0,lPf=0;
+  older.forEach(function(S){Object.keys(S.rosters).forEach(function(r){var ow=S.rosters[r].owner,gs=ownerGames(S,ow);if(!gs.length)return;
+    var h=Math.max.apply(null,gs.map(function(g){return g.m})),m=Math.max.apply(null,gs.map(function(g){return g.m-g.o})),ru=bestRun(gs),pf=S.reg&&S.reg[r]?S.reg[r].pf:0;
+    lHi=Math.max(lHi,h);lMg=Math.max(lMg,m);lRun=Math.max(lRun,ru);lPf=Math.max(lPf,pf);
+    if(ow===o){pHi=Math.max(pHi,h);pMg=Math.max(pMg,m);pRun=Math.max(pRun,ru);pPf=Math.max(pPf,pf)}})});
+  var rid=ridOf(cur,o),pf=rid&&cur.reg[rid]?cur.reg[rid].pf:0;
+  // this season's league-wide bests, so we only claim a league record when this team set it
+  var seaHi=0,seaMg=0,seaRun=0,seaPf=0;Object.keys(cur.rosters).forEach(function(r){var gs=ownerGames(cur,cur.rosters[r].owner);if(!gs.length)return;seaHi=Math.max(seaHi,Math.max.apply(null,gs.map(function(g){return g.m})));seaMg=Math.max(seaMg,Math.max.apply(null,gs.map(function(g){return g.m-g.o})));seaRun=Math.max(seaRun,bestRun(gs));seaPf=Math.max(seaPf,cur.reg[r].pf)});
+  function add(val,mineBest,pBest,lBest,seaBest,txt,minv){if(val<minv)return;
+    if(older.length&&val>lBest&&val>=seaBest)out.push(['league',txt+' is a league record']);
+    else if(pBest&&val>pBest)out.push(['personal',txt+' is a personal best']);}
+  add(hi,hi,pHi,lHi,seaHi,f1(hi)+' points in one game',1);
+  add(mg,mg,pMg,lMg,seaMg,'A '+f1(mg)+'-point win',1);
+  add(run,run,pRun,lRun,seaRun,'A '+run+'-game win streak',3);
+  add(pf,pf,pPf,lPf,seaPf,f1(pf)+' points in a season',1);
+  return out}
+async function recap(rid){
+  var tok=(window._rcTok=(window._rcTok||0)+1),R=CUR.reg[rid],o2=CUR.rosters[rid].owner,idx=CUR.order.indexOf(rid),nT=CUR.order.length,G=GRN,Au='#a16207',TL='#0f8f7d';
+  var h2=history(o2),pfRank=Object.keys(CUR.reg).sort(function(x,y){return CUR.reg[y].pf-CUR.reg[x].pf}).indexOf(rid)+1;
+  // this team's regular-season weeks
+  var wk=[];for(var w=1;w<CUR.ps;w++){var e=(CUR.weeks[w]||[]).find(function(x){return String(x.rid)===String(rid)});if(!e||!(e.pts>0))continue;var opp=(CUR.weeks[w]||[]).find(function(x){return x.mid===e.mid&&String(x.rid)!==String(rid)});wk.push({w:w,e:e,opp:opp})}
+  var allG=[];for(w=1;w<CUR.ps;w++)(CUR.weeks[w]||[]).forEach(function(x){if(x.pts>0)allG.push(x.pts)});
+  var top=function(){var rows=[];
+    rows.push(srow(ord(idx+1),GRY,'Finished '+rec(R),'Last playoff spot finished '+rec(CUR.reg[CUR.order[CUR.pt-1]]),f1(R.pf),ord(pfRank)+' in points'));
+    return rows};
+  function build(X){
+    var rows=top(),hl=[],PL=X&&X.pl;
+    // best draft pick
+    if(X&&X.picks&&X.picks.length&&PL){
+      var tot={};Object.keys(CUR.weeks).forEach(function(w){if(+w>=CUR.ps)return;(CUR.weeks[w]||[]).forEach(function(m){Object.keys(m.pp||{}).forEach(function(k){tot[k]=(tot[k]||0)+(+m.pp[k]||0)})})});
+      var byPos={};X.picks.slice().sort(function(a,b){return a.pick_no-b.pick_no}).forEach(function(pk){var pos=normPos((pk.metadata&&pk.metadata.position)||(PL[pk.player_id]&&PL[pk.player_id].p));(byPos[pos]=byPos[pos]||[]).push(pk)});
+      var bestPk=null;Object.keys(byPos).forEach(function(pos){var arr=byPos[pos],fin=arr.slice().sort(function(a,b){return (tot[b.player_id]||0)-(tot[a.player_id]||0)});arr.forEach(function(pk,i){if(String(pk.roster_id)!==String(rid))return;var fr=fin.indexOf(pk)+1,gain=(i+1)-fr;if(!(tot[pk.player_id]>0))return;if(!bestPk||gain>bestPk.gain)bestPk={pk:pk,pos:pos,dr:i+1,fr:fr,gain:gain,n:arr.length}})});
+      if(bestPk&&bestPk.gain>0){var nm=(bestPk.pk.metadata&&((bestPk.pk.metadata.first_name||'')+' '+(bestPk.pk.metadata.last_name||'')).trim())||(PL[bestPk.pk.player_id]&&PL[bestPk.pk.player_id].n)||'Player';
+        hl.push(srow('★',Au,'Best draft pick · '+esc(nm),'Taken as the '+ord(bestPk.dr)+' '+esc(bestPk.pos)+', finished '+esc(bestPk.pos)+bestPk.fr+' of '+bestPk.n+' drafted','+'+bestPk.gain,esc(bestPk.pos)+' · round '+bestPk.pk.round))}}
+    // best game
+    if(wk.length){var bg=wk.slice().sort(function(a,b){return b.e.pts-a.e.pts})[0],rk=allG.filter(function(x){return x>bg.e.pts}).length+1;
+      hl.push(srow('▲',G,'Best game · Week '+bg.w,(rk<=10?ord(rk)+' best score in the league this year':'Season high')+(bg.opp?' · vs '+rname(bg.opp.rid):''),f1(bg.e.pts),bg.opp?f1(bg.opp.pts):''))}
+    // MVP: points above the average starter at his position
+    if(PL){var ps={},pa={};Object.keys(CUR.weeks).forEach(function(w){if(+w>=CUR.ps)return;(CUR.weeks[w]||[]).forEach(function(m){(m.st||[]).forEach(function(pid,i){var pos=PL[pid]?PL[pid].p:'?',v=+(m.sp||[])[i]||0;pa[pos]=pa[pos]||{s:0,n:0};pa[pos].s+=v;pa[pos].n++;if(String(m.rid)===String(rid)){ps[pid]=ps[pid]||{pts:0,n:0};ps[pid].pts+=v;ps[pid].n++}})})});
+      var teamPts=Object.keys(ps).reduce(function(a,k){return a+ps[k].pts},0),mv=null;Object.keys(ps).forEach(function(k){var pos=PL[k]?PL[k].p:'?',av=pa[pos]&&pa[pos].n?pa[pos].s/pa[pos].n:0,par=ps[k].pts-ps[k].n*av;if(!mv||par>mv.par)mv={k:k,par:par,pos:pos}});
+      if(mv&&mv.par>0)hl.push(srow('MVP',Au,esc(PL[mv.k].n),esc(mv.pos)+' · '+Math.round(ps[mv.k].pts/teamPts*100)+'% of starter points · '+f1(mv.par)+' over an average '+esc(mv.pos)+' starter',f1(ps[mv.k].pts),'points'))}
+    // best pickup
+    if(X&&X.tx&&PL){var bp=null;X.tx.forEach(function(t){if(t.status!=='complete'||(t.type!=='waiver'&&t.type!=='free_agent'))return;Object.keys(t.adds||{}).forEach(function(pid){if(String(t.adds[pid])!==String(rid))return;var pts=0;for(var w=t.leg||1;w<CUR.ps;w++){var e=(CUR.weeks[w]||[]).find(function(x){return String(x.rid)===String(rid)});if(e&&e.pp&&e.pp[pid])pts+=+e.pp[pid]}if(!bp||pts>bp.pts)bp={pid:pid,pts:pts,w:t.leg||1}})});
+      if(bp&&bp.pts>0)hl.push(srow('✚',TL,'Best pickup · '+esc(PL[bp.pid]?PL[bp.pid].n:'Player'),'Added in Week '+bp.w,f1(bp.pts),'points after'))}
+    // giant slayer or streak
+    var seedOf=CUR.seed,gs=null;wk.forEach(function(x){if(x.opp&&x.e.pts>x.opp.pts){var os=seedOf[x.opp.rid];if(os<seedOf[rid]&&(!gs||os<gs.os))gs={os:os,x:x}}});
+    if(gs)hl.push(srow('✚',TL,'Giant slayer · Week '+gs.x.w,'Beat the #'+gs.os+' seed, '+rname(gs.x.opp.rid),f1(gs.x.e.pts),f1(gs.x.opp.pts)));
+    else{var br=bestRun(ownerGames(CUR,o2));if(br>=3)hl.push(srow('✚',TL,'Hot streak','Won '+br+' in a row',String(br),'games'))}
+    if(hl.length){rows.push(secH('Highlights'));rows=rows.concat(hl)}
+    var rc=recordsFor(o2);
+    if(rc.length){rows.push(secH('Records'));rc.forEach(function(x){rows.push(srow(x[0]==='league'?'LG':'PB',x[0]==='league'?Au:TL,esc(x[1]),x[0]==='league'?'League history back to '+esc(SEA[SEA.length-1].season):'Personal history','',''))})}
+    // by the numbers
+    var nb=[];
+    if(X&&X.tx){var ad=0,dr=0,tr=0,wv=0;X.tx.forEach(function(t){if(t.status!=='complete')return;if(t.type==='trade'){if((t.roster_ids||[]).map(String).indexOf(String(rid))>=0)tr++;return}Object.keys(t.adds||{}).forEach(function(k){if(String(t.adds[k])===String(rid)){ad++;if(t.type==='waiver')wv++}});Object.keys(t.drops||{}).forEach(function(k){if(String(t.drops[k])===String(rid))dr++})});
+      nb.push(srow('⇄',GRY,'Transactions',ad+' adds · '+dr+' drops · '+tr+' trade'+(tr===1?'':'s')+' · '+wv+' by waiver',String(ad+dr+tr),'moves'))}
+    if(PL){var sc={},shapes={},starts={},order=['QB','RB','WR','TE','K','D/ST'],nw=0;wk.forEach(function(x){var cnt={};(x.e.st||[]).forEach(function(pid){var pos=PL[pid]?PL[pid].p:'?';sc[pos]=(sc[pos]||0)+1;cnt[pos]=(cnt[pos]||0)+1;starts[pid]=(starts[pid]||0)+1});nw++;var key=order.concat(Object.keys(cnt).filter(function(k){return order.indexOf(k)<0})).filter(function(k){return cnt[k]}).map(function(k){return cnt[k]+' '+k}).join(' · ');shapes[key]=(shapes[key]||0)+1});
+      var ks=Object.keys(sc).sort(function(a,b){return order.indexOf(a)-order.indexOf(b)||sc[b]-sc[a]}),mx=Math.max.apply(null,ks.map(function(k){return sc[k]}).concat([1]));
+      if(ks.length)nb.push('<div class="row" style="display:block;padding:7px 9px;margin-bottom:5px"><b style="font-size:12px">Starts by position</b>'+ks.map(function(k){return '<div style="display:grid;grid-template-columns:38px 1fr 30px;gap:6px;align-items:center;margin-top:4px;font-size:10px;font-weight:800;color:#a9b3d1"><span>'+esc(k)+'</span><i style="display:block;height:7px;border-radius:4px;background:#3b82f6;width:'+Math.round(sc[k]/mx*100)+'%"></i><em style="font-style:normal;text-align:right;color:#fff">'+sc[k]+'</em></div>'}).join('')+'</div>');
+      var sk=Object.keys(shapes).sort(function(a,b){return shapes[b]-shapes[a]})[0];
+      if(sk){nb.push(srow('☰',GRY,'Most common lineup','Used '+shapes[sk]+' of '+nw+' weeks',String(shapes[sk]),'weeks'));nb.push('<div style="margin:-2px 0 6px 36px;font-size:11px;font-weight:800">'+esc(sk)+'</div>')}
+      var tp=Object.keys(starts).sort(function(a,b){return starts[b]-starts[a]})[0];if(tp)nb.push(srow('★',GRY,'Most-started player',esc(PL[tp]?PL[tp].n:'Player'),String(starts[tp]),'starts'))}
+    if(nb.length){rows.push(secH('By the numbers'));rows=rows.concat(nb)}
+    var wait=!X;
+    sheet(esc(CUR.season)+' season recap',rname(rid),rows.concat(wait?['<div class="s" style="text-align:center;margin-top:8px">Loading draft, waiver and player details…</div>']:[]),X&&(!X.pl)?'Player details did not load, so the draft, MVP and position stats are missing. Try again in a minute.':(X&&X.picks===null?'This league\'s draft was not available, so there is no draft pick.':''))}
+  build(null);
+  var X=null;try{X=await loadExtras()}catch(e){X={picks:null,tx:[],pl:null}}
+  if(tok!==window._rcTok)return;build(X)}
 function act(el){
   var A=el.getAttribute('data-act'),o=el.getAttribute('data-o'),a=el.getAttribute('data-a'),b=el.getAttribute('data-b'),rid=el.getAttribute('data-rid'),ra=el.getAttribute('data-ra'),rb=el.getAttribute('data-rb');
   var done=SEA.filter(function(S){return S.status==='complete'});
@@ -327,20 +412,7 @@ function act(el){
   else if(A==='trips'){var rows2=[];done.forEach(function(S){var r=ridOf(S,o);if(!r||!S.trip[r])return;rows2.push(srow(resOf(S,r)==='Champion'?'🏆':'#'+(S.seed[r]||'?'),resOf(S,r)==='Champion'?'#a16207':null,esc(S.season),resOf(S,r),''))});sheet(esc(teamOf(o).name),'Playoff trips ('+rows2.length+')',rows2,'Badge is the seed that year.')}
   else if(A==='finals'){var rows3=[];done.forEach(function(S){var r=ridOf(S,o);if(!r||!S.final[r])return;var opp=Object.keys(S.final).find(function(x){return x!==String(r)}),won=String(S.champ)===String(r);rows3.push(srow(won?'W':'L',won?GRN:RED,esc(S.season),'vs '+(opp&&S.rosters[opp]?esc((S.users&&S.users[S.rosters[opp].owner]&&S.users[S.rosters[opp].owner].name)||teamOf(S.rosters[opp].owner).name):'?'),won?'Champion':'Runner-up'))});sheet(esc(teamOf(o).name),'Title games ('+rows3.length+')',rows3)}
   else if(A==='pwin'){var rows4=[];done.forEach(function(S){var r=ridOf(S,o);if(!r)return;S.pgames.forEach(function(g){var w=String(g.w)===String(r),l=String(g.l)===String(r);if(!w&&!l)return;var op=w?g.l:g.w;rows4.push(srow(w?'W':'L',w?GRN:RED,esc(S.season)+(g.fin?' · Final':''),(w?'Beat ':'Lost to ')+(S.rosters[op]?esc((S.users&&S.users[S.rosters[op].owner]&&S.users[S.rosters[op].owner].name)||teamOf(S.rosters[op].owner).name):'?'),''))})});sheet(esc(teamOf(o).name),'Every playoff game ('+rows4.length+')',rows4)}
-  else if(A==='recap'){var R=CUR.reg[rid],o2=CUR.rosters[rid].owner,idx=CUR.order.indexOf(rid),nT=CUR.order.length,L=wkList(rid),rows6=[];
-    var cut=CUR.reg[CUR.order[CUR.pt-1]],h2=history(o2);
-    rows6.push(srow(ord(idx+1),GRY,'Finished '+rec(R),(CUR.pt-idx-1>0?'':'')+'Last playoff spot finished '+rec(cut),f1(R.pf),'points for'));
-    var pfRank=Object.keys(CUR.reg).sort(function(x,y){return CUR.reg[y].pf-CUR.reg[x].pf}).indexOf(rid)+1;
-    rows6.push(srow(ord(pfRank),GRY,'Scoring rank','Out of '+nT+' teams · '+f1(mean(R.sc))+' per game',apPct(rid)+'%','all-play'));
-    if(L.length){var best=L.slice().sort(function(x,y){return y.pts-x.pts})[0],worst=L.slice().sort(function(x,y){return x.pts-y.pts})[0];
-      var wins=L.filter(function(x){return x.opp&&x.pts>x.opp.pts}).sort(function(x,y){return (y.pts-y.opp.pts)-(x.pts-x.opp.pts)})[0],loss=L.filter(function(x){return x.opp&&x.pts<x.opp.pts}).sort(function(x,y){return (x.pts-x.opp.pts)-(y.pts-y.opp.pts)})[0],unl=L.filter(function(x){return x.opp&&x.pts<x.opp.pts&&x.pts>=x.all.slice().sort(function(a,b){return b.pts-a.pts})[Math.floor(x.all.length/2)].pts}).length;
-      rows6.push(srow('▲',GRN,'Best week · Week '+best.w,best.opp?'vs '+rname(best.opp.rid):'',f1(best.pts),best.opp?f1(best.opp.pts):''));
-      rows6.push(srow('▼',RED,'Worst week · Week '+worst.w,worst.opp?'vs '+rname(worst.opp.rid):'',f1(worst.pts),worst.opp?f1(worst.opp.pts):''));
-      if(wins)rows6.push(srow('W',GRN,'Biggest win · Week '+wins.w,'vs '+rname(wins.opp.rid)+' by '+f1(wins.pts-wins.opp.pts),f1(wins.pts),f1(wins.opp.pts)));
-      if(loss)rows6.push(srow('L',RED,'Toughest loss · Week '+loss.w,'vs '+rname(loss.opp.rid)+' by '+f1(loss.opp.pts-loss.pts),f1(loss.pts),f1(loss.opp.pts)));
-      if(unl)rows6.push(srow('😬',GRY,'Unlucky losses','Lost while scoring above the weekly middle',String(unl),'games'))}
-    rows6.push(srow('🏆',GRY,'Playoff history',h2.yrs<=1?'First season in the league':(h2.last?'Last trip '+h2.last:'No trips since '+esc(first)),h2.trips+' trips',h2.titles+' title'+(h2.titles===1?'':'s')));
-    sheet(esc(CUR.season)+' season recap',rname(rid),rows6,'Tap ✕ to close.')}
+  else if(A==='recap'){recap(rid)}
   else if(A==='rec'){var rows5=wkList(rid).map(function(x){var w=x.opp&&x.pts>x.opp.pts,t=x.opp&&x.pts===x.opp.pts;return srow(x.opp?(t?'T':(w?'W':'L')):'–',x.opp?(t?GRY:(w?GRN:RED)):GRY,'Week '+x.w,x.opp?'vs '+rname(x.opp.rid):'',f1(x.pts),x.opp?f1(x.opp.pts):'')});sheet(rname(rid),'Week by week',rows5,'Sleeper\'s record also counts a win or loss against the weekly median, so it can show more games than this list.')}
   else if(A==='ap'){var rows6=wkList(rid).map(function(x){var n=0,beat=0;x.all.forEach(function(y){if(String(y.rid)===String(rid))return;n++;if(x.pts>y.pts)beat++});return srow(Math.round(beat/Math.max(1,n)*100)+'%',beat*2>=n?GRN:RED,'Week '+x.w,'Beat '+beat+' of '+n+' teams',f1(x.pts))});sheet(rname(rid),'All-play by week',rows6,'Your score against every other team\'s score that week.')}
   else if(A==='ppg'){var rows7=wkList(rid).map(function(x){var av=x.all.reduce(function(s,y){return s+y.pts},0)/Math.max(1,x.all.length);return srow('Wk '+x.w,x.pts>=av?GRN:RED,f1(x.pts)+' points','League average '+f1(av),(x.pts>=av?'+':'')+f1(x.pts-av),'vs average')});sheet(rname(rid),'Points by week',rows7,'Green weeks beat the league average.')}
