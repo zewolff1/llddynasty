@@ -517,7 +517,7 @@ function teamSlides(rid,X){
   out.push(rS('bg1','See you next season','Thanks for playing',pop(0,cap('That was '+nm+'’s '+esc(CUR.season)+'.'))+pop(1,'<div style="text-align:center"><button type="button" data-act="recapx" style="border:0;background:#f5b524;color:#1a1200;font-weight:900;border-radius:999px;padding:10px 18px;font-size:13px;cursor:pointer">Back to the playoff preview</button></div>'),''));
   if(X&&(X.pl===null||X.picks===null))out.splice(out.length-1,0,rS('bg2',K,'Some details missing',cap('Draft or player data did not load from Sleeper, so a few slides are skipped. Close this and tap the team again in a minute.'),''));
   return out}
-async function recap(rid){
+async function recap(rid){window._mk='loss';
   var tok=(window._rcTok=(window._rcTok||0)+1);if(!MAINS)MAINS={s:S_,i:idx};
   S_=[rS('bg5','The '+esc(CUR.season)+' season',rname(rid),cap('Pulling the season together…'),'')];$('pg').innerHTML='<i></i>';show(0);
   var X;try{X=await loadExtras()}catch(e){X={picks:null,tx:[],pl:null}}
@@ -542,7 +542,7 @@ function act(el){
   else if(A==='recap'){recap(rid)}
   else if(A==='race'){raceSheet(rid)}
   else if(A==='recapx'){recapx()}
-  else if(A==='game'){var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
+  else if(A==='game'){window._mk='preview';var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
   else if(A==='rec'){var rows5=wkList(rid).map(function(x){var w=x.opp&&x.pts>x.opp.pts,t=x.opp&&x.pts===x.opp.pts;return srow(x.opp?(t?'T':(w?'W':'L')):'–',x.opp?(t?GRY:(w?GRN:RED)):GRY,'Week '+x.w,x.opp?'vs '+rname(x.opp.rid):'',f1(x.pts),x.opp?f1(x.opp.pts):'')});sheet(rname(rid),'Week by week',rows5,'Sleeper\'s record also counts a win or loss against the weekly median, so it can show more games than this list.')}
   else if(A==='ap'){var rows6=wkList(rid).map(function(x){var n=0,beat=0;x.all.forEach(function(y){if(String(y.rid)===String(rid))return;n++;if(x.pts>y.pts)beat++});return srow(Math.round(beat/Math.max(1,n)*100)+'%',beat*2>=n?GRN:RED,'Week '+x.w,'Beat '+beat+' of '+n+' teams',f1(x.pts))});sheet(rname(rid),'All-play by week',rows6,'Your score against every other team\'s score that week.')}
   else if(A==='ppg'){var rows7=wkList(rid).map(function(x){var av=x.all.reduce(function(s,y){return s+y.pts},0)/Math.max(1,x.all.length);return srow('Wk '+x.w,x.pts>=av?GRN:RED,f1(x.pts)+' points','League average '+f1(av),(x.pts>=av?'+':'')+f1(x.pts-av),'vs average')});sheet(rname(rid),'Points by week',rows7,'Green weeks beat the league average.')}
@@ -623,21 +623,19 @@ function b64d(s){try{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+
 function skey(h){var c=/^<div class="sl ([a-z0-9]+)/.exec(h);c=c?c[1]:'';var m=/<div class="h"[^>]*>(.*?)<\/div>/.exec(h)||/<div class="k"[^>]*>(.*?)<\/div>/.exec(h);return m?m[1].replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,60)+'|'+c:c}
 function loadCfg(){var u=qs.get('cfg'),c=u&&b64d(u);if(!c&&isAdmin()){try{c=JSON.parse(localStorage.getItem('oyl_cfg:'+LEAGUE))}catch(e){}}CFG=c&&typeof c==='object'?c:{};if(!Array.isArray(CFG.hide))CFG.hide=[]}
 function saveCfg(){try{localStorage.setItem('oyl_cfg:'+LEAGUE,JSON.stringify(CFG))}catch(e){}}
-function shareUrl(){var c={};if(CFG.name)c.name=CFG.name;if(CFG.champ)c.champ=CFG.champ;if(CFG.names&&CFG.names!=='team')c.names=CFG.names;return location.origin+location.pathname+'?'+(HUB?'league='+encodeURIComponent(LEAGUE)+'&':'')+'cfg='+b64e(c)}
+function shareUrl(){var c={};if(CFG.champ)c.champ=CFG.champ;return location.origin+location.pathname+'?'+(HUB?'league='+encodeURIComponent(LEAGUE)+'&':'')+'cfg='+b64e(c)}
 function admBar(){var el=$('adm');if(!el)return;if(!isAdmin()){el.style.display='none';return}
   var bs='border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:11px;padding:7px 12px;cursor:pointer';
-  el.style.display='flex';el.innerHTML='<button type="button" data-adm="name" style="'+bs+'">Rename league</button><button type="button" data-adm="champ" style="'+bs+'">Rename championship</button><button type="button" data-adm="names" style="'+bs+'"></button><button type="button" data-adm="copy" style="'+bs+'">Copy share link</button>';admLab()}
-function admLab(){var nb=document.querySelector('[data-adm=names]');if(nb)nb.textContent='Show: '+NM[CFG.names||'team']}
+  el.style.display='flex';el.innerHTML='<button type="button" data-adm="champ" style="'+bs+'">Rename championship</button><button type="button" data-adm="copy" style="'+bs+'">Copy share link</button>';admLab()}
+function admLab(){}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-adm]');if(!b)return;var a=b.getAttribute('data-adm');
-  if(a==='name'){var n=window.prompt('League name to show (blank = original)',CFG.name||CUR.name||'');if(n===null)return;CFG.name=n.trim();saveCfg();build(idx)}
-  else if(a==='names'){var o2=['team','user','first'];CFG.names=o2[(o2.indexOf(CFG.names||'team')+1)%3];saveCfg();build(idx)}
-  else if(a==='champ'){var n2=window.prompt('What should the championship game be called? (blank = default)',champName());if(n2===null)return;CFG.champ=n2.trim();saveCfg();build(idx)}
+  if(a==='champ'){var n2=window.prompt('What should the championship game be called? (blank = default)',champName());if(n2===null)return;CFG.champ=n2.trim();saveCfg();build(idx)}
   else if(a==='copy'){var u=shareUrl();var done=function(){b.textContent='Copied!';setTimeout(admLab,1500);b.textContent='Copied!';setTimeout(function(){b.textContent='Copy share link'},1500)};
     try{navigator.clipboard.writeText(u).then(done,function(){window.prompt('Copy this link',u)})}catch(x){window.prompt('Copy this link',u)}}});
-function build(keep){MAINS=null;if(CUR&&CUR._n0==null)CUR._n0=CUR.name;if(CUR)CUR.name=CFG.name||CUR._n0;
-  applyNames();var s=slides(),adm=isAdmin();
+function build(keep){MAINS=null;
+  var s=slides(),adm=isAdmin();
   S_=s;idx=0;$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(Math.min(keep||0,S_.length-1));admBar()}
-function show(i){if(i<0||i>=S_.length)return;setTimeout(admLab,0);raceStop();hideDetail();dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length;anim(el);if(el.querySelector('#race'))setTimeout(function(){if(idx===i&&$('race'))racePlay(0)},350)}
+function show(i){if(i<0||i>=S_.length)return;setTimeout(musSync,0);setTimeout(admLab,0);raceStop();hideDetail();dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length;anim(el);if(el.querySelector('#race'))setTimeout(function(){if(idx===i&&$('race'))racePlay(0)},350)}
 
 /* ---------- league picker ---------- */
 function lgOpen(){
@@ -669,6 +667,37 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
   var id=t.getAttribute('data-lgpick');if(id===LEAGUE)return;try{localStorage.removeItem('oyl_me')}catch(x){}
   location.search='?league='+encodeURIComponent(id)});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='lgu'){e.preventDefault();lgFind()}},true);
+
+/* ---------- music: reuses the songs from the dynasty dashboard config ---------- */
+var MUS={cfg:null,on:false,ctx:null,yt:null,ready:false,bad:[]};
+function musList(v){return v==null?[]:[].concat(v).filter(function(x){return typeof x==='string'&&x.trim()})}
+function ytSecs(v){v=String(v||'').trim();if(!v)return 0;if(/^\d+:\d+(:\d+)?$/.test(v))return v.split(':').reduce(function(a,b){return a*60+(+b)},0);var m=v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}
+function ytId(u){try{var x=new URL(String(u).trim());if(!/youtu/.test(x.hostname))return null;var m=x.hostname.indexOf('youtu.be')>=0?x.pathname.slice(1):(x.searchParams.get('v')||((x.pathname.match(/\/(shorts|embed|live)\/([\w-]{11})/)||[])[2]));return m&&/^[\w-]{11}$/.test(m)?{id:m,t:ytSecs(x.searchParams.get('t')||x.searchParams.get('start')||(x.hash.match(/t=([^&]+)/)||[])[1])}:null}catch(e){return null}}
+function musCtx(){return MAINS?(window._mk||'preview'):'main'}
+function musPool(ctx){var C=MUS.cfg||{},a=ctx==='preview'?musList(C.preview):(ctx==='loss'?musList(C.loss):musList(C.generic).concat(musList(C.win)));
+  if(!a.length)a=[].concat(musList(C.preview),musList(C.generic),musList(C.win),musList(C.loss));
+  return a.map(ytId).filter(function(x){return x&&MUS.bad.indexOf(x.id)<0})}
+async function musLoadCfg(){try{var r=await fetch('../leagues/63085.json');var j=await r.json();MUS.cfg=(j&&j.recapMusic)||{}}catch(e){MUS.cfg={}}
+  if(musPool('main').length)musBtn()}
+function musBtn(){var b=$('mub');if(!b){b=document.createElement('button');b.id='mub';b.type='button';b.setAttribute('data-mus','1');b.style.cssText='position:absolute;left:12px;bottom:12px;z-index:7;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:11px;padding:7px 12px;cursor:pointer;backdrop-filter:blur(6px)';$('st').appendChild(b);
+    var h=document.createElement('div');h.id='oyyt';h.style.cssText='position:absolute;right:12px;bottom:10px;width:54px;height:54px;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none;display:none;background:#000';h.innerHTML='<div id="oyyp"></div>';$('st').appendChild(h);
+    var st=document.createElement('style');st.textContent='#oyyt iframe{width:160px;height:160px;transform:scale(.34);transform-origin:0 0;border:0}';document.head.appendChild(st)}
+  b.textContent=MUS.on?'🔊 Music on':'🎵 Play music'}
+function ytLoad(){return window._oyYtP||(window._oyYtP=new Promise(function(res){if(window.YT&&window.YT.Player)return res();var sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';var prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{prev&&prev()}catch(e){}res()};sc.onerror=function(){res()};document.head.appendChild(sc)}))}
+async function musPlay(ctx){var pool=musPool(ctx);if(!pool.length)return;var v=pool[Math.floor(Math.random()*pool.length)];MUS.ctx=ctx;
+  if(MUS.yt&&MUS.ready){try{MUS.yt.loadVideoById({videoId:v.id,startSeconds:v.t||0});return}catch(e){}}
+  if(!(window.YT&&window.YT.Player))await ytLoad();if(!(window.YT&&window.YT.Player)){MUS.on=false;musBtn();return}
+  if(MUS.yt)return;$('oyyt').style.display='block';
+  MUS.yt=new YT.Player('oyyp',{width:160,height:160,videoId:v.id,playerVars:{autoplay:1,start:v.t||0,playsinline:1,controls:0,rel:0,modestbranding:1},events:{
+    onReady:function(e){MUS.ready=true;try{e.target.setVolume(55);e.target.unMute();e.target.playVideo()}catch(x){}},
+    onStateChange:function(e){if(e.data===0)try{e.target.playVideo()}catch(x){}},
+    onError:function(e){var cur;try{cur=(e.target.getVideoData()||{}).video_id}catch(x){}if(cur)MUS.bad.push(cur);if(MUS.bad.length<4&&MUS.on)musPlay(MUS.ctx||'main')}}})}
+function musStop(){MUS.on=false;try{MUS.yt&&MUS.yt.pauseVideo()}catch(e){}musBtn()}
+function musSync(){if(!MUS.on)return;var c=musCtx();if(c!==MUS.ctx)musPlay(c)}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-mus]');if(!b)return;
+  if(MUS.on){musStop();return}
+  MUS.on=true;musBtn();
+  if(MUS.yt&&MUS.ready){try{MUS.yt.unMute();MUS.yt.playVideo()}catch(x){}if(musCtx()!==MUS.ctx)musPlay(musCtx())}else musPlay(musCtx())});
 function wire(){
   var cb=document.querySelector('[data-lgopen]');if(cb){if(HUB)cb.textContent='My leagues';else cb.parentNode.style.display='none'}
   var sx=0,sy=0;
@@ -708,7 +737,7 @@ async function main(){
     try{var sv=localStorage.getItem('oyl_me');if(sv&&OWN.indexOf(sv)>=0){me=sv;$('vw').value=sv}}catch(e){}
     $('foot').textContent='Swipe left and right, or tap the screen edges. Seeds follow wins, then points for; if the league uses division winners or another tiebreaker the seeds can differ. History covers '+SEA.length+' seasons back to '+SEA[SEA.length-1].season+(nLeg?' (the earliest '+nLeg+' come from the league spreadsheet and their seeds are rebuilt from the regular season)':'')+'. Win chance is a simple model from this season\'s weekly scoring.';
     window.OYL={SEA:SEA,T:T,history:history};
-    loadCfg();build();
+    loadCfg();build();musLoadCfg();
   }catch(e){
     console.error(e);$('sl').innerHTML='<div class="sl bg1 err"><div class="h">Could not load the league</div><div class="s">'+esc(e&&e.message||e)+'</div><div class="s" style="margin-top:10px">League: '+esc(LEAGUE)+'. Try again in a minute.</div></div>';
   }
