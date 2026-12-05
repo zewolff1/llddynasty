@@ -703,7 +703,7 @@ async function musLoadCfg(){ytLoad();try{var r=await fetch('../leagues/63085.jso
   musBtn();musAsk()}
 function musBtn(){var b=$('mub');if(!b){b=document.createElement('button');b.id='mub';b.type='button';b.setAttribute('data-mus','1');b.setAttribute('aria-label','Music on or off');b.style.cssText='position:absolute;left:12px;bottom:12px;z-index:7;width:46px;height:46px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:#0b1226;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0';$('st').appendChild(b);
     var h=document.createElement('div');h.id='oyyt';h.style.cssText='position:absolute;left:12px;bottom:12px;width:46px;height:46px;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none;display:none;background:#000';h.innerHTML='<div id="oyyp"></div>';$('st').appendChild(h);
-    var st=document.createElement('style');st.textContent='#oyyt iframe{width:160px;height:160px;transform:scale(.29);transform-origin:0 0;border:0}';document.head.appendChild(st)}
+    var st=document.createElement('style');st.textContent='#oyyt iframe{width:160px;height:160px;display:block;border:0}';document.head.appendChild(st)}
   b.textContent=(MUS.on&&!MUS.muted)?'🔊':'🔇';b.style.display=(MUS.cfg&&(musPool('main').length||Object.keys(CFG.songs||{}).length))?'':'none'}
 function musAsk(){if(MUS.asked||$('mask'))return;if(!(MUS.cfg&&musPool('main').length))return;MUS.asked=true;
   var d=document.createElement('div');d.id='mask';d.style.cssText='position:absolute;inset:0;z-index:9;background:rgba(5,8,20,.72);display:flex;align-items:center;justify-content:center;padding:24px';
