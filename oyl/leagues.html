@@ -632,8 +632,8 @@ function admLab(){}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-adm]');if(!b)return;var a=b.getAttribute('data-adm');
   if(a==='champ'){var n2=window.prompt('What should the championship game be called? (blank = default)',champName());if(n2===null)return;CFG.champ=n2.trim();saveCfg();build(idx)}
   else if(a==='songs'){var cat=MUS.cat||[];
-    var rows=cat.length?SONGS.map(function(x){var cur=(CFG.songs||{})[x[0]],cat=songsFor(x[0]);return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:900">'+x[1]+'</div><div style="font-size:10px;color:#a9b3d1;margin:1px 0 4px">'+x[2]+'</div><select data-song="'+x[0]+'" style="width:100%;box-sizing:border-box;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:#1b2440;color:#fff;font-size:13px"><option value="">Default (random pick)</option>'+cat.map(function(s){return '<option value="'+esc(s.val)+'"'+(s.val===cur?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></div>'}):['<div class="s">The dynasty song list could not be loaded, so there is nothing to choose from right now.</div>'];
-    sheet('Commissioner','Choose songs',rows,'Songs come from your dynasty song list, limited to ones that fit each slot. They save as you pick them and travel in the share link. Tap Play music on the story to hear them.')}
+    var rows=cat.length?SONGS.map(function(x){var cur=(CFG.songs||{})[x[0]],cat=songsFor(x[0]);return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:900">'+x[1]+'</div><div style="font-size:10px;color:#a9b3d1;margin:1px 0 4px">'+x[2]+'</div><select data-song="'+x[0]+'" style="width:100%;box-sizing:border-box;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:#1b2440;color:#fff;font-size:13px"><option value="">Default (random pick)</option>'+cat.map(function(s){return '<option value="'+esc(s.val)+'"'+(s.val===cur?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></div>'}):['<div class="s">The song list could not be loaded, so there is nothing to choose from right now.</div>'];
+    sheet('Commissioner','Choose songs',rows,'Pick a song for each slot. Your picks save right away and travel in the share link.')}
   else if(a==='copy'){var u=shareUrl();var done=function(){b.textContent='Copied!';setTimeout(admLab,1500);b.textContent='Copied!';setTimeout(function(){b.textContent='Copy share link'},1500)};
     try{navigator.clipboard.writeText(u).then(done,function(){window.prompt('Copy this link',u)})}catch(x){window.prompt('Copy this link',u)}}});
 document.addEventListener('change',function(e){var i=e.target;if(!i||!i.getAttribute||!i.getAttribute('data-song'))return;var k=i.getAttribute('data-song'),v=i.value;
@@ -689,26 +689,30 @@ function songsFor(slot){var ids=SONG_GEN.slice();if(slot==='champ')ids=ids.conca
 function musPool(ctx){var cu=songOf((CFG.songs||{})[ctx]);if(cu&&MUS.bad.indexOf(cu.id)<0)return [cu];
   return songsFor(ctx).map(function(s){return songOf(s.val)}).filter(function(x){return x&&MUS.bad.indexOf(x.id)<0})}
 async function musLoadCfg(){try{var r=await fetch('../leagues/63085.json');var j=await r.json();MUS.cfg=(j&&j.recapMusic)||{};MUS.cat=((j&&j.songs)||[]).map(function(x){var y=x&&x.url&&ytId(x.url);if(!y)return null;var tt=y.t||ytSecs(x.t);return {id:String(x.id),name:String(x.name||x.id),val:y.id+(tt?'@'+tt:'')}}).filter(Boolean)}catch(e){MUS.cfg={}}
-  musBtn()}
-function musBtn(){var b=$('mub');if(!b){b=document.createElement('button');b.id='mub';b.type='button';b.setAttribute('data-mus','1');b.style.cssText='position:absolute;left:12px;bottom:12px;z-index:7;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:11px;padding:7px 12px;cursor:pointer;backdrop-filter:blur(6px)';$('st').appendChild(b);
-    var h=document.createElement('div');h.id='oyyt';h.style.cssText='position:absolute;right:12px;bottom:10px;width:54px;height:54px;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none;display:none;background:#000';h.innerHTML='<div id="oyyp"></div>';$('st').appendChild(h);
-    var st=document.createElement('style');st.textContent='#oyyt iframe{width:160px;height:160px;transform:scale(.34);transform-origin:0 0;border:0}';document.head.appendChild(st)}
-  b.textContent=MUS.on?'🔊 Music on':'🎵 Play music';b.style.display=(MUS.cfg&&(musPool('main').length||Object.keys(CFG.songs||{}).length))?'':'none'}
+  musBtn();musAsk()}
+function musBtn(){var b=$('mub');if(!b){b=document.createElement('button');b.id='mub';b.type='button';b.setAttribute('data-mus','1');b.setAttribute('aria-label','Music on or off');b.style.cssText='position:absolute;left:12px;bottom:12px;z-index:7;width:46px;height:46px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:#0b1226;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0';$('st').appendChild(b);
+    var h=document.createElement('div');h.id='oyyt';h.style.cssText='position:absolute;left:12px;bottom:12px;width:46px;height:46px;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none;display:none;background:#000';h.innerHTML='<div id="oyyp"></div>';$('st').appendChild(h);
+    var st=document.createElement('style');st.textContent='#oyyt iframe{width:160px;height:160px;transform:scale(.29);transform-origin:0 0;border:0}';document.head.appendChild(st)}
+  b.textContent=(MUS.on&&!MUS.muted)?'🔊':'🔇';b.style.display=(MUS.cfg&&(musPool('main').length||Object.keys(CFG.songs||{}).length))?'':'none'}
+function musAsk(){if(MUS.asked||$('mask'))return;if(!(MUS.cfg&&musPool('main').length))return;MUS.asked=true;
+  var d=document.createElement('div');d.id='mask';d.style.cssText='position:absolute;inset:0;z-index:9;background:rgba(5,8,20,.72);display:flex;align-items:center;justify-content:center;padding:24px';
+  d.innerHTML='<div style="background:#0f1a3a;border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;text-align:center;max-width:300px"><div style="font-size:18px;font-weight:900">Play with music?</div><div style="font-size:12px;color:#a9b3d1;margin:6px 0 14px">Songs change as you move through the story.</div><div style="display:flex;gap:8px;justify-content:center"><button type="button" data-mask="1" style="border:0;border-radius:999px;background:#f5b524;color:#1a1200;font-weight:900;font-size:13px;padding:10px 16px;cursor:pointer">🎵 With music</button><button type="button" data-mask="0" style="border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13px;padding:10px 16px;cursor:pointer">No music</button></div></div>';$('st').appendChild(d)}
 function ytLoad(){return window._oyYtP||(window._oyYtP=new Promise(function(res){if(window.YT&&window.YT.Player)return res();var sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';var prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{prev&&prev()}catch(e){}res()};sc.onerror=function(){res()};document.head.appendChild(sc)}))}
 async function musPlay(ctx){var pool=musPool(ctx);if(!pool.length)return;var v=pool[Math.floor(Math.random()*pool.length)];MUS.ctx=ctx;
   if(MUS.yt&&MUS.ready){try{MUS.yt.loadVideoById({videoId:v.id,startSeconds:v.t||0});return}catch(e){}}
   if(!(window.YT&&window.YT.Player))await ytLoad();if(!(window.YT&&window.YT.Player)){MUS.on=false;musBtn();return}
   if(MUS.yt)return;$('oyyt').style.display='block';
   MUS.yt=new YT.Player('oyyp',{width:160,height:160,videoId:v.id,playerVars:{autoplay:1,start:v.t||0,playsinline:1,controls:0,rel:0,modestbranding:1},events:{
-    onReady:function(e){MUS.ready=true;try{e.target.setVolume(55);e.target.unMute();e.target.playVideo()}catch(x){}},
+    onReady:function(e){MUS.ready=true;try{e.target.setVolume(55);if(MUS.muted)e.target.mute();else e.target.unMute();e.target.playVideo()}catch(x){}},
     onStateChange:function(e){if(e.data===0)try{e.target.playVideo()}catch(x){}},
     onError:function(e){var cur;try{cur=(e.target.getVideoData()||{}).video_id}catch(x){}if(cur)MUS.bad.push(cur);if(MUS.bad.length<4&&MUS.on)musPlay(MUS.ctx||'main')}}})}
-function musStop(){MUS.on=false;try{MUS.yt&&MUS.yt.pauseVideo()}catch(e){}musBtn()}
+function musMute(m){MUS.muted=m;try{if(MUS.yt&&MUS.ready){if(m)MUS.yt.mute();else MUS.yt.unMute()}}catch(e){}musBtn()}
 function musSync(){if(!MUS.on)return;var c=musCtx();if(c!==MUS.ctx)musPlay(c)}
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-mus]');if(!b)return;
-  if(MUS.on){musStop();return}
-  MUS.on=true;musBtn();
-  if(MUS.yt&&MUS.ready){try{MUS.yt.unMute();MUS.yt.playVideo()}catch(x){}if(musCtx()!==MUS.ctx)musPlay(musCtx())}else musPlay(musCtx())});
+document.addEventListener('click',function(e){var k=e.target.closest&&e.target.closest('[data-mask]');
+  if(k){var d=$('mask');if(d)d.remove();if(k.getAttribute('data-mask')==='1'){MUS.on=true;MUS.muted=false;musBtn();musPlay(musCtx())}return}
+  var b=e.target.closest&&e.target.closest('[data-mus]');if(!b)return;
+  if(!MUS.on){MUS.on=true;MUS.muted=false;musBtn();if(MUS.yt&&MUS.ready){try{MUS.yt.unMute();MUS.yt.playVideo()}catch(x){}if(musCtx()!==MUS.ctx)musPlay(musCtx())}else musPlay(musCtx());return}
+  musMute(!MUS.muted)});
 function wire(){
   var cb=document.querySelector('[data-lgopen]');if(cb){if(HUB)cb.textContent='My leagues';else cb.parentNode.style.display='none'}
   var sx=0,sy=0;
@@ -722,7 +726,7 @@ function wire(){
     var ac=e.target.closest&&e.target.closest('[data-act]');if(ac&&$('sl').contains(ac)){act(ac);return}
     var row=e.target.closest&&e.target.closest('[data-seed]');
     if(row&&$('sl').contains(row)){var c=e.target.closest('[data-stage]');seedDetail(+row.getAttribute('data-seed'),c?c.getAttribute('data-stage'):'all');return}
-    if((e.target.closest&&e.target.closest('#odp,button,select'))||Date.now()-(window._sw||0)<400)return;
+    if((e.target.closest&&e.target.closest('#odp,#mask,button,select'))||Date.now()-(window._sw||0)<400)return;
     var r=$('st').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(x<.16)show(idx-1);else if(x>.84)show(idx+1)});
   document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')show(idx+1);if(e.key==='ArrowLeft')show(idx-1)});
   $('vw').onchange=function(){me=this.value;try{localStorage.setItem('oyl_me',me)}catch(e){}build()};
