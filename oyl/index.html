@@ -60,6 +60,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 <div class="wrap">
   <div class="bar"><label for="vw">View as</label><select id="vw"><option value="">Whole league</option></select></div>
   <div class="story" id="st"><div class="prog" id="pg"></div><div class="hit l" id="hl"></div><div class="hit r" id="hr"></div><div id="sl"><div class="sl bg1"><div class="mid" style="text-align:center"><div class="h">Loading the league…</div><div class="s">Pulling this season and the history from Sleeper.</div></div></div></div><div class="cnt" id="cnt"></div></div>
+  <div id="adm" style="display:none;text-align:center;margin:10px 0 0;gap:6px;justify-content:center;flex-wrap:wrap"></div>
   <div style="text-align:center;margin:10px 0 0"><button type="button" data-lgopen="1" class="btn" style="margin:0;font-size:12px;padding:8px 16px">Change league</button></div>
   <details class="note"><summary style="cursor:pointer;font-weight:800;padding:4px 0">About the numbers</summary><div id="foot">Swipe left and right, or tap the screen edges.</div></details>
 </div>
@@ -601,8 +602,27 @@ function seedDetail(k,stage){
   el.style.display='block'}
 function hideDetail(){var el=$('odp');if(el)el.style.display='none'}
 /* ---------- viewer ---------- */
-function build(){MAINS=null;S_=slides();idx=0;$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}
-function show(i){if(i<0||i>=S_.length)return;raceStop();hideDetail();dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length;anim(el);if(el.querySelector('#race'))setTimeout(function(){if(idx===i&&$('race'))racePlay(0)},350)}
+var CFG={hide:[]};
+function b64e(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function b64d(s){try{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
+function skey(h){var c=/^<div class="sl ([a-z0-9]+)/.exec(h);c=c?c[1]:'';var m=/<div class="h"[^>]*>(.*?)<\/div>/.exec(h)||/<div class="k"[^>]*>(.*?)<\/div>/.exec(h);return m?m[1].replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,60)+'|'+c:c}
+function loadCfg(){var u=qs.get('cfg'),c=u&&b64d(u);if(!c&&isAdmin()){try{c=JSON.parse(localStorage.getItem('oyl_cfg:'+LEAGUE))}catch(e){}}CFG=c&&typeof c==='object'?c:{};if(!Array.isArray(CFG.hide))CFG.hide=[]}
+function saveCfg(){try{localStorage.setItem('oyl_cfg:'+LEAGUE,JSON.stringify(CFG))}catch(e){}}
+function shareUrl(){var c={hide:CFG.hide};if(CFG.name)c.name=CFG.name;return location.origin+location.pathname+'?'+(HUB?'league='+encodeURIComponent(LEAGUE)+'&':'')+'cfg='+b64e(c)}
+function admBar(){var el=$('adm');if(!el)return;if(!isAdmin()){el.style.display='none';return}
+  var bs='border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:11px;padding:7px 12px;cursor:pointer';
+  el.style.display='flex';el.innerHTML='<button type="button" data-adm="hide" style="'+bs+'"></button><button type="button" data-adm="name" style="'+bs+'">Rename league</button><button type="button" data-adm="copy" style="'+bs+'">Copy share link</button>';admLab()}
+function admLab(){var b=document.querySelector('[data-adm=hide]');if(!b)return;var k=skey(S_[idx]||'');b.textContent=CFG.hide.indexOf(k)>=0?'Show this slide':'Hide this slide'}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-adm]');if(!b)return;var a=b.getAttribute('data-adm');
+  if(a==='hide'){var k=skey(S_[idx]||'');if(!k)return;var i=CFG.hide.indexOf(k);if(i>=0)CFG.hide.splice(i,1);else CFG.hide.push(k);saveCfg();var keep=idx;build(keep)}
+  else if(a==='name'){var n=window.prompt('League name to show (blank = original)',CFG.name||CUR.name||'');if(n===null)return;CFG.name=n.trim();saveCfg();build(idx)}
+  else if(a==='copy'){var u=shareUrl();var done=function(){b.textContent='Copied!';setTimeout(admLab,1500);b.textContent='Copied!';setTimeout(function(){b.textContent='Copy share link'},1500)};
+    try{navigator.clipboard.writeText(u).then(done,function(){window.prompt('Copy this link',u)})}catch(x){window.prompt('Copy this link',u)}}});
+function build(keep){MAINS=null;if(CUR&&CUR._n0==null)CUR._n0=CUR.name;if(CUR)CUR.name=CFG.name||CUR._n0;
+  var s=slides(),adm=isAdmin();
+  s=s.map(function(h){var k=skey(h);if(CFG.hide.indexOf(k)<0)return h;if(!adm)return null;return /class="pvb"/.test(h)?h:h.replace(/^(<div class="sl[^>]*>)/,'$1<div class="pvb">Hidden in the shared link</div>')}).filter(function(h){return h!==null});
+  S_=s;idx=0;$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(Math.min(keep||0,S_.length-1));admBar()}
+function show(i){if(i<0||i>=S_.length)return;setTimeout(admLab,0);raceStop();hideDetail();dir=i>=idx?1:-1;idx=i;var el=$('sl');el.innerHTML=S_[i];var sl=el.firstChild;sl.style.animation='sw'+(dir>0?'r':'l')+' .28s both';var b=$('pg').children;for(var k=0;k<b.length;k++)b[k].className=k<=i?'done':'';$('cnt').textContent=(i+1)+' / '+S_.length;anim(el);if(el.querySelector('#race'))setTimeout(function(){if(idx===i&&$('race'))racePlay(0)},350)}
 
 /* ---------- league picker ---------- */
 function lgOpen(){
@@ -673,7 +693,7 @@ async function main(){
     try{var sv=localStorage.getItem('oyl_me');if(sv&&OWN.indexOf(sv)>=0){me=sv;$('vw').value=sv}}catch(e){}
     $('foot').textContent='Swipe left and right, or tap the screen edges. Seeds follow wins, then points for; if the league uses division winners or another tiebreaker the seeds can differ. History covers '+SEA.length+' seasons back to '+SEA[SEA.length-1].season+(nLeg?' (the earliest '+nLeg+' come from the league spreadsheet and their seeds are rebuilt from the regular season)':'')+'. Win chance is a simple model from this season\'s weekly scoring.';
     window.OYL={SEA:SEA,T:T,history:history};
-    build();
+    loadCfg();build();
   }catch(e){
     console.error(e);$('sl').innerHTML='<div class="sl bg1 err"><div class="h">Could not load the league</div><div class="s">'+esc(e&&e.message||e)+'</div><div class="s" style="margin-top:10px">League: '+esc(LEAGUE)+'. Try again in a minute.</div></div>';
   }
