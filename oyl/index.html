@@ -66,7 +66,8 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 <script>
 (function(){
 var API='https://api.sleeper.app/v1',DEFAULT_LEAGUE='1378049015278481408';
-var qs=new URLSearchParams(location.search),LEAGUE=qs.get('league')||DEFAULT_LEAGUE;
+var HUB=false;/* leagues.html sets this true */
+var qs=new URLSearchParams(location.search),LEAGUE=HUB?(qs.get('league')||''):DEFAULT_LEAGUE;
 var $=function(i){return document.getElementById(i)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function f1(n){return (+n||0).toFixed(1)}
@@ -598,12 +599,12 @@ function show(i){if(i<0||i>=S_.length)return;raceStop();hideDetail();dir=i>=idx?
 function lgOpen(){
   var u='';try{u=localStorage.getItem('oyl_user')||''}catch(e){}
   sheet('Choose a league','Find your Sleeper leagues',['<div style="display:flex;gap:6px;margin-bottom:8px"><input id="lgu" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Sleeper username" value="'+esc(u)+'" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:14px"><button type="button" data-lgfind="1" style="border:0;border-radius:10px;background:#f5b524;color:#1a1200;font-weight:900;padding:0 14px;cursor:pointer">Find</button></div><div id="lgl"></div>'],'Use your Sleeper username, not your email. Leagues from the current and last season are shown.');
-  var l=$('lgl');if(l)l.innerHTML=lgRow('1378049015278481408','Out of Your League','Default league · includes the 2011-2019 history',LEAGUE==='1378049015278481408');
+  var l=$('lgl');if(l)l.innerHTML='';
   if(u)lgFind()}
 function lgRow(id,name,sub,on){return '<div class="row tp" data-lgpick="'+esc(id)+'" style="cursor:pointer;margin-bottom:5px"><div class="nm"><b>'+esc(name)+'</b><small>'+esc(sub)+'</small></div>'+(on?'<span style="font-size:10px;font-weight:900;color:#f5b524">VIEWING</span>':'<span style="color:#f5b524;font-weight:900">›</span>')+'</div>'}
 async function lgFind(){
   var inp=$('lgu'),l=$('lgl');if(!inp||!l)return;var name=inp.value.trim();if(!name)return;
-  l.innerHTML=lgRow('1378049015278481408','Out of Your League','Default league · includes the 2011-2019 history',LEAGUE==='1378049015278481408')+'<div class="s" style="text-align:center;margin-top:8px">Looking up leagues…</div>';
+  l.innerHTML=''+'<div class="s" style="text-align:center;margin-top:8px">Looking up leagues…</div>';
   try{
     var u=await J('/user/'+encodeURIComponent(name));if(!u||!u.user_id)throw new Error('No Sleeper user named "'+name+'"');
     try{localStorage.setItem('oyl_user',name)}catch(e){}
@@ -612,17 +613,18 @@ async function lgFind(){
     got.forEach(function(a){(a||[]).forEach(function(x){L.push(x)})});
     var prev={};L.forEach(function(x){if(x.previous_league_id)prev[x.previous_league_id]=1});
     L=L.filter(function(x){return !prev[x.league_id]});
-    var h=lgRow('1378049015278481408','Out of Your League','Default league · includes the 2011-2019 history',LEAGUE==='1378049015278481408');
+    var h='';
     h+=L.filter(function(x){return String(x.league_id)!=='1378049015278481408'}).map(function(x){return lgRow(x.league_id,x.name,x.season+' · '+x.total_rosters+' teams · '+String(x.status||'').replace('_',' '),String(x.league_id)===LEAGUE)}).join('');
     l.innerHTML=h+(L.length?'':'<div class="s" style="text-align:center;margin-top:8px">No other leagues found for that username.</div>')
-  }catch(e){l.innerHTML=lgRow('1378049015278481408','Out of Your League','Default league · includes the 2011-2019 history',LEAGUE==='1378049015278481408')+'<div class="s" style="text-align:center;margin-top:8px;color:#fca5a5">'+esc(e&&e.message||e)+'</div>'}}
+  }catch(e){l.innerHTML=''+'<div class="s" style="text-align:center;margin-top:8px;color:#fca5a5">'+esc(e&&e.message||e)+'</div>'}}
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-lgopen],[data-lgfind],[data-lgpick]');if(!t)return;
-  if(t.hasAttribute('data-lgopen')){lgOpen();return}
+  if(t.hasAttribute('data-lgopen')){location.href=location.pathname.replace(/[^\/]*$/,'')+'leagues.html';return}
   if(t.hasAttribute('data-lgfind')){lgFind();return}
   var id=t.getAttribute('data-lgpick');if(id===LEAGUE)return;try{localStorage.removeItem('oyl_me')}catch(x){}
-  location.search=id==='1378049015278481408'?'':'?league='+encodeURIComponent(id)});
+  location.search='?league='+encodeURIComponent(id)});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='lgu'){e.preventDefault();lgFind()}},true);
 function wire(){
+  var cb=document.querySelector('[data-lgopen]');if(cb){if(HUB)cb.textContent='My leagues';else cb.parentNode.style.display='none'}
   var sx=0,sy=0;
   $('st').addEventListener('touchstart',function(e){var t=e.changedTouches[0];sx=t.clientX;sy=t.clientY},{passive:true});
   $('st').addEventListener('touchend',function(e){var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4){window._sw=Date.now();show(idx+(dx<0?1:-1))}},{passive:true});
@@ -639,8 +641,15 @@ function wire(){
   document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName==='INPUT')return;if(e.key==='ArrowRight')show(idx+1);if(e.key==='ArrowLeft')show(idx-1)});
   $('vw').onchange=function(){me=this.value;try{localStorage.setItem('oyl_me',me)}catch(e){}build()};
 }
+function hubStart(){
+  document.querySelector('.bar').style.display='none';
+  $('pg').innerHTML='';$('cnt').textContent='';
+  $('sl').innerHTML='<div class="sl bg1"><div class="mid" style="justify-content:flex-start;padding-top:26px"><div class="k">Fantasy story</div><div class="h" style="font-size:30px">Find your leagues</div><div class="s" style="margin-bottom:10px">Enter your Sleeper username to see every league you are in.</div><div style="display:flex;gap:6px;margin-bottom:10px"><input id="lgu" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Sleeper username" style="flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:15px"><button type="button" data-lgfind="1" style="border:0;border-radius:10px;background:#f5b524;color:#1a1200;font-weight:900;padding:0 16px;cursor:pointer">Find</button></div><div id="lgl" style="overflow-y:auto"></div></div></div>';
+  var u='';try{u=localStorage.getItem('oyl_user')||''}catch(e){}
+  if(u){$('lgu').value=u;lgFind()}}
 async function main(){
   wire();
+  if(HUB&&!qs.get('league')){hubStart();return}
   try{
     var id=LEAGUE,guard=0;try{NFLST=await J('/state/nfl')}catch(e){NFLST=null}
     while(id&&guard++<12){var S=await loadSeason(id);derive(S);SEA.push(S);id=S.prev}
