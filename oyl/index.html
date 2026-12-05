@@ -681,31 +681,27 @@ document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.
 
 /* ---------- music: reuses the songs from the dynasty dashboard config ---------- */
 var PAIRS=[];
-/* Songs for specific teams: Out of Your League only. Paste a YouTube link between the quotes; blank = no team song. A team matches if its name contains the first text. */
-var TEAM_SONGS=[['red baron','https://www.youtube.com/watch?v=tcHNHRGPkkw'],['rodgers','https://www.youtube.com/watch?v=kbjPHmdjkyI&t=273'],['capitol gene',''],['rum ham','https://www.youtube.com/watch?v=J_6Zu5wlNtY'],['princess mcbride','']];
-function teamSong(o){if(OYL_IDS.indexOf(String(CUR.id))<0)return null;var n=String((T[o]&&(T[o].n0||T[o].name))||'').toLowerCase(),e=TEAM_SONGS.find(function(x){return n.indexOf(x[0])>=0});var y=e&&e[1]&&ytId(e[1]);return y?{id:y.id,t:y.t}:null}
 function viewerOwner(){if(me)return me;var u='';try{u=String(localStorage.getItem('oyl_user')||'').toLowerCase()}catch(e){}if(!u||!CUR)return '';return OWN.find(function(o){var x=CUR.users[o];return x&&(x.un===u||x.dn===u)})||''}
-function musTeam(ctx){var v=viewerOwner();if(!v)return null;var s=teamSong(v);return s&&MUS.bad.indexOf(s.id)<0?s:null}
-function musKey(){return 'main'}
+function musKey(){return musCtx()}
 var MUS={cat:[],cfg:null,on:false,ctx:null,yt:null,ready:false,bad:[]};
 function musList(v){return v==null?[]:[].concat(v).filter(function(x){return typeof x==='string'&&x.trim()})}
 function ytSecs(v){v=String(v||'').trim();if(!v)return 0;if(/^\d+:\d+(:\d+)?$/.test(v))return v.split(':').reduce(function(a,b){return a*60+(+b)},0);var m=v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}
 function ytId(u){try{var x=new URL(String(u).trim());if(!/youtu/.test(x.hostname))return null;var m=x.hostname.indexOf('youtu.be')>=0?x.pathname.slice(1):(x.searchParams.get('v')||((x.pathname.match(/\/(shorts|embed|live)\/([\w-]{11})/)||[])[2]));return m&&/^[\w-]{11}$/.test(m)?{id:m,t:ytSecs(x.searchParams.get('t')||x.searchParams.get('start')||(x.hash.match(/t=([^&]+)/)||[])[1])}:null}catch(e){return null}}
-var SONGS=[['main','Story song','One song plays all the way through the story']];
-function musCtx(){return 'main'}
+var SONGS=[['race','Playoff race','Plays while the playoff race is the story'],['r1','Round 1','Plays during the first round of the playoffs'],['r2','Round 2','Plays during the second round'],['r3','Championship','Plays for the championship round']];
+function musCtx(){if(!CUR)return 'race';var live=CUR.played>=CUR.ps-1;if(!live)return 'race';var r=CUR.played-CUR.ps+2;return CUR.champ!=null&&CUR.played>=CUR.ps+1?'r3':(r<=1?'r1':(r===2?'r2':'r3'))}
 function songOf(s){var m=/^([\w-]{11})(?:@(\d+))?$/.exec(s||'');return m?{id:m[1],t:+m[2]||0}:null}
 var SONG_GEN=['roundup','shiver','rises','mnf','fox','cbs','eyetiger','rocky'],SONG_WIN=['sweetvictory','celebrate'],SONG_LOSE=['evenlosers','anotherone'];
-function songsFor(slot){var ids=SONG_GEN.slice();if(slot==='champ')ids=ids.concat(SONG_WIN);else if(slot==='miss'||slot==='lost')ids=ids.concat(SONG_LOSE);
+function songsFor(slot){var ids=SONG_GEN.slice();if(slot==='r3')ids=ids.concat(SONG_WIN);
   return (MUS.cat||[]).filter(function(s){return ids.indexOf(s.id)>=0})}
-function musPool(ctx){var ts=musTeam(ctx);if(ts)return [ts];var cu=songOf((CFG.songs||{})[ctx]);if(cu&&MUS.bad.indexOf(cu.id)<0)return [cu];
+function musPool(ctx){var cu=songOf((CFG.songs||{})[ctx]);if(cu&&MUS.bad.indexOf(cu.id)<0)return [cu];
   return songsFor(ctx).map(function(s){return songOf(s.val)}).filter(function(x){return x&&MUS.bad.indexOf(x.id)<0})}
 async function musLoadCfg(){ytLoad();try{var r=await fetch('../leagues/63085.json');var j=await r.json();MUS.cfg=(j&&j.recapMusic)||{};MUS.cat=((j&&j.songs)||[]).map(function(x){var y=x&&x.url&&ytId(x.url);if(!y)return null;var tt=y.t||ytSecs(x.t);return {id:String(x.id),name:String(x.name||x.id),val:y.id+(tt?'@'+tt:'')}}).filter(Boolean)}catch(e){MUS.cfg={}}
   musBtn();musAsk()}
 function musBtn(){var b=$('mub');if(!b){b=document.createElement('button');b.id='mub';b.type='button';b.setAttribute('data-mus','1');b.setAttribute('aria-label','Music on or off');b.style.cssText='position:absolute;left:12px;bottom:12px;z-index:7;width:46px;height:46px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:#0b1226;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0';$('st').appendChild(b);
     var h=document.createElement('div');h.id='oyyt';h.style.cssText='position:absolute;left:12px;bottom:12px;width:46px;height:46px;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none;display:none;background:#000';h.innerHTML='<div id="oyyp"></div>';$('st').appendChild(h);
     var st=document.createElement('style');st.textContent='#oyyt iframe{width:160px;height:160px;display:block;border:0}';document.head.appendChild(st)}
-  b.textContent=(MUS.on&&!MUS.muted)?'🔊':'🔇';b.style.display=(MUS.cfg&&(musPool('main').length||Object.keys(CFG.songs||{}).length))?'':'none'}
-function musAsk(){if(MUS.asked||$('mask'))return;if(!(MUS.cfg&&musPool('main').length))return;MUS.asked=true;
+  b.textContent=(MUS.on&&!MUS.muted)?'🔊':'🔇';b.style.display=(MUS.cfg&&(musPool(musCtx()).length||Object.keys(CFG.songs||{}).length))?'':'none'}
+function musAsk(){if(MUS.asked||$('mask'))return;if(!(MUS.cfg&&musPool(musCtx()).length))return;MUS.asked=true;
   var d=document.createElement('div');d.id='mask';d.style.cssText='position:absolute;inset:0;z-index:9;background:rgba(5,8,20,.72);display:flex;align-items:center;justify-content:center;padding:24px';
   d.innerHTML='<div style="background:#0f1a3a;border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;text-align:center;max-width:300px"><div style="font-size:18px;font-weight:900">Play with music?</div><div style="font-size:12px;color:#a9b3d1;margin:6px 0 14px">Songs change as you move through the story.</div><div style="display:flex;gap:8px;justify-content:center"><button type="button" data-mask="1" style="border:0;border-radius:999px;background:#f5b524;color:#1a1200;font-weight:900;font-size:13px;padding:10px 16px;cursor:pointer">🎵 With music</button><button type="button" data-mask="0" style="border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13px;padding:10px 16px;cursor:pointer">No music</button></div></div>';$('st').appendChild(d);musPrep()}
 function ytLoad(){return window._oyYtP||(window._oyYtP=new Promise(function(res){if(window.YT&&window.YT.Player)return res();var sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';var prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{prev&&prev()}catch(e){}res()};sc.onerror=function(){res()};document.head.appendChild(sc)}))}
@@ -778,7 +774,7 @@ async function main(){
     CUR.order.forEach(function(r){var o=CUR.rosters[r].owner;OWN.push(o);var op=document.createElement('option');op.value=o;op.textContent=T[o].name;$('vw').appendChild(op)});
     try{var sv=localStorage.getItem('oyl_me');if(sv&&OWN.indexOf(sv)>=0){me=sv;$('vw').value=sv}}catch(e){}
     $('foot').textContent='Swipe left and right, or tap the screen edges. Seeds follow wins, then points for; if the league uses division winners or another tiebreaker the seeds can differ. History covers '+SEA.length+' seasons back to '+SEA[SEA.length-1].season+(nLeg?' (the earliest '+nLeg+' come from the league spreadsheet and their seeds are rebuilt from the regular season)':'')+'. Win chance is a simple model from this season\'s weekly scoring.';
-    window.OYL={SEA:SEA,T:T,history:history};
+    window.OYL={SEA:SEA,T:T,history:history,musCtx:musCtx,info:function(){return {played:CUR.played,ps:CUR.ps,champ:CUR.champ}}};
     loadCfg();build();musLoadCfg();
   }catch(e){
     console.error(e);$('sl').innerHTML='<div class="sl bg1 err"><div class="h">Could not load the league</div><div class="s">'+esc(e&&e.message||e)+'</div><div class="s" style="margin-top:10px">League: '+esc(LEAGUE)+'. Try again in a minute.</div></div>';
