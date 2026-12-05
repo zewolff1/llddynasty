@@ -52,6 +52,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .rpop{animation:rpop .55s cubic-bezier(.2,.8,.2,1) both}@keyframes rpop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}.rfill{display:block;height:100%;border-radius:inherit;animation:rfw 1s .25s cubic-bezier(.2,.8,.2,1) both}@keyframes rfw{from{width:0}to{width:var(--w)}}.rx{position:absolute;top:12px;right:12px;z-index:4;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:13px;cursor:pointer}@media (prefers-reduced-motion:reduce){.rpop,.rfill{animation:none}}
 .scr .one{padding:4px 12px}.scr .one .tape{background:none;border:0;border-radius:0;padding:6px 0;border-top:1px solid rgba(255,255,255,.1)}.scr .one>.tape:first-child{border-top:0}.scr .one .k{margin:2px 0 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}.scr .one .tape[style*='f5b524']{border:1px solid #f5b524;border-radius:10px;padding:6px 8px;margin:6px 0}
 .spread .mid{justify-content:space-evenly;gap:0}.spread .row{padding:12px 12px;gap:12px}.spread .lg{width:42px;height:42px;font-size:13px}.spread .nm b{font-size:15px}.spread .nm small{font-size:11px;line-height:1.5}.spread .rc{font-size:14px}.spread .rc small{font-size:10px}
+.wm{position:absolute;left:50%;top:48%;width:360px;height:360px;max-width:96%;transform:translate(-50%,-50%);border-radius:50%;object-fit:cover;opacity:.42;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 38%,transparent 71%);mask-image:radial-gradient(circle,#000 38%,transparent 71%)}.scr.roomy .mid{justify-content:center;gap:10px}.scr.roomy .one{padding:8px 14px}.scr.roomy .one .tape{padding:14px 0}.scr.roomy .cmp{font-size:17px;padding:6px 0}.scr.roomy .cmp em{font-size:10px}.scr.roomy .wp{height:8px;margin:6px 0}.scr.roomy .gl{font-size:13px;line-height:1.6}.scr.roomy .one .k{font-size:12px}
 .tp:active{background:rgba(255,255,255,.1)}
 .btn{margin-top:10px;align-self:center;padding:11px 22px;border-radius:999px;border:0;background:#fff;color:#0a0f22;font-weight:900;font-size:13px;cursor:pointer}
 .err{padding:30px 20px;color:#fff}
@@ -229,10 +230,38 @@ function racePlay(from){
   raceStop();if(!RACE.built)raceBuild();var rc=RACE.rc;var pl=$('rpl');if(pl)pl.textContent='⏸ Pause';var i=from;raceGo(i);
   window._rt=setInterval(function(){i++;if(i>=rc.steps.length){raceStop();if($('rpl'))$('rpl').textContent='↻ Replay';return}raceGo(i)},1250);
 }
+/* ---------- playoff race before the playoffs ---------- */
+function raceStatus(){
+  var rids=Object.keys(CUR.reg),wkp=CUR.played||0,pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:0);
+  var gpw=1;if(wkp){var g=mean(rids.map(function(r){var R=CUR.reg[r];return ((+R.w||0)+(+R.l||0)+(+R.t||0))/wkp}));gpw=Math.max(1,Math.min(2,Math.round(g)))}
+  var rem=Math.max(0,CUR.ps-1-wkp),gR=gpw*rem,W={};rids.forEach(function(r){var R=CUR.reg[r];W[r]=(+R.w||0)+(+R.t||0)/2});
+  var ord=CUR.order.slice(),cut=W[ord[pt-1]]!=null?W[ord[pt-1]]:0;
+  var rows=ord.map(function(r,i){
+    var wi=W[r],others=rids.filter(function(x){return x!==r});
+    function secure(k,slots){return others.filter(function(x){return W[x]+gR>=wi+k}).length<=slots-1}
+    var need=null;for(var k=0;k<=gR;k++){if(secure(k,pt)){need=k;break}}
+    var out=others.filter(function(x){return W[x]>wi+gR}).length>=pt;
+    var bye=byes>0&&secure(0,byes);
+    var st=out?'out':(need===0?'in':'hunt');
+    var toCut=Math.max(0,Math.ceil(cut-wi+(i<pt?1:0)));
+    return {rid:r,o:CUR.rosters[r].owner,seed:i+1,R:CUR.reg[r],st:st,need:need,bye:bye,toCut:toCut,wi:wi}});
+  return {rows:rows,gR:gR,rem:rem,gpw:gpw,pt:pt,byes:byes,cut:cut}}
+function raceStatusSlide(RS,pt,byes,remW){
+  var G={in:[],hunt:[],out:[]};RS.rows.forEach(function(x){G[x.st].push(x)});
+  var wn=function(n){return n+' win'+(n===1?'':'s')};
+  var line=function(x){
+    if(x.st==='in')return x.bye?'Clinched a playoff spot and a first-round bye':'Clinched a playoff spot';
+    if(x.st==='out')return 'Cannot catch the playoff line';
+    if(x.need!=null)return 'Clinches with '+wn(x.need)+' in the last '+RS.gR+' games'+(x.seed<=pt?'':', and needs the lines to hold');
+    return (x.seed<=pt?'In today · ':'Out today · ')+'needs '+wn(Math.min(x.toCut,RS.gR))+' and help from others'};
+  var sect=function(t,c,L){if(!L.length)return '';return '<div style="font-size:10px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:'+c+';margin:8px 2px 3px">'+t+' · '+L.length+'</div>'+L.map(function(x){return '<div class="row" style="padding:4px 9px;gap:9px">'+lg(x.o,28)+'<div class="nm"><b style="font-size:13px">'+esc(teamOf(x.o).name)+'</b><small style="font-size:10px">'+line(x)+'</small></div><div class="rc" style="font-size:13px">'+rec(x.R)+'<small>#'+x.seed+' today</small></div></div>'}).join('')};
+  return '<div class="sl bg2 tight"><div class="k">Week '+CUR.played+' · '+remW+' to play</div><div class="h">The playoff race</div><div class="mid" style="justify-content:flex-start">'+sect('Clinched','#4ade80',G.in)+sect('In the hunt','#f5b524',G.hunt)+sect('Out','#8c93ad',G.out)+'</div><div class="s" style="text-align:center;font-size:9px;line-height:1.35">Wins include weekly-median games. Tiebreakers and head-to-head games are ignored, so a team can clinch or be out a little before this shows it.</div></div>'}
 function slides(){
   var s=[],pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:(pt>=4?0:0)),F=CUR.order.slice(0,pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}}),M=CUR.order.slice(pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}});
   var first=SEA.length?SEA[SEA.length-1].season:CUR.season,live=CUR.played>=CUR.ps-1;
-  s.push('<div class="sl bg1"><div class="mid">'+(CUR.avatar?'<img src="https://sleepercdn.com/avatars/'+esc(CUR.avatar)+'" alt="" onerror="this.style.display=\'none\'" style="width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px rgba(255,255,255,.14),0 0 36px rgba(245,181,36,.3);margin-bottom:8px">':'')+'<div class="k">'+esc(CUR.name||'Your league')+' · '+esc(CUR.season)+'</div><div class="h" style="font-size:36px">'+(live?'The playoffs are here.':'If the playoffs started today')+'</div><div class="s">'+(live?pt+' teams made it. ':'Through week '+CUR.played+'. ')+(byes?'The top '+byes+' get a bye.':'')+'</div></div><div class="s" style="text-align:center">Swipe to continue</div></div>');
+  var RS=!live?raceStatus():null,remW=Math.max(0,CUR.ps-1-CUR.played);
+  s.push('<div class="sl bg1" style="text-align:center">'+(CUR.avatar?'<img class="wm" src="https://sleepercdn.com/avatars/'+esc(CUR.avatar)+'" alt="" onerror="this.style.display=\'none\'">':'')+'<div class="mid" style="align-items:center;text-align:center;position:relative;z-index:1;text-shadow:0 2px 18px rgba(0,0,0,.65)"><div class="k">'+esc(CUR.name||'Your league')+' · '+esc(CUR.season)+'</div><div class="h" style="font-size:38px">'+(live?'The playoffs are here.':'The playoff race')+'</div><div class="s">'+(live?pt+' teams made it. ':'Through week '+CUR.played+' · '+remW+' week'+(remW===1?'':'s')+' left. '+pt+' teams make it. ')+(byes?'The top '+byes+' get a bye.':'')+'</div></div><div class="s" style="text-align:center;position:relative;z-index:1">Swipe to continue</div></div>');
+  if(RS)s.push(raceStatusSlide(RS,pt,byes,remW));
   s.push('<div class="sl bg2 tight"><div class="k">'+(live?'Congratulations':'The playoff picture')+'</div><div class="h">Your '+esc(CUR.season)+' playoff teams</div><div class="mid">'+F.map(function(t){return '<div class="row'+(t.seed<=byes?' bye':'')+'"><span class="seed">'+t.seed+'</span>'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+(t.seed<=byes?'First-round bye':'Plays in Week '+CUR.ps)+'</small></div><div class="rc">'+f1(t.R.pf)+'<small>Points for</small></div></div>'+seasonStats(t)}).join('')+'</div><div class="s" style="text-align:center;font-size:10px">Tap any stat for more</div></div>');
   var rc=raceData();if(rc)s.push(raceSlide(rc,pt));
   s.push('<div class="sl bg2 '+(F.length<=7?'spread':'tight')+'"><div class="k">The résumés</div><div class="h">Who has been here before</div><div class="mid">'+F.map(function(t){var h=history(t.o),note=h.yrs<=1?'First season in the league':h.streak>1?ord(h.streak)+' straight trip':(h.n&&h.last&&h.last<+CUR.season-1?'First trip since '+h.last:(h.trips?'Back again':'First trip in this data'));return '<div class="row">'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+poInline(t.o)+'</small></div><div class="rc">'+(h.yrs<=1?'Rookie':h.titles+(h.titles===1?' title':' titles'))+'<small>'+(h.yrs<=1?'Year 1':'Berry Bowl'+(h.titles===1?'':'s'))+'</small></div></div>'}).join('')+'</div><div class="s" style="text-align:center">Since '+esc(first)+'. Titles are championship-game wins. Tap any stat for more.</div></div>');
@@ -246,6 +275,7 @@ function slides(){
   if(pairs.length){var wc=function(p){var q=Math.max(5,Math.min(95,Math.round(winChance(p[0].o,p[1].o)*100)));return q};
     s.push('<div class="sl bg4"><div class="k">Round 1 · Week '+CUR.ps+'</div><div class="h">The matchups</div><div class="mid" style="justify-content:space-evenly;gap:0">'+pairs.map(function(p,gi){var q=wc(p);return '<div class="row tp" data-act="game" data-gi="'+gi+'" style="cursor:pointer;display:block;padding:12px 12px"><div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:#a9b3d1;margin-bottom:8px"><span>Game '+(gi+1)+'</span><span style="color:#f5b524">Tap to preview ›</span></div>'+[[p[0],q],[p[1],100-q]].map(function(x){var t=x[0];return '<div style="display:flex;align-items:center;gap:10px;padding:4px 0">'+lg(t.o,36)+'<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(teamOf(t.o).name)+'</b><small style="font-size:11px;color:#a9b3d1;font-weight:700">#'+t.seed+' seed · '+rec(t.R)+'</small></div><b style="font-size:15px;font-variant-numeric:tabular-nums">'+x[1]+'%</b></div>'}).join('')+'</div>'}).join('')+'</div>'+(byes?'<div class="s" style="text-align:center">'+F.slice(0,byes).map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' '+(byes===1?'has':'have')+' a bye. Swipe on for the rest.</div>':'<div class="s" style="text-align:center">Tap a game to preview it, or swipe on.</div>')+'</div>')}
   // missed teams
+  if(RS){var eset={};RS.rows.forEach(function(x){if(x.st==='out')eset[x.rid]=1});M=RS.rows.filter(function(x){return x.st==='out'}).map(function(x){return {rid:x.rid,o:x.o,seed:x.seed,R:x.R}})}
   if(M.length){
     var mm=me&&M.find(function(t){return t.o===me});
     if(mm){var h=history(mm.o),d=allPlayDraft(mm);
@@ -289,10 +319,9 @@ function gameSlides(A,B,n,byes){
   var ap=allPlay(a,b),r=h2h(a,b),lead=r.w>r.l?a:(r.l>r.w?b:null),rv=revenge(a,b),pr='data-a="'+esc(a)+'" data-b="'+esc(b)+'" data-ra="'+A.rid+'" data-rb="'+B.rid+'"';
   var winnerTo=byes?'Winner plays the #'+(n===1?byes:byes-n+1<1?1:byes-n+1)+' seed.':'';
   var side=function(o,R,sd){return '<div class="tp" data-act="trips" data-o="'+esc(o)+'" style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer">'+lg(o,40)+'<div style="min-width:0"><b style="display:block;font-size:13px;line-height:1.15">'+esc(teamOf(o).name)+'</b><small style="font-size:10px;color:#a9b3d1;font-weight:700">#'+sd+' seed · '+rec(R)+'</small></div></div>'};
-  var s1='<div class="sl bg4 scr"><div class="stk">'+side(a,A.R,A.seed)+'<div class="vsb">VS</div>'+side(b,B.R,B.seed)+'</div><div class="k">Round 1 · Week '+CUR.ps+' · Game '+n+'</div><div class="mid"><div class="tape one">'
-   +'<div class="tape">'+cmpRow(f1(mean(A.R.sc)),'Points per game',f1(mean(B.R.sc)),'pts',pr,mean(A.R.sc)>=mean(B.R.sc)?'w':'',mean(B.R.sc)>mean(A.R.sc)?'w':'')+'<div class="wp"><i style="width:'+p+'%"></i></div>'+cmpRow(p+'% to win','Scoring model',(100-p)+'%','wc',pr)+'</div>'
-   +(ap.n?'<div class="tape"><div class="cmp"><span></span><em style="color:#f5b524">All-play this season</em><span></span></div>'+cmpRow(Math.round(ap.w/ap.n*100)+'%',ap.n+' weekly scores',Math.round((ap.n-ap.w)/ap.n*100)+'%','apm',pr,ap.w*2>=ap.n?'w':'',ap.w*2<ap.n?'w':'')+'</div>':'')
-   +'@@HIST@@</div></div></div>';
+  var head=function(lab,mid){return '<div class="sl bg4 scr roomy"><button type="button" class="rx" data-act="recapx" aria-label="Back to the matchups">✕</button><div class="stk">'+side(a,A.R,A.seed)+'<div class="vsb">VS</div>'+side(b,B.R,B.seed)+'</div><div class="k">Round 1 · Week '+CUR.ps+' · Game '+n+' · '+lab+'</div><div class="mid"><div class="tape one">'+mid+'</div></div></div>'};
+  var partA='<div class="tape">'+cmpRow(f1(mean(A.R.sc)),'Points per game',f1(mean(B.R.sc)),'pts',pr,mean(A.R.sc)>=mean(B.R.sc)?'w':'',mean(B.R.sc)>mean(A.R.sc)?'w':'')+'<div class="wp"><i style="width:'+p+'%"></i></div>'+cmpRow(p+'% to win','Scoring model',(100-p)+'%','wc',pr)+'</div>'
+   +(ap.n?'<div class="tape"><div class="cmp"><span></span><em style="color:#f5b524">All-play this season</em><span></span></div>'+cmpRow(Math.round(ap.w/ap.n*100)+'%',ap.n+' weekly scores',Math.round((ap.n-ap.w)/ap.n*100)+'%','apm',pr,ap.w*2>=ap.n?'w':'',ap.w*2<ap.n?'w':'')+'</div>':'');
   var sa=seedRecord(A.seed),sb=seedRecord(B.seed),ln=function(act,html){return '<div class="tp" data-act="'+act+'" '+pr+' style="cursor:pointer;padding:3px 4px;border-radius:8px">'+html+'</div>'};
   var s2='<div class="sl bg4"><div class="k">The history · #'+A.seed+' vs #'+B.seed+'</div><div class="h">'+na+' vs '+nb+'</div><div class="mid"><div class="tape">'+'<div class="cmp" style="font-size:10px;color:#a9b3d1"><span>'+na.split(' ')[0]+'</span><em></em><span>'+nb.split(' ')[0]+'</span></div>'+cmpRow(r.w,'Regular-season wins'+(r.t?' ('+r.t+(r.t===1?' tie':' ties')+')':''),r.l,'reg',pr,r.w>=r.l?'w':'',r.l>r.w?'w':'')
    +'</div>'
@@ -304,8 +333,10 @@ function gameSlides(A,B,n,byes){
      return '<div class="tape">'+sc('Biggest blowout',bg,'big')+sc('Closest game',cl,'close')+sc('Last meeting',ls,'last')+'</div>'})()
    +(rv?'<div class="tape" style="border-color:#f5b524;text-align:center;font-weight:800;font-size:12px">REVENGE GAME: '+esc(teamOf(rv.loser).name)+' lost to '+esc(teamOf(rv.winner).name)+' in the '+esc(rv.season)+' playoffs</div>':'')
    +'</div></div>';
-  var hist='<div class="k" style="margin-top:6px;text-align:center">The history · tap any stat</div>'+s2.slice(s2.indexOf('<div class="mid">')+17,s2.lastIndexOf('</div></div>'));
-  return [s1.replace('@@HIST@@',function(){return (slotSlide(A,B,n,pr)||'')+hist})]}
+  var histBody=s2.slice(s2.indexOf('<div class="mid">')+17,s2.lastIndexOf('</div></div>'));
+  var slot=slotSlide(A,B,n,pr)||'';
+  var out=[head('Scoring',partA)];if(slot)out.push(head('Lineup edges',slot));out.push(head('History · tap any stat',histBody));
+  return out}
 /* ---------- tap-for-details sheets ---------- */
 function sheet(sub,title,rows,note){
   var el=$('odp');if(!el){el=document.createElement('div');el.id='odp';el.style.cssText='position:absolute;left:0;right:0;bottom:0;max-height:74%;overflow-y:auto;z-index:8;background:#0b1226;border-top:2px solid #f5b524;border-radius:18px 18px 0 0;padding:14px 16px 22px;box-shadow:0 -12px 30px rgba(0,0,0,.5)';$('st').appendChild(el)}
@@ -436,7 +467,7 @@ function act(el){
   else if(A==='pwin'){var rows4=[];done.forEach(function(S){var r=ridOf(S,o);if(!r)return;S.pgames.forEach(function(g){var w=String(g.w)===String(r),l=String(g.l)===String(r);if(!w&&!l)return;var op=w?g.l:g.w;rows4.push(srow(w?'W':'L',w?GRN:RED,esc(S.season)+(g.fin?' · Final':''),(w?'Beat ':'Lost to ')+(S.rosters[op]?esc((S.users&&S.users[S.rosters[op].owner]&&S.users[S.rosters[op].owner].name)||teamOf(S.rosters[op].owner).name):'?'),''))})});sheet(esc(teamOf(o).name),'Every playoff game ('+rows4.length+')',rows4)}
   else if(A==='recap'){recap(rid)}
   else if(A==='recapx'){recapx()}
-  else if(A==='game'){var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].map(function(h){return h.replace('<div class="sl bg4 scr">','<div class="sl bg4 scr"><button type="button" class="rx" data-act="recapx" aria-label="Back to the matchups">✕</button>')});$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
+  else if(A==='game'){var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
   else if(A==='rec'){var rows5=wkList(rid).map(function(x){var w=x.opp&&x.pts>x.opp.pts,t=x.opp&&x.pts===x.opp.pts;return srow(x.opp?(t?'T':(w?'W':'L')):'–',x.opp?(t?GRY:(w?GRN:RED)):GRY,'Week '+x.w,x.opp?'vs '+rname(x.opp.rid):'',f1(x.pts),x.opp?f1(x.opp.pts):'')});sheet(rname(rid),'Week by week',rows5,'Sleeper\'s record also counts a win or loss against the weekly median, so it can show more games than this list.')}
   else if(A==='ap'){var rows6=wkList(rid).map(function(x){var n=0,beat=0;x.all.forEach(function(y){if(String(y.rid)===String(rid))return;n++;if(x.pts>y.pts)beat++});return srow(Math.round(beat/Math.max(1,n)*100)+'%',beat*2>=n?GRN:RED,'Week '+x.w,'Beat '+beat+' of '+n+' teams',f1(x.pts))});sheet(rname(rid),'All-play by week',rows6,'Your score against every other team\'s score that week.')}
   else if(A==='ppg'){var rows7=wkList(rid).map(function(x){var av=x.all.reduce(function(s,y){return s+y.pts},0)/Math.max(1,x.all.length);return srow('Wk '+x.w,x.pts>=av?GRN:RED,f1(x.pts)+' points','League average '+f1(av),(x.pts>=av?'+':'')+f1(x.pts-av),'vs average')});sheet(rname(rid),'Points by week',rows7,'Green weeks beat the league average.')}
