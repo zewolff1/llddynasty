@@ -268,7 +268,7 @@ function raceSim(gpw){
   var weeks=[],G=[];
   for(var w=CUR.played+1;w<CUR.ps;w++){var g={};(CUR.weeks[w]||[]).forEach(function(m){if(idx[m.rid]!=null)(g[m.mid]=g[m.mid]||[]).push(idx[m.rid])});var pr=Object.keys(g).map(function(k){return g[k]}).filter(function(a){return a.length===2});
     var rnd=pr.length<n/2-0.5;weeks.push({w:w,pairs:pr,rnd:rnd,first:G.length});if(!rnd)pr.forEach(function(a){G.push({w:w,a:a[0],b:a[1]})})}
-  var inI=rids.map(function(){return new Uint8Array(N)}),inB=rids.map(function(){return new Uint8Array(N)}),gw=G.map(function(){return new Uint8Array(N)}),gn=rids.map(function(){return new Uint8Array(N)});
+  var inI=rids.map(function(){return new Uint8Array(N)}),inB=rids.map(function(){return new Uint8Array(N)}),gw=G.map(function(){return new Uint8Array(N)}),gn=rids.map(function(){return new Uint8Array(N)}),sc=rids.map(function(){return new Uint16Array(n)});
   for(var s0=0;s0<N;s0++){
     var W=W0.slice(),P=P0.slice();
     weeks.forEach(function(wk){var sc=mu.map(function(m,i){return Math.max(40,m+sg[i]*randn())});var pairs=wk.pairs;
@@ -278,14 +278,18 @@ function raceSim(gpw){
       sc.forEach(function(v,i){P[i]+=v})});
     for(var i3=0;i3<n;i3++)gn[i3][s0]=Math.round((W[i3]-W0[i3])*2);
     var ord=[];for(var i2=0;i2<n;i2++)ord.push(i2);ord.sort(function(a,b){return W[b]-W[a]||P[b]-P[a]});
+    for(i2=0;i2<n;i2++)sc[ord[i2]][i2]++;
     for(i2=0;i2<pt&&i2<n;i2++){inI[ord[i2]][s0]=1;if(i2<byes)inB[ord[i2]][s0]=1}}
-  RSIM={gn:gn,key:key,rids:rids,idx:idx,G:G,gw:gw,inI:inI,inB:inB,N:N,mu:mu,sg:sg,gpw:gpw,byes:byes};return RSIM}
+  RSIM={sc:sc,gn:gn,key:key,rids:rids,idx:idx,G:G,gw:gw,inI:inI,inB:inB,N:N,mu:mu,sg:sg,gpw:gpw,byes:byes};return RSIM}
 function simP(arr,N){var c=0;for(var i=0;i<N;i++)c+=arr[i];return c/N}
 function raceSheet(rid){
   var RS=raceStatus(),X=RS.rows.find(function(x){return String(x.rid)===String(rid)}),sim=raceSim(RS.gpw),xi=sim.idx[rid],N=sim.N,rows=[];
   var pct=function(v){return Math.round(v*100)+'%'},pIn=simP(sim.inI[xi],N);
   rows.push(srow(X.st==='in'?'✓':(X.st==='out'?'✗':'%'),X.st==='in'?GRN:(X.st==='out'?RED:'#a16207'),X.st==='in'?'Clinched a playoff spot':(X.st==='out'?'Eliminated':'Playoff chance'),'#'+X.seed+' today · '+rec(X.R)+' · '+RS.rem+' week'+(RS.rem===1?'':'s')+' to play',pct(pIn),X.bye?'bye clinched':(RS.byes?pct(simP(sim.inB[xi],N))+' for a bye':'')));
   var mine=[];sim.G.forEach(function(g,k){if(g.a===xi||g.b===xi)mine.push(k)});
+  if(X.st!=='out'){rows.push(secH('Chance of each seed'));var pt2=RS.pt,hit=0,pc2=function(v){return v>0&&v<.005?'<1%':pct(v)};
+    for(var sd=0;sd<pt2;sd++){var pv=sim.sc[xi][sd]/N;hit+=pv;if(pv<=0)continue;rows.push(srow('#'+(sd+1),sd<sim.byes?'#2563eb':'#475569','Seed '+(sd+1),sd<sim.byes?'First-round bye':'Plays in the first round',pc2(pv)))}
+    var miss=Math.max(0,1-hit);if(miss>.0005)rows.push(srow('✗',RED,'Misses the playoffs','',pc2(miss)))}
   if(X.st==='hunt'){var tot=0;for(var w0=CUR.played+1;w0<CUR.ps;w0++)tot+=sim.gpw>=2?2:1;
     if(tot>0&&tot<=8){rows.push(secH('If you finish the rest of the way…'));
       for(var k=tot;k>=0;k--){var c=0,m=0;for(var s0=0;s0<N;s0++){if(Math.round(sim.gn[xi][s0]/2)===k){m++;c+=sim.inI[xi][s0]}}
