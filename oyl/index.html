@@ -52,7 +52,7 @@ select{font:inherit;font-size:12px;font-weight:800;padding:8px 12px;border-radiu
 .rpop{animation:rpop .55s cubic-bezier(.2,.8,.2,1) both}@keyframes rpop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}.rfill{display:block;height:100%;border-radius:inherit;animation:rfw 1s .25s cubic-bezier(.2,.8,.2,1) both}@keyframes rfw{from{width:0}to{width:var(--w)}}.rx{position:absolute;top:12px;right:12px;z-index:4;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:13px;cursor:pointer}@media (prefers-reduced-motion:reduce){.rpop,.rfill{animation:none}}
 .scr .one{padding:4px 12px}.scr .one .tape{background:none;border:0;border-radius:0;padding:6px 0;border-top:1px solid rgba(255,255,255,.1)}.scr .one>.tape:first-child{border-top:0}.scr .one .k{margin:2px 0 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}.scr .one .tape[style*='f5b524']{border:1px solid #f5b524;border-radius:10px;padding:6px 8px;margin:6px 0}
 .spread .mid{justify-content:space-evenly;gap:0}.spread .row{padding:12px 12px;gap:12px}.spread .lg{width:42px;height:42px;font-size:13px}.spread .nm b{font-size:15px}.spread .nm small{font-size:11px;line-height:1.5}.spread .rc{font-size:14px}.spread .rc small{font-size:10px}
-.wm{position:absolute;left:50%;top:48%;width:360px;height:360px;max-width:96%;transform:translate(-50%,-50%);border-radius:50%;object-fit:cover;opacity:.42;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 38%,transparent 71%);mask-image:radial-gradient(circle,#000 38%,transparent 71%)}.scr.roomy .mid{justify-content:center;gap:10px}.scr.roomy .one{padding:8px 14px}.scr.roomy .one .tape{padding:14px 0}.scr.roomy .cmp{font-size:17px;padding:6px 0}.scr.roomy .cmp em{font-size:10px}.scr.roomy .wp{height:8px;margin:6px 0}.scr.roomy .gl{font-size:13px;line-height:1.6}.scr.roomy .one .k{font-size:12px}
+.wm{position:absolute;left:50%;top:48%;width:360px;height:360px;max-width:96%;transform:translate(-50%,-50%);border-radius:50%;object-fit:cover;opacity:.42;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 38%,transparent 71%);mask-image:radial-gradient(circle,#000 38%,transparent 71%)}.racel{overflow:hidden}.racel .mid .row{margin:0}.scr.roomy .mid{justify-content:center;gap:10px}.scr.roomy .one{padding:8px 14px}.scr.roomy .one .tape{padding:14px 0}.scr.roomy .cmp{font-size:17px;padding:6px 0}.scr.roomy .cmp em{font-size:10px}.scr.roomy .wp{height:8px;margin:6px 0}.scr.roomy .gl{font-size:13px;line-height:1.6}.scr.roomy .one .k{font-size:12px}
 .tp:active{background:rgba(255,255,255,.1)}
 .btn{margin-top:10px;align-self:center;padding:11px 22px;border-radius:999px;border:0;background:#fff;color:#0a0f22;font-weight:900;font-size:13px;cursor:pointer}
 .err{padding:30px 20px;color:#fff}
@@ -246,16 +246,61 @@ function raceStatus(){
     var toCut=Math.max(0,Math.ceil(cut-wi+(i<pt?1:0)));
     return {rid:r,o:CUR.rosters[r].owner,seed:i+1,R:CUR.reg[r],st:st,need:need,bye:bye,toCut:toCut,wi:wi}});
   return {rows:rows,gR:gR,rem:rem,gpw:gpw,pt:pt,byes:byes,cut:cut}}
+var RSIM=null;
+function randn(){var u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function raceSim(gpw){
+  var key=CUR.id+'|'+CUR.played;if(RSIM&&RSIM.key===key)return RSIM;
+  var rids=Object.keys(CUR.reg),pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:0),N=3000,n=rids.length,idx={};rids.forEach(function(r,i){idx[r]=i});
+  var mu=rids.map(function(r){return mean(CUR.reg[r].sc)||90}),sg=rids.map(function(r){return sd(CUR.reg[r].sc)});
+  var W0=rids.map(function(r){var R=CUR.reg[r];return (+R.w||0)+(+R.t||0)/2}),P0=rids.map(function(r){return CUR.reg[r].pf});
+  var weeks=[],G=[];
+  for(var w=CUR.played+1;w<CUR.ps;w++){var g={};(CUR.weeks[w]||[]).forEach(function(m){if(idx[m.rid]!=null)(g[m.mid]=g[m.mid]||[]).push(idx[m.rid])});var pr=Object.keys(g).map(function(k){return g[k]}).filter(function(a){return a.length===2});
+    var rnd=pr.length<n/2-0.5;weeks.push({w:w,pairs:pr,rnd:rnd,first:G.length});if(!rnd)pr.forEach(function(a){G.push({w:w,a:a[0],b:a[1]})})}
+  var inI=rids.map(function(){return new Uint8Array(N)}),inB=rids.map(function(){return new Uint8Array(N)}),gw=G.map(function(){return new Uint8Array(N)});
+  for(var s0=0;s0<N;s0++){
+    var W=W0.slice(),P=P0.slice();
+    weeks.forEach(function(wk){var sc=mu.map(function(m,i){return Math.max(40,m+sg[i]*randn())});var pairs=wk.pairs;
+      if(wk.rnd){var o=[];for(var i=0;i<n;i++)o.push(i);for(i=n-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=o[i];o[i]=o[j];o[j]=t}pairs=[];for(i=0;i+1<n;i+=2)pairs.push([o[i],o[i+1]])}
+      pairs.forEach(function(a,k){if(sc[a[0]]>sc[a[1]])W[a[0]]++;else if(sc[a[1]]>sc[a[0]])W[a[1]]++;else{W[a[0]]+=.5;W[a[1]]+=.5}if(!wk.rnd)gw[wk.first+k][s0]=sc[a[0]]>sc[a[1]]?1:0});
+      if(gpw>=2){var so=sc.slice().sort(function(a,b){return a-b}),md=(so[Math.floor((n-1)/2)]+so[Math.ceil((n-1)/2)])/2;sc.forEach(function(v,i){if(v>md)W[i]++;else if(v===md)W[i]+=.5})}
+      sc.forEach(function(v,i){P[i]+=v})});
+    var ord=[];for(var i2=0;i2<n;i2++)ord.push(i2);ord.sort(function(a,b){return W[b]-W[a]||P[b]-P[a]});
+    for(i2=0;i2<pt&&i2<n;i2++){inI[ord[i2]][s0]=1;if(i2<byes)inB[ord[i2]][s0]=1}}
+  RSIM={key:key,rids:rids,idx:idx,G:G,gw:gw,inI:inI,inB:inB,N:N,mu:mu,sg:sg,gpw:gpw,byes:byes};return RSIM}
+function simP(arr,N){var c=0;for(var i=0;i<N;i++)c+=arr[i];return c/N}
+function raceSheet(rid){
+  var RS=raceStatus(),X=RS.rows.find(function(x){return String(x.rid)===String(rid)}),sim=raceSim(RS.gpw),xi=sim.idx[rid],N=sim.N,rows=[];
+  var pct=function(v){return Math.round(v*100)+'%'},pIn=simP(sim.inI[xi],N);
+  rows.push(srow(X.st==='in'?'✓':(X.st==='out'?'✗':'%'),X.st==='in'?GRN:(X.st==='out'?RED:'#a16207'),X.st==='in'?'Clinched a playoff spot':(X.st==='out'?'Eliminated':'Playoff chance'),'#'+X.seed+' today · '+rec(X.R)+' · '+RS.rem+' week'+(RS.rem===1?'':'s')+' to play',pct(pIn),X.bye?'bye clinched':(RS.byes?pct(simP(sim.inB[xi],N))+' for a bye':'')));
+  var mine=[];sim.G.forEach(function(g,k){if(g.a===xi||g.b===xi)mine.push(k)});
+  if(X.st==='hunt'&&mine.length){var cond=function(win){var c=0,t=0;for(var s0=0;s0<N;s0++){var ok=true;for(var q=0;q<mine.length;q++){var g=sim.G[mine[q]],aw=sim.gw[mine[q]][s0],xw=g.a===xi?aw:1-aw;if((win&&!xw)||(!win&&xw)){ok=false;break}}if(ok){t++;c+=sim.inI[xi][s0]}}return t>=20?c/t:null};
+    var wo=cond(true),lo=cond(false);rows.push(srow('▲',GRN,'If you win every game',mine.length+' head-to-head game'+(mine.length===1?'':'s'),wo==null?'rare':pct(wo),'to make it'));rows.push(srow('▼',RED,'If you lose every game','',lo==null?'rare':pct(lo),'to make it'))}
+  var sch=[],medP=function(){var avg=mean(sim.mu);return Phi((sim.mu[xi]-avg)/Math.max(8,sim.sg[xi]))};
+  for(var w=CUR.played+1;w<CUR.ps;w++){var ent=(CUR.weeks[w]||[]).find(function(m){return String(m.rid)===String(rid)});var opp=ent&&(CUR.weeks[w]||[]).find(function(m){return m.mid===ent.mid&&String(m.rid)!==String(rid)});
+    if(opp){var gk=sim.G.findIndex(function(g){return g.w===w&&(g.a===xi||g.b===xi)});var pw=gk>=0?simP(sim.G[gk].a===xi?sim.gw[gk]:sim.gw[gk].map(function(v){return 1-v}),N):.5;
+      sch.push(srow('W'+w,GRY,'vs '+rname(opp.rid),rec(CUR.reg[opp.rid])+' · '+f1(mean(CUR.reg[opp.rid].sc))+' per game',pct(pw),'win chance'))}
+    else sch.push(srow('W'+w,GRY,'Opponent not set yet','Sleeper has not posted this matchup','',''));
+    if(sim.gpw>=2)sch.push(srow('',null,'vs the league median','Beat the middle score of the week',pct(medP()),'win chance'))}
+  if(sch.length){rows.push(secH('Your schedule'));rows=rows.concat(sch)}
+  // who to root for
+  var target=(X.st==='in'&&sim.byes&&!X.bye)?sim.inB[xi]:sim.inI[xi],roots=[];
+  if(X.st!=='out'&&!(X.st==='in'&&(!sim.byes||X.bye))){sim.G.forEach(function(g,k){if(g.a===xi||g.b===xi)return;var ca=0,na=0,cb=0,nb=0;for(var s0=0;s0<N;s0++){if(sim.gw[k][s0]){na++;ca+=target[s0]}else{nb++;cb+=target[s0]}}if(na<30||nb<30)return;var pa=ca/na,pb=cb/nb,d=pa-pb;if(Math.abs(d)<.01)return;var win=d>0?g.a:g.b,lose=d>0?g.b:g.a;roots.push({w:g.w,win:sim.rids[win],lose:sim.rids[lose],d:Math.abs(d)})});
+    roots.sort(function(a,b){return b.d-a.d});roots=roots.slice(0,6);
+    if(roots.length){rows.push(secH('Root for these'));roots.forEach(function(r){rows.push(srow('W'+r.w,'#2563eb','Root for '+rname(r.win),'to beat '+rname(r.lose),'+'+(r.d*100).toFixed(1)+'%',X.st==='in'?'bye chance':'your odds'))})}}
+  else if(X.st==='out')rows.push('<div class="s" style="margin-top:8px">Nothing left to root for in the playoff race. Tap ✕ and check your season recap on the Better luck slide.</div>');
+  sheet('Playoff race',rname(rid),rows,'Simulated 3,000 times from each team\'s scoring so far. Ties break on points, and median games count as wins. Treat it as a guide.')}
 function raceStatusSlide(RS,pt,byes,remW){
-  var G={in:[],hunt:[],out:[]};RS.rows.forEach(function(x){G[x.st].push(x)});
-  var wn=function(n){return n+' win'+(n===1?'':'s')};
-  var line=function(x){
-    if(x.st==='in')return x.bye?'Clinched a playoff spot and a first-round bye':'Clinched a playoff spot';
-    if(x.st==='out')return 'Cannot catch the playoff line';
-    if(x.need!=null)return 'Clinches with '+wn(x.need)+' in the last '+RS.gR+' games'+(x.seed<=pt?'':', and needs the lines to hold');
-    return (x.seed<=pt?'In today · ':'Out today · ')+'needs '+wn(Math.min(x.toCut,RS.gR))+' and help from others'};
-  var sect=function(t,c,L){if(!L.length)return '';return '<div style="font-size:10px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:'+c+';margin:8px 2px 3px">'+t+' · '+L.length+'</div>'+L.map(function(x){return '<div class="row" style="padding:4px 9px;gap:9px">'+lg(x.o,28)+'<div class="nm"><b style="font-size:13px">'+esc(teamOf(x.o).name)+'</b><small style="font-size:10px">'+line(x)+'</small></div><div class="rc" style="font-size:13px">'+rec(x.R)+'<small>#'+x.seed+' today</small></div></div>'}).join('')};
-  return '<div class="sl bg2 tight"><div class="k">Week '+CUR.played+' · '+remW+' to play</div><div class="h">The playoff race</div><div class="mid" style="justify-content:flex-start">'+sect('Clinched','#4ade80',G.in)+sect('In the hunt','#f5b524',G.hunt)+sect('Out','#8c93ad',G.out)+'</div><div class="s" style="text-align:center;font-size:9px;line-height:1.35">Wins include weekly-median games. Tiebreakers and head-to-head games are ignored, so a team can clinch or be out a little before this shows it.</div></div>'}
+  var sim=raceSim(RS.gpw),wn=function(n){return n+' win'+(n===1?'':'s')};
+  var line=function(x){var p=simP(sim.inI[sim.idx[x.rid]],sim.N);
+    if(x.st==='in')return x.bye?'Clinched · first-round bye':'Clinched a playoff spot';
+    if(x.st==='out')return 'Eliminated';
+    return Math.max(1,Math.min(99,Math.round(p*100)))+'% to make it'+(x.need!=null?' · clinch with '+wn(x.need):'')};
+  var h='',D=function(t,c){return '<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:9px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:'+c+'"><i style="flex:1;border-top:2px dashed '+c+'"></i>'+t+'<i style="flex:1;border-top:2px dashed '+c+'"></i></div>'};
+  RS.rows.forEach(function(x,i){
+    h+='<div class="row tp" data-act="race" data-rid="'+x.rid+'" style="padding:3px 8px;gap:8px;cursor:pointer;'+(x.st==='out'?'opacity:.6':'')+'">'+lg(x.o,26)+'<div class="nm"><b style="font-size:12.5px">'+esc(teamOf(x.o).name)+'</b><small style="font-size:9.5px;color:'+(x.st==='in'?'#4ade80':(x.st==='out'?'#8c93ad':'#f5b524'))+'">'+line(x)+'</small></div><div class="rc" style="font-size:13px">'+rec(x.R)+'<small>#'+x.seed+'</small></div><span style="color:#f5b524;font-weight:900">›</span></div>';
+    if(byes&&i===byes-1)h+=D('First-round bye line','#60a5fa');
+    if(i===pt-1)h+=D('Playoff line · top '+pt+' make it','#f5b524')});
+  return '<div class="sl bg2 tight racel"><div class="k">Week '+CUR.played+' · '+remW+' to play</div><div class="h">The playoff race</div><div class="mid" style="justify-content:flex-start;gap:3px;overflow-y:auto;min-height:0">'+h+'</div><div class="s" style="text-align:center;font-size:10px">Tap a team for its schedule and who to root for</div></div>'}
 function slides(){
   var s=[],pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:(pt>=4?0:0)),F=CUR.order.slice(0,pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}}),M=CUR.order.slice(pt).map(function(r){return {rid:r,o:CUR.rosters[r].owner,seed:CUR.seed[r],R:CUR.reg[r]}});
   var first=SEA.length?SEA[SEA.length-1].season:CUR.season,live=CUR.played>=CUR.ps-1;
@@ -466,6 +511,7 @@ function act(el){
   else if(A==='finals'){var rows3=[];done.forEach(function(S){var r=ridOf(S,o);if(!r||!S.final[r])return;var opp=Object.keys(S.final).find(function(x){return x!==String(r)}),won=String(S.champ)===String(r);rows3.push(srow(won?'W':'L',won?GRN:RED,esc(S.season),'vs '+(opp&&S.rosters[opp]?esc((S.users&&S.users[S.rosters[opp].owner]&&S.users[S.rosters[opp].owner].name)||teamOf(S.rosters[opp].owner).name):'?'),won?'Champion':'Runner-up'))});sheet(esc(teamOf(o).name),'Title games ('+rows3.length+')',rows3)}
   else if(A==='pwin'){var rows4=[];done.forEach(function(S){var r=ridOf(S,o);if(!r)return;S.pgames.forEach(function(g){var w=String(g.w)===String(r),l=String(g.l)===String(r);if(!w&&!l)return;var op=w?g.l:g.w;rows4.push(srow(w?'W':'L',w?GRN:RED,esc(S.season)+(g.fin?' · Final':''),(w?'Beat ':'Lost to ')+(S.rosters[op]?esc((S.users&&S.users[S.rosters[op].owner]&&S.users[S.rosters[op].owner].name)||teamOf(S.rosters[op].owner).name):'?'),''))})});sheet(esc(teamOf(o).name),'Every playoff game ('+rows4.length+')',rows4)}
   else if(A==='recap'){recap(rid)}
+  else if(A==='race'){raceSheet(rid)}
   else if(A==='recapx'){recapx()}
   else if(A==='game'){var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
   else if(A==='rec'){var rows5=wkList(rid).map(function(x){var w=x.opp&&x.pts>x.opp.pts,t=x.opp&&x.pts===x.opp.pts;return srow(x.opp?(t?'T':(w?'W':'L')):'–',x.opp?(t?GRY:(w?GRN:RED)):GRY,'Week '+x.w,x.opp?'vs '+rname(x.opp.rid):'',f1(x.pts),x.opp?f1(x.opp.pts):'')});sheet(rname(rid),'Week by week',rows5,'Sleeper\'s record also counts a win or loss against the weekly median, so it can show more games than this list.')}
