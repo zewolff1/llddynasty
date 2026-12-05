@@ -706,13 +706,14 @@ function musAsk(){if(MUS.asked||$('mask'))return;if(!(MUS.cfg&&musPool('main').l
   d.innerHTML='<div style="background:#0f1a3a;border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;text-align:center;max-width:300px"><div style="font-size:18px;font-weight:900">Play with music?</div><div style="font-size:12px;color:#a9b3d1;margin:6px 0 14px">Songs change as you move through the story.</div><div style="display:flex;gap:8px;justify-content:center"><button type="button" data-mask="1" style="border:0;border-radius:999px;background:#f5b524;color:#1a1200;font-weight:900;font-size:13px;padding:10px 16px;cursor:pointer">🎵 With music</button><button type="button" data-mask="0" style="border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13px;padding:10px 16px;cursor:pointer">No music</button></div></div>';$('st').appendChild(d)}
 function ytLoad(){return window._oyYtP||(window._oyYtP=new Promise(function(res){if(window.YT&&window.YT.Player)return res();var sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';var prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{prev&&prev()}catch(e){}res()};sc.onerror=function(){res()};document.head.appendChild(sc)}))}
 async function musPlay(ctx){var pool=musPool(ctx);if(!pool.length)return;var v=pool[Math.floor(Math.random()*pool.length)];MUS.ctx=musKey();
-  if(MUS.yt&&MUS.ready){try{MUS.yt.loadVideoById({videoId:v.id,startSeconds:v.t||0});return}catch(e){}}
   if(!(window.YT&&window.YT.Player))await ytLoad();if(!(window.YT&&window.YT.Player)){MUS.on=false;musBtn();return}
-  if(MUS.yt)return;$('oyyt').style.display='block';
-  MUS.yt=new YT.Player('oyyp',{width:160,height:160,videoId:v.id,playerVars:{autoplay:1,start:v.t||0,playsinline:1,controls:0,rel:0,modestbranding:1},events:{
+  /* a fresh 160x160 player for every song (loading a new video into an old player brought YouTube ads) */
+  try{if(MUS.yt&&MUS.yt.destroy)MUS.yt.destroy()}catch(e){}
+  MUS.yt=null;MUS.ready=false;var box=$('oyyt');box.style.display='block';box.innerHTML='<div id="oyyp"></div>';
+  MUS.yt=new YT.Player('oyyp',{width:160,height:160,videoId:v.id,playerVars:{autoplay:1,start:v.t||0,playsinline:1,controls:1,rel:0,modestbranding:1},events:{
     onReady:function(e){MUS.ready=true;try{e.target.setVolume(55);if(MUS.muted)e.target.mute();else e.target.unMute();e.target.playVideo()}catch(x){}},
     onStateChange:function(e){if(e.data===0)try{e.target.playVideo()}catch(x){}},
-    onError:function(e){var cur;try{cur=(e.target.getVideoData()||{}).video_id}catch(x){}if(cur)MUS.bad.push(cur);if(MUS.bad.length<4&&MUS.on)musPlay(musCtx())}}})}
+    onError:function(e){MUS.bad.push(v.id);if(MUS.bad.length<4&&MUS.on)musPlay(musCtx())}}})}
 function musMute(m){MUS.muted=m;try{if(MUS.yt&&MUS.ready){if(m)MUS.yt.mute();else MUS.yt.unMute()}}catch(e){}musBtn()}
 function musSync(){if(!MUS.on)return;if(musKey()!==MUS.ctx)musPlay(musCtx())}
 document.addEventListener('click',function(e){var k=e.target.closest&&e.target.closest('[data-mask]');
