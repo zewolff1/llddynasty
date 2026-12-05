@@ -333,7 +333,7 @@ function slides(){
   if(n0)s.push('<div class="sl bg2"><div class="k">Since '+esc(first)+'</div><div class="h" style="font-size:24px">How each seed has fared</div><div class="mid" style="gap:5px"><div style="display:grid;grid-template-columns:34px 1fr 1fr 1fr;gap:6px;font-size:9px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:#a9b3d1;padding:0 4px"><span></span><span>Semis</span><span>Final</span><span style="color:#f5b524">Title</span></div>'+od.map(function(o,i){var c=function(v,g,st){return '<div data-stage="'+st+'" style="cursor:pointer"><b style="font-size:13px">'+v+'%</b><div style="height:5px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:3px"><i style="display:block;height:100%;width:'+v+'%;background:'+(g?'#f5b524':'#4d8dff')+'"></i></div></div>'};return '<div class="row" data-seed="'+(i+1)+'" style="display:grid;grid-template-columns:34px 1fr 1fr 1fr;gap:6px;padding:8px 10px"><span class="seed'+(i<byes?' gold':'')+'" data-stage="all" style="cursor:pointer">'+(i+1)+'</span>'+c(o.sm,0,'sm')+c(o.fi,0,'fi')+c(o.ti,1,'ti')+'</div>'}).join('')+'</div><div class="s" style="text-align:center;font-size:11px">Share of teams at each seed that got that far, over '+n0+' seasons. A bye counts as reaching the semis.<br><b style="color:#f5b524">Tap a seed or a bar to see the teams.</b></div></div>');
   // round 1 games: standard bracket pairs
   var pairs=[];for(var a=byes+1,b=pt;a<b;a++,b--)pairs.push([F[a-1],F[b-1]]);
-  GAMES=pairs.map(function(p,gi){return gameSlides(p[0],p[1],gi+1,byes)});
+  PAIRS=pairs.map(function(p){return [p[0].o,p[1].o]});GAMES=pairs.map(function(p,gi){return gameSlides(p[0],p[1],gi+1,byes)});
   if(pairs.length){var wc=function(p){var q=Math.max(5,Math.min(95,Math.round(winChance(p[0].o,p[1].o)*100)));return q};
     s.push('<div class="sl bg4"><div class="k">Round 1 · Week '+CUR.ps+'</div><div class="h">The matchups</div><div class="mid" style="justify-content:space-evenly;gap:0">'+pairs.map(function(p,gi){var q=wc(p);return '<div class="row tp" data-act="game" data-gi="'+gi+'" style="cursor:pointer;display:block;padding:12px 12px"><div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:#a9b3d1;margin-bottom:8px"><span>Game '+(gi+1)+'</span><span style="color:#f5b524">Tap to preview ›</span></div>'+[[p[0],q],[p[1],100-q]].map(function(x){var t=x[0];return '<div style="display:flex;align-items:center;gap:10px;padding:4px 0">'+lg(t.o,36)+'<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(teamOf(t.o).name)+'</b><small style="font-size:11px;color:#a9b3d1;font-weight:700">#'+t.seed+' seed · '+rec(t.R)+'</small>'+poLines(t.o)+'</div><b style="font-size:15px;font-variant-numeric:tabular-nums">'+x[1]+'%</b></div>'}).join('')+'</div>'}).join('')+'</div>'+(byes?'<div class="s" style="text-align:center">'+F.slice(0,byes).map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' '+(byes===1?'has':'have')+' a bye. Swipe on for the rest.</div>':'<div class="s" style="text-align:center">Tap a game to preview it, or swipe on.</div>')+'</div>')}
   // missed teams
@@ -518,7 +518,7 @@ function teamSlides(rid,X){
   out.push(rS('bg1','See you next season','Thanks for playing',pop(0,cap('That was '+nm+'’s '+esc(CUR.season)+'.'))+pop(1,'<div style="text-align:center"><button type="button" data-act="recapx" style="border:0;background:#f5b524;color:#1a1200;font-weight:900;border-radius:999px;padding:10px 18px;font-size:13px;cursor:pointer">Back to the playoff preview</button></div>'),''));
   if(X&&(X.pl===null||X.picks===null))out.splice(out.length-1,0,rS('bg2',K,'Some details missing',cap('Draft or player data did not load from Sleeper, so a few slides are skipped. Close this and tap the team again in a minute.'),''));
   return out}
-async function recap(rid){window._mk=String(CUR.champ)===String(rid)?'champ':(CUR.seed[rid]<=CUR.pt?'lost':'miss');
+async function recap(rid){window._mo=CUR.rosters[rid].owner;window._mg=null;window._mk=String(CUR.champ)===String(rid)?'champ':(CUR.seed[rid]<=CUR.pt?'lost':'miss');
   var tok=(window._rcTok=(window._rcTok||0)+1);if(!MAINS)MAINS={s:S_,i:idx};
   S_=[rS('bg5','The '+esc(CUR.season)+' season',rname(rid),cap('Pulling the season together…'),'')];$('pg').innerHTML='<i></i>';show(0);
   var X;try{X=await loadExtras()}catch(e){X={picks:null,tx:[],pl:null}}
@@ -543,7 +543,7 @@ function act(el){
   else if(A==='recap'){recap(rid)}
   else if(A==='race'){raceSheet(rid)}
   else if(A==='recapx'){recapx()}
-  else if(A==='game'){window._mk='r1';var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
+  else if(A==='game'){window._mk='r1';window._mo=null;window._mg=+el.getAttribute('data-gi');var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
   else if(A==='rec'){var rows5=wkList(rid).map(function(x){var w=x.opp&&x.pts>x.opp.pts,t=x.opp&&x.pts===x.opp.pts;return srow(x.opp?(t?'T':(w?'W':'L')):'–',x.opp?(t?GRY:(w?GRN:RED)):GRY,'Week '+x.w,x.opp?'vs '+rname(x.opp.rid):'',f1(x.pts),x.opp?f1(x.opp.pts):'')});sheet(rname(rid),'Week by week',rows5,'Sleeper\'s record also counts a win or loss against the weekly median, so it can show more games than this list.')}
   else if(A==='ap'){var rows6=wkList(rid).map(function(x){var n=0,beat=0;x.all.forEach(function(y){if(String(y.rid)===String(rid))return;n++;if(x.pts>y.pts)beat++});return srow(Math.round(beat/Math.max(1,n)*100)+'%',beat*2>=n?GRN:RED,'Week '+x.w,'Beat '+beat+' of '+n+' teams',f1(x.pts))});sheet(rname(rid),'All-play by week',rows6,'Your score against every other team\'s score that week.')}
   else if(A==='ppg'){var rows7=wkList(rid).map(function(x){var av=x.all.reduce(function(s,y){return s+y.pts},0)/Math.max(1,x.all.length);return srow('Wk '+x.w,x.pts>=av?GRN:RED,f1(x.pts)+' points','League average '+f1(av),(x.pts>=av?'+':'')+f1(x.pts-av),'vs average')});sheet(rname(rid),'Points by week',rows7,'Green weeks beat the league average.')}
@@ -676,6 +676,12 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='lgu'){e.preventDefault();lgFind()}},true);
 
 /* ---------- music: reuses the songs from the dynasty dashboard config ---------- */
+var PAIRS=[];
+/* Songs for specific teams: Out of Your League only. Paste a YouTube link between the quotes; blank = no team song. A team matches if its name contains the first text. */
+var TEAM_SONGS=[['red baron',''],['rodgers',''],['capitol gene',''],['rum ham',''],['princess mcbride','']];
+function teamSong(o){if(OYL_IDS.indexOf(String(CUR.id))<0)return null;var n=String((T[o]&&(T[o].n0||T[o].name))||'').toLowerCase(),e=TEAM_SONGS.find(function(x){return n.indexOf(x[0])>=0});var y=e&&e[1]&&ytId(e[1]);return y?{id:y.id,t:y.t}:null}
+function musTeam(ctx){if(ctx==='main')return null;var os=[];if(window._mo)os=[window._mo];else if(window._mg!=null&&PAIRS[window._mg])os=PAIRS[window._mg];for(var i=0;i<os.length;i++){var s=teamSong(os[i]);if(s&&MUS.bad.indexOf(s.id)<0)return s}return null}
+function musKey(){var c=musCtx();return c==='main'?c:c+'|'+(window._mo||(window._mg!=null?'g'+window._mg:''))}
 var MUS={cat:[],cfg:null,on:false,ctx:null,yt:null,ready:false,bad:[]};
 function musList(v){return v==null?[]:[].concat(v).filter(function(x){return typeof x==='string'&&x.trim()})}
 function ytSecs(v){v=String(v||'').trim();if(!v)return 0;if(/^\d+:\d+(:\d+)?$/.test(v))return v.split(':').reduce(function(a,b){return a*60+(+b)},0);var m=v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}
@@ -686,7 +692,7 @@ function songOf(s){var m=/^([\w-]{11})(?:@(\d+))?$/.exec(s||'');return m?{id:m[1
 var SONG_GEN=['roundup','shiver','rises','mnf','fox','cbs','eyetiger','rocky'],SONG_WIN=['sweetvictory','celebrate'],SONG_LOSE=['evenlosers','anotherone'];
 function songsFor(slot){var ids=SONG_GEN.slice();if(slot==='champ')ids=ids.concat(SONG_WIN);else if(slot==='miss'||slot==='lost')ids=ids.concat(SONG_LOSE);
   return (MUS.cat||[]).filter(function(s){return ids.indexOf(s.id)>=0})}
-function musPool(ctx){var cu=songOf((CFG.songs||{})[ctx]);if(cu&&MUS.bad.indexOf(cu.id)<0)return [cu];
+function musPool(ctx){var ts=musTeam(ctx);if(ts)return [ts];var cu=songOf((CFG.songs||{})[ctx]);if(cu&&MUS.bad.indexOf(cu.id)<0)return [cu];
   return songsFor(ctx).map(function(s){return songOf(s.val)}).filter(function(x){return x&&MUS.bad.indexOf(x.id)<0})}
 async function musLoadCfg(){try{var r=await fetch('../leagues/63085.json');var j=await r.json();MUS.cfg=(j&&j.recapMusic)||{};MUS.cat=((j&&j.songs)||[]).map(function(x){var y=x&&x.url&&ytId(x.url);if(!y)return null;var tt=y.t||ytSecs(x.t);return {id:String(x.id),name:String(x.name||x.id),val:y.id+(tt?'@'+tt:'')}}).filter(Boolean)}catch(e){MUS.cfg={}}
   musBtn();musAsk()}
@@ -698,20 +704,20 @@ function musAsk(){if(MUS.asked||$('mask'))return;if(!(MUS.cfg&&musPool('main').l
   var d=document.createElement('div');d.id='mask';d.style.cssText='position:absolute;inset:0;z-index:9;background:rgba(5,8,20,.72);display:flex;align-items:center;justify-content:center;padding:24px';
   d.innerHTML='<div style="background:#0f1a3a;border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;text-align:center;max-width:300px"><div style="font-size:18px;font-weight:900">Play with music?</div><div style="font-size:12px;color:#a9b3d1;margin:6px 0 14px">Songs change as you move through the story.</div><div style="display:flex;gap:8px;justify-content:center"><button type="button" data-mask="1" style="border:0;border-radius:999px;background:#f5b524;color:#1a1200;font-weight:900;font-size:13px;padding:10px 16px;cursor:pointer">🎵 With music</button><button type="button" data-mask="0" style="border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:13px;padding:10px 16px;cursor:pointer">No music</button></div></div>';$('st').appendChild(d)}
 function ytLoad(){return window._oyYtP||(window._oyYtP=new Promise(function(res){if(window.YT&&window.YT.Player)return res();var sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';var prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{prev&&prev()}catch(e){}res()};sc.onerror=function(){res()};document.head.appendChild(sc)}))}
-async function musPlay(ctx){var pool=musPool(ctx);if(!pool.length)return;var v=pool[Math.floor(Math.random()*pool.length)];MUS.ctx=ctx;
+async function musPlay(ctx){var pool=musPool(ctx);if(!pool.length)return;var v=pool[Math.floor(Math.random()*pool.length)];MUS.ctx=musKey();
   if(MUS.yt&&MUS.ready){try{MUS.yt.loadVideoById({videoId:v.id,startSeconds:v.t||0});return}catch(e){}}
   if(!(window.YT&&window.YT.Player))await ytLoad();if(!(window.YT&&window.YT.Player)){MUS.on=false;musBtn();return}
   if(MUS.yt)return;$('oyyt').style.display='block';
   MUS.yt=new YT.Player('oyyp',{width:160,height:160,videoId:v.id,playerVars:{autoplay:1,start:v.t||0,playsinline:1,controls:0,rel:0,modestbranding:1},events:{
     onReady:function(e){MUS.ready=true;try{e.target.setVolume(55);if(MUS.muted)e.target.mute();else e.target.unMute();e.target.playVideo()}catch(x){}},
     onStateChange:function(e){if(e.data===0)try{e.target.playVideo()}catch(x){}},
-    onError:function(e){var cur;try{cur=(e.target.getVideoData()||{}).video_id}catch(x){}if(cur)MUS.bad.push(cur);if(MUS.bad.length<4&&MUS.on)musPlay(MUS.ctx||'main')}}})}
+    onError:function(e){var cur;try{cur=(e.target.getVideoData()||{}).video_id}catch(x){}if(cur)MUS.bad.push(cur);if(MUS.bad.length<4&&MUS.on)musPlay(musCtx())}}})}
 function musMute(m){MUS.muted=m;try{if(MUS.yt&&MUS.ready){if(m)MUS.yt.mute();else MUS.yt.unMute()}}catch(e){}musBtn()}
-function musSync(){if(!MUS.on)return;var c=musCtx();if(c!==MUS.ctx)musPlay(c)}
+function musSync(){if(!MUS.on)return;if(musKey()!==MUS.ctx)musPlay(musCtx())}
 document.addEventListener('click',function(e){var k=e.target.closest&&e.target.closest('[data-mask]');
   if(k){var d=$('mask');if(d)d.remove();if(k.getAttribute('data-mask')==='1'){MUS.on=true;MUS.muted=false;musBtn();musPlay(musCtx())}return}
   var b=e.target.closest&&e.target.closest('[data-mus]');if(!b)return;
-  if(!MUS.on){MUS.on=true;MUS.muted=false;musBtn();if(MUS.yt&&MUS.ready){try{MUS.yt.unMute();MUS.yt.playVideo()}catch(x){}if(musCtx()!==MUS.ctx)musPlay(musCtx())}else musPlay(musCtx());return}
+  if(!MUS.on){MUS.on=true;MUS.muted=false;musBtn();if(MUS.yt&&MUS.ready){try{MUS.yt.unMute();MUS.yt.playVideo()}catch(x){}if(musKey()!==MUS.ctx)musPlay(musCtx())}else musPlay(musCtx());return}
   musMute(!MUS.muted)});
 function wire(){
   var cb=document.querySelector('[data-lgopen]');if(cb){if(HUB)cb.textContent='My leagues';else cb.parentNode.style.display='none'}
