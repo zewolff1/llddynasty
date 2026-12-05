@@ -631,14 +631,13 @@ function admBar(){var el=$('adm');if(!el)return;if(!isAdmin()){el.style.display=
 function admLab(){}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-adm]');if(!b)return;var a=b.getAttribute('data-adm');
   if(a==='champ'){var n2=window.prompt('What should the championship game be called? (blank = default)',champName());if(n2===null)return;CFG.champ=n2.trim();saveCfg();build(idx)}
-  else if(a==='songs'){var rows=SONGS.map(function(x){var cur=(CFG.songs||{})[x[0]],v=songOf(cur);return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:900">'+x[1]+'</div><div style="font-size:10px;color:#a9b3d1;margin:1px 0 4px">'+x[2]+'</div><input data-song="'+x[0]+'" type="url" inputmode="url" placeholder="Paste a YouTube link (blank = default songs)" value="'+(v?'https://youtu.be/'+v.id+(v.t?'?t='+v.t:''):'')+'" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:13px"><div data-songmsg="'+x[0]+'" style="font-size:10px;margin-top:2px;min-height:12px"></div></div>'});
-    sheet('Commissioner','Choose songs',rows,'Songs save as you paste them and travel in the share link. Tap Play music on the story to hear them.')}
+  else if(a==='songs'){var cat=MUS.cat||[];
+    var rows=cat.length?SONGS.map(function(x){var cur=(CFG.songs||{})[x[0]];return '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:900">'+x[1]+'</div><div style="font-size:10px;color:#a9b3d1;margin:1px 0 4px">'+x[2]+'</div><select data-song="'+x[0]+'" style="width:100%;box-sizing:border-box;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:#1b2440;color:#fff;font-size:13px"><option value="">Default (random dynasty song)</option>'+cat.map(function(s){return '<option value="'+esc(s.val)+'"'+(s.val===cur?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></div>'}):['<div class="s">The dynasty song list could not be loaded, so there is nothing to choose from right now.</div>'];
+    sheet('Commissioner','Choose songs',rows,'Songs come from your dynasty song list. They save as you pick them and travel in the share link. Tap Play music on the story to hear them.')}
   else if(a==='copy'){var u=shareUrl();var done=function(){b.textContent='Copied!';setTimeout(admLab,1500);b.textContent='Copied!';setTimeout(function(){b.textContent='Copy share link'},1500)};
     try{navigator.clipboard.writeText(u).then(done,function(){window.prompt('Copy this link',u)})}catch(x){window.prompt('Copy this link',u)}}});
-document.addEventListener('change',function(e){var i=e.target;if(!i||!i.getAttribute||!i.getAttribute('data-song'))return;var k=i.getAttribute('data-song'),m=document.querySelector('[data-songmsg="'+k+'"]'),v=i.value.trim();
-  if(!CFG.songs)CFG.songs={};
-  if(!v){delete CFG.songs[k];if(m)m.textContent='Using the default songs';}
-  else{var y=ytId(v);if(!y){if(m){m.style.color='#fca5a5';m.textContent='That is not a YouTube video link'}return}CFG.songs[k]=y.id+(y.t?'@'+y.t:'');if(m){m.style.color='#86efac';m.textContent='Saved'}}
+document.addEventListener('change',function(e){var i=e.target;if(!i||!i.getAttribute||!i.getAttribute('data-song'))return;var k=i.getAttribute('data-song'),v=i.value;
+  if(!CFG.songs)CFG.songs={};if(!v)delete CFG.songs[k];else if(songOf(v))CFG.songs[k]=v;
   saveCfg();MUS.bad=[];musBtn();MUS.ctx=null;if(MUS.on)musSync()});
 function build(keep){MAINS=null;
   var s=slides(),adm=isAdmin();
@@ -677,7 +676,7 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='lgu'){e.preventDefault();lgFind()}},true);
 
 /* ---------- music: reuses the songs from the dynasty dashboard config ---------- */
-var MUS={cfg:null,on:false,ctx:null,yt:null,ready:false,bad:[]};
+var MUS={cat:[],cfg:null,on:false,ctx:null,yt:null,ready:false,bad:[]};
 function musList(v){return v==null?[]:[].concat(v).filter(function(x){return typeof x==='string'&&x.trim()})}
 function ytSecs(v){v=String(v||'').trim();if(!v)return 0;if(/^\d+:\d+(:\d+)?$/.test(v))return v.split(':').reduce(function(a,b){return a*60+(+b)},0);var m=v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0}
 function ytId(u){try{var x=new URL(String(u).trim());if(!/youtu/.test(x.hostname))return null;var m=x.hostname.indexOf('youtu.be')>=0?x.pathname.slice(1):(x.searchParams.get('v')||((x.pathname.match(/\/(shorts|embed|live)\/([\w-]{11})/)||[])[2]));return m&&/^[\w-]{11}$/.test(m)?{id:m,t:ytSecs(x.searchParams.get('t')||x.searchParams.get('start')||(x.hash.match(/t=([^&]+)/)||[])[1])}:null}catch(e){return null}}
@@ -688,7 +687,7 @@ function musPool(ctx){var cu=songOf((CFG.songs||{})[ctx]);if(cu&&MUS.bad.indexOf
   var C=MUS.cfg||{},kind=/^r\d$/.test(ctx)?'preview':(ctx==='miss'||ctx==='lost'?'loss':(ctx==='champ'?'win':'main')),a=kind==='preview'?musList(C.preview):(kind==='loss'?musList(C.loss):(kind==='win'?musList(C.win):musList(C.generic).concat(musList(C.win))));
   if(!a.length)a=[].concat(musList(C.preview),musList(C.generic),musList(C.win),musList(C.loss));
   return a.map(ytId).filter(function(x){return x&&MUS.bad.indexOf(x.id)<0})}
-async function musLoadCfg(){try{var r=await fetch('../leagues/63085.json');var j=await r.json();MUS.cfg=(j&&j.recapMusic)||{}}catch(e){MUS.cfg={}}
+async function musLoadCfg(){try{var r=await fetch('../leagues/63085.json');var j=await r.json();MUS.cfg=(j&&j.recapMusic)||{};MUS.cat=((j&&j.songs)||[]).map(function(x){var y=x&&x.url&&ytId(x.url);if(!y)return null;var tt=y.t||ytSecs(x.t);return {name:String(x.name||x.id),val:y.id+(tt?'@'+tt:'')}}).filter(Boolean)}catch(e){MUS.cfg={}}
   musBtn()}
 function musBtn(){var b=$('mub');if(!b){b=document.createElement('button');b.id='mub';b.type='button';b.setAttribute('data-mus','1');b.style.cssText='position:absolute;left:12px;bottom:12px;z-index:7;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:11px;padding:7px 12px;cursor:pointer;backdrop-filter:blur(6px)';$('st').appendChild(b);
     var h=document.createElement('div');h.id='oyyt';h.style.cssText='position:absolute;right:12px;bottom:10px;width:54px;height:54px;border-radius:50%;overflow:hidden;z-index:6;pointer-events:none;display:none;background:#000';h.innerHTML='<div id="oyyp"></div>';$('st').appendChild(h);
