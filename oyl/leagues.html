@@ -678,7 +678,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.
 /* ---------- music: reuses the songs from the dynasty dashboard config ---------- */
 var PAIRS=[];
 /* Songs for specific teams: Out of Your League only. Paste a YouTube link between the quotes; blank = no team song. A team matches if its name contains the first text. */
-var TEAM_SONGS=[['red baron',''],['rodgers',''],['capitol gene',''],['rum ham',''],['princess mcbride','']];
+var TEAM_SONGS=[['red baron','https://www.youtube.com/watch?v=tcHNHRGPkkw'],['rodgers','https://www.youtube.com/watch?v=kbjPHmdjkyI&t=273'],['capitol gene',''],['rum ham','https://www.youtube.com/watch?v=J_6Zu5wlNtY'],['princess mcbride','']];
 function teamSong(o){if(OYL_IDS.indexOf(String(CUR.id))<0)return null;var n=String((T[o]&&(T[o].n0||T[o].name))||'').toLowerCase(),e=TEAM_SONGS.find(function(x){return n.indexOf(x[0])>=0});var y=e&&e[1]&&ytId(e[1]);return y?{id:y.id,t:y.t}:null}
 function viewerOwner(){if(me)return me;var u='';try{u=String(localStorage.getItem('oyl_user')||'').toLowerCase()}catch(e){}if(!u||!CUR)return '';return OWN.find(function(o){var x=CUR.users[o];return x&&(x.un===u||x.dn===u)})||''}
 function musTeam(ctx){if(ctx==='main')return null;var v=viewerOwner();if(!v)return null;var os=[];if(window._mo)os=[window._mo];else if(window._mg!=null&&PAIRS[window._mg])os=PAIRS[window._mg];for(var i=0;i<os.length;i++){if(os[i]!==v)continue;var s=teamSong(os[i]);if(s&&MUS.bad.indexOf(s.id)<0)return s}return null}
