@@ -628,7 +628,7 @@ function b64d(s){try{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+
 function skey(h){var c=/^<div class="sl ([a-z0-9]+)/.exec(h);c=c?c[1]:'';var m=/<div class="h"[^>]*>(.*?)<\/div>/.exec(h)||/<div class="k"[^>]*>(.*?)<\/div>/.exec(h);return m?m[1].replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,60)+'|'+c:c}
 function loadCfg(){var u=qs.get('cfg'),c=u&&b64d(u);if(!c&&isAdmin()){try{c=JSON.parse(localStorage.getItem('oyl_cfg:'+LEAGUE))}catch(e){}}CFG=c&&typeof c==='object'?c:{};if(!Array.isArray(CFG.hide))CFG.hide=[]}
 function saveCfg(){try{localStorage.setItem('oyl_cfg:'+LEAGUE,JSON.stringify(CFG))}catch(e){}}
-function shareUrl(){var c={};if(CFG.champ)c.champ=CFG.champ;if(CFG.songs&&Object.keys(CFG.songs).length)c.songs=CFG.songs;return location.origin+location.pathname+'?'+(HUB?'league='+encodeURIComponent(LEAGUE)+'&':'')+'cfg='+b64e(c)}
+function shareUrl(){var c={};if(CFG.champ)c.champ=CFG.champ;if(CFG.songs&&Object.keys(CFG.songs).length)c.songs=CFG.songs;return location.origin+(HUB?location.pathname:location.pathname.replace(/[^\/]*$/,'card/'+musCtx()+'.html'))+'?'+(HUB?'league='+encodeURIComponent(LEAGUE)+'&':'')+'cfg='+b64e(c)}
 function admBar(){var el=$('adm');if(!el)return;if(!isAdmin()){el.style.display='none';return}
   var bs='border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:11px;padding:7px 12px;cursor:pointer';
   el.style.display='flex';el.innerHTML='<button type="button" data-adm="champ" style="'+bs+'">Rename championship</button><button type="button" data-adm="songs" style="'+bs+'">Choose songs</button><button type="button" data-adm="copy" style="'+bs+'">Copy share link</button>';admLab()}
