@@ -320,6 +320,7 @@ function slides(){
   if(pairs.length){var wc=function(p){var q=Math.max(5,Math.min(95,Math.round(winChance(p[0].o,p[1].o)*100)));return q};
     s.push('<div class="sl bg4"><div class="k">Round 1 · Week '+CUR.ps+'</div><div class="h">The matchups</div><div class="mid" style="justify-content:space-evenly;gap:0">'+pairs.map(function(p,gi){var q=wc(p);return '<div class="row tp" data-act="game" data-gi="'+gi+'" style="cursor:pointer;display:block;padding:12px 12px"><div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:#a9b3d1;margin-bottom:8px"><span>Game '+(gi+1)+'</span><span style="color:#f5b524">Tap to preview ›</span></div>'+[[p[0],q],[p[1],100-q]].map(function(x){var t=x[0];return '<div style="display:flex;align-items:center;gap:10px;padding:4px 0">'+lg(t.o,36)+'<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(teamOf(t.o).name)+'</b><small style="font-size:11px;color:#a9b3d1;font-weight:700">#'+t.seed+' seed · '+rec(t.R)+'</small></div><b style="font-size:15px;font-variant-numeric:tabular-nums">'+x[1]+'%</b></div>'}).join('')+'</div>'}).join('')+'</div>'+(byes?'<div class="s" style="text-align:center">'+F.slice(0,byes).map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' '+(byes===1?'has':'have')+' a bye. Swipe on for the rest.</div>':'<div class="s" style="text-align:center">Tap a game to preview it, or swipe on.</div>')+'</div>')}
   // missed teams
+  var mi=s.length;
   if(RS){var eset={};RS.rows.forEach(function(x){if(x.st==='out')eset[x.rid]=1});M=RS.rows.filter(function(x){return x.st==='out'}).map(function(x){return {rid:x.rid,o:x.o,seed:x.seed,R:x.R}})}
   if(M.length){
     var mm=me&&M.find(function(t){return t.o===me});
@@ -328,7 +329,15 @@ function slides(){
     else s.push('<div class="sl bg5"><div class="k">The '+esc(CUR.season)+' season</div><div class="h">Better luck next year.</div><div class="mid">'+M.map(function(t){var h=history(t.o);return '<div class="row tp" data-act="recap" data-rid="'+t.rid+'" style="cursor:pointer">'+lg(t.o)+'<div class="nm"><b>'+esc(teamOf(t.o).name)+'</b><small>'+(h.last?'Last trip '+h.last:'No trips since '+esc(first))+'</small></div><div class="rc">'+rec(t.R)+'<small>'+f1(t.R.pf)+' PF</small></div><span style="color:#f5b524;font-weight:900;margin-left:2px">›</span></div>'}).join('')+'</div><div class="s" style="text-align:center">Tap a team for its season recap.</div></div>');
   }
   s.push('<div class="sl bg1"><div class="mid" style="text-align:center"><div class="k">Good luck</div><div class="h">See you at the bracket.</div><div class="s">Round 1 kicks off in Week '+CUR.ps+'.</div></div></div>');
+  if(RS&&!isAdmin())s=[s[0],s[1]].concat(s.slice(mi,s.length-1));
   return s}
+function isAdmin(){
+  var ok=function(n){return String(n||'').toLowerCase()==='zach4pack10'},u='';
+  try{u=localStorage.getItem('oyl_user')||''}catch(e){}
+  if(ok(u))return true;
+  if(me&&CUR&&CUR.users&&CUR.users[me]&&(ok(CUR.users[me].un)||ok(CUR.users[me].dn)))return true;
+  try{if(/[?&]admin=zach4pack10\b/i.test(location.search))return true}catch(e){}
+  return false}
 function allPlayDraft(){return null}
 function apPct(rid){var me=CUR.reg[rid].sc,w=0,g=0;Object.keys(CUR.reg).forEach(function(r){if(r===rid)return;var o=CUR.reg[r].sc,n=Math.min(me.length,o.length);for(var i=0;i<n;i++){g++;if(me[i]>o[i])w++;else if(me[i]===o[i])w+=.5}});return g?Math.round(w/g*100):0}
 function cell(v,l,act,attrs){return '<div class="tp" data-act="'+act+'" '+(attrs||'')+' style="flex:1;text-align:center;cursor:pointer;border-radius:8px"><b style="display:block;font-size:13px;font-variant-numeric:tabular-nums">'+v+'</b><span style="font-size:8px;color:#a9b3d1;text-transform:uppercase;letter-spacing:.7px;font-weight:800">'+l+'</span></div>'}
