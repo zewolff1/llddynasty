@@ -716,11 +716,16 @@ async function musPrep(){var pool=musPool(musCtx());if(!pool.length)return;await
     onReady:function(e){MUS.ready=true;try{e.target.setVolume(55)}catch(x){}},
     onStateChange:function(e){if(e.data===0)try{e.target.playVideo()}catch(x){}},
     onError:function(e){MUS.bad.push(v.id);MUS.ready=false;MUS.prepKey=null;musToast('That song can\u2019t play here (YouTube error '+e.data+')');if(MUS.on)musPlay(musCtx())}}})}
+function musArm(){if(MUS.armed)return;MUS.armed=true;
+  var fn=function(){var y=MUS.yt;if(!(MUS.on&&y&&MUS.ready))return;var ps=-1;try{ps=y.getPlayerState()}catch(x){}
+    if(ps===1)return finish();try{if(!MUS.muted)y.unMute();y.setVolume(55);y.playVideo()}catch(x){}finish()};
+  var finish=function(){MUS.armed=false;['pointerdown','touchend','click'].forEach(function(n){document.removeEventListener(n,fn,true)})};
+  ['pointerdown','touchend','click'].forEach(function(n){document.addEventListener(n,fn,true)})}
 async function musPlay(ctx){var pool=musPool(ctx);if(!pool.length)return;var v=pool[Math.floor(Math.random()*pool.length)];MUS.ctx=musKey();
   if(!(window.YT&&window.YT.Player))await ytLoad();if(!(window.YT&&window.YT.Player)){MUS.on=false;musBtn();return}
   /* a fresh 160x160 player for every song (loading a new video into an old player brought YouTube ads) */
   try{if(MUS.yt&&MUS.yt.destroy)MUS.yt.destroy()}catch(e){}
-  MUS.yt=null;MUS.ready=false;var box=$('oyyt');box.style.display='block';box.innerHTML='<div id="oyyp"></div>';
+  MUS.yt=null;MUS.ready=false;MUS.armed=false;var box=$('oyyt');box.style.display='block';box.innerHTML='<div id="oyyp"></div>';musArm();
   MUS.yt=new YT.Player('oyyp',{width:160,height:160,videoId:v.id,playerVars:{autoplay:1,start:v.t||0,playsinline:1,controls:1,rel:0,modestbranding:1},events:{
     onReady:function(e){MUS.ready=true;try{e.target.setVolume(55);if(MUS.muted)e.target.mute();else e.target.unMute();e.target.playVideo()}catch(x){}setTimeout(function(){try{if(MUS.on&&MUS.yt===e.target&&e.target.getPlayerState()!==1)musToast('Tap the speaker to start the song')}catch(x){}},2500)},
     onStateChange:function(e){if(e.data===0)try{e.target.playVideo()}catch(x){}},
