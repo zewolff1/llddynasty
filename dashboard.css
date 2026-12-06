@@ -3230,6 +3230,7 @@ body.lld-native-clean { padding: 0 !important; margin: 0 !important; }
 .lld-arena .a-side .a-pts { font-size: calc(22px * var(--ts,1)); letter-spacing: -.02em; white-space: nowrap; max-width: 100%; }
 .lld-arena .a-side .a-pr { font-size: calc(10px * var(--ts,1)); white-space: nowrap; }
 .lld-arena .a-side .a-name { font-size: calc(10px * var(--ts,1)); letter-spacing: .04em; }
+.lld-arena .a-side .a-name { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; min-height: 2.4em; }
 
 /* ===== MESSAGE BOARD (Sleeper-style chat) ===== */
 #lld-chat { display:none; position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.6); justify-content:center; }
