@@ -3672,6 +3672,7 @@ body.lld-native-clean { padding: 0 !important; margin: 0 !important; }
 #lld-chat .cm-post { padding: 13px; border-radius: 10px; border: none; background: var(--accent-blue); color: #fff; font-size: calc(14px * var(--ts,1)); font-weight: 900; cursor: pointer; }
 /* ===== seasonal background animation ===== */
 #lld-fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+#lld-fx[data-fx="christmas"] { top: env(safe-area-inset-top, 0px); }
 #lld-fx .fx-p { position: absolute; top: -30%; left: var(--x); width: var(--sz); height: var(--sz); background-size: contain; background-repeat: no-repeat; background-position: center; opacity: .55; animation: fxfall var(--d) linear var(--delay) infinite; will-change: top, transform; }
 #lld-fx .fx-p.feather { height: calc(var(--sz) * 2.1); opacity: .5; }
 @keyframes fxfall {
