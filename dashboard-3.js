@@ -2157,12 +2157,7 @@ if (viewType === 'contracts') {
 
 let prefixHtml = '';
         if (viewType === 'lineup') {
-            prefixHtml = `
-                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-right: 4px;">
-                    <span style="font-size: calc(13px * var(--ts,1)); font-weight: 900; color: #fff; text-transform: uppercase; letter-spacing: 1px;">Bench</span>
-                </div>
-                <div style="width: 1px; height: 16px; background: var(--card-border); margin: 0 4px; flex-shrink: 0;"></div>
-            `;
+            prefixHtml = '';
         } else {
             prefixHtml = `<span style="font-size: calc(9px * var(--ts,1)); font-weight: 900; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; flex-shrink: 0;">View:</span>`;
         }
