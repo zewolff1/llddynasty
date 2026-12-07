@@ -82,7 +82,7 @@ async function loadSeason(id){
   var lg=await J('/league/'+id),ps=+(lg.settings&&lg.settings.playoff_week_start)||15,pt=+(lg.settings&&lg.settings.playoff_teams)||6;
   var wks=[];for(var w=1;w<=18;w++)wks.push(w);
   var all=await Promise.all([J('/league/'+id+'/rosters'),J('/league/'+id+'/users'),J('/league/'+id+'/winners_bracket').catch(function(){return[]})].concat(wks.map(function(w){return J('/league/'+id+'/matchups/'+w).catch(function(){return[]})})));
-  var S={id:id,name:lg.name||'',avatar:lg.avatar||'',rp:(lg.roster_positions||[]).filter(function(x){return x!=='BN'&&x!=='IR'&&x!=='TAXI'}),season:String(lg.season),status:lg.status,ps:ps,pt:pt,prev:lg.previous_league_id&&lg.previous_league_id!=='0'?lg.previous_league_id:'',rosters:{},users:{},weeks:{},bracket:all[2]||[]};
+  var S={id:id,name:lg.name||'',avatar:lg.avatar||'',rp:(lg.roster_positions||[]).filter(function(x){return x!=='BN'&&x!=='IR'&&x!=='TAXI'}),season:String(lg.season),status:lg.status,rec:+((lg.scoring_settings||{}).rec)||0,ps:ps,pt:pt,prev:lg.previous_league_id&&lg.previous_league_id!=='0'?lg.previous_league_id:'',rosters:{},users:{},weeks:{},bracket:all[2]||[]};
   (all[0]||[]).forEach(function(r){var st=r.settings||{};S.rosters[r.roster_id]={owner:r.owner_id,w:st.wins,l:st.losses,t:st.ties||0,pf:(+st.fpts||0)+((+st.fpts_decimal||0)/100),has:st.wins!=null&&st.fpts!=null}});
   (all[1]||[]).forEach(function(u){S.users[u.user_id]={unr:u.username||'',dnr:u.display_name||'',co:!!u.is_owner,un:String(u.username||'').toLowerCase(),dn:String(u.display_name||'').toLowerCase(),name:(u.metadata&&u.metadata.team_name)||u.display_name||'Team',av:(u.metadata&&u.metadata.avatar)||u.avatar||''}});
   wks.forEach(function(w,i){S.weeks[w]=(all[3+i]||[]).filter(function(m){return m&&m.matchup_id!=null}).map(function(m){return {rid:m.roster_id,mid:m.matchup_id,pts:+m.points||0,sp:m.starters_points||[],st:m.starters||[],pp:m.players_points||{}}})});
@@ -258,10 +258,30 @@ function raceStatus(){
     var toCut=Math.max(0,Math.ceil(cut-wi+(i<pt?1:0)));
     return {rid:r,o:CUR.rosters[r].owner,seed:i+1,R:CUR.reg[r],st:st,need:need,bye:bye,toCut:toCut,wi:wi}});
   return {rows:rows,gR:gR,rem:rem,gpw:gpw,pt:pt,byes:byes,cut:cut}}
-var RSIM=null;
+var RSIM=null,LIVE=null,PROJ={};
+function projPts(st,rec){var x=st&&st.stats||st||{};return rec>=1?+x.pts_ppr:(rec>=.5?+x.pts_half_ppr:+x.pts_std)}
+async function liveLoad(){
+  try{
+    try{NFLST=await J('/state/nfl')}catch(e){}
+    if(!CUR||!NFLST||String(NFLST.season)!==String(CUR.season)||NFLST.season_type!=='regular'){LIVE=null;return}
+    var w=+NFLST.week;if(!(w===CUR.played+1&&w<CUR.ps)){LIVE=null;return}
+    var ms=await J('/league/'+CUR.id+'/matchups/'+w);ms=(ms||[]).filter(function(m){return m&&m.matchup_id!=null});
+    if(!ms.some(function(m){return (+m.points||0)>0})){LIVE=null;return}
+    CUR.weeks[w]=ms.map(function(m){return {rid:m.roster_id,mid:m.matchup_id,pts:+m.points||0,sp:m.starters_points||[],st:m.starters||[],pp:m.players_points||{}}});
+    var proj=PROJ[w];
+    if(proj===undefined){proj=null;try{var r=await fetch('https://api.sleeper.com/projections/nfl/'+CUR.season+'/'+w+'?season_type=regular');if(r.ok){var arr=await r.json(),mp={};(arr||[]).forEach(function(p){var v=projPts(p,CUR.rec);if(p&&p.player_id!=null&&isFinite(v))mp[p.player_id]=v});if(Object.keys(mp).length>50)proj=mp}}catch(e){proj=null}PROJ[w]=proj}
+    var by={},sig=[];
+    CUR.weeks[w].forEach(function(m){var R=CUR.reg[m.rid];if(!R)return;var mu=mean(R.sc)||90,sg=sd(R.sc),n=Math.max(1,m.st.filter(function(x){return x&&x!=='0'}).length),rem=0;
+      m.st.forEach(function(pid,i){if(!pid||pid==='0')return;var pts=+m.sp[i]||0,p=proj&&proj[pid]!=null?proj[pid]:mu/n;
+        if(pts===0)rem+=Math.max(0,p);else rem+=Math.max(0,p-pts)*.35});
+      var frac=Math.max(0,Math.min(1,rem/mu));by[m.rid]={pts:m.pts,rem:rem,sd:Math.max(2,sg*Math.sqrt(frac))};sig.push(Math.round(m.pts))});
+    LIVE={w:w,by:by,proj:!!proj,sig:w+':'+sig.join(',')};
+  }catch(e){console.warn('live',e)}
+}
+function liveTick(){var sg=LIVE&&LIVE.sig;liveLoad().then(function(){var now=LIVE&&LIVE.sig;if(now===sg)return;RSIM=null;var o=$('odp'),open=o&&o.style.display==='block';if(!open&&S_&&S_[idx]&&S_[idx].indexOf('racel')>0){S_=slides();show(idx)}})}
 function randn(){var u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
 function raceSim(gpw){
-  var key=CUR.id+'|'+CUR.played;if(RSIM&&RSIM.key===key)return RSIM;
+  var key=CUR.id+'|'+CUR.played+'|'+(LIVE?LIVE.sig:'');if(RSIM&&RSIM.key===key)return RSIM;
   var rids=Object.keys(CUR.reg),pt=CUR.pt,byes=pt>=6?2:(pt>=5?3:0),N=3000,n=rids.length,idx={};rids.forEach(function(r,i){idx[r]=i});
   var mu=rids.map(function(r){return mean(CUR.reg[r].sc)||90}),sg=rids.map(function(r){return sd(CUR.reg[r].sc)});
   var W0=rids.map(function(r){var R=CUR.reg[r];return (+R.w||0)+(+R.t||0)/2}),P0=rids.map(function(r){return CUR.reg[r].pf});
@@ -271,7 +291,7 @@ function raceSim(gpw){
   var inI=rids.map(function(){return new Uint8Array(N)}),inB=rids.map(function(){return new Uint8Array(N)}),gw=G.map(function(){return new Uint8Array(N)}),gn=rids.map(function(){return new Uint8Array(N)}),sc=rids.map(function(){return new Uint16Array(n)});
   for(var s0=0;s0<N;s0++){
     var W=W0.slice(),P=P0.slice();
-    weeks.forEach(function(wk){var sc=mu.map(function(m,i){return Math.max(40,m+sg[i]*randn())});var pairs=wk.pairs;
+    weeks.forEach(function(wk){var lv=(LIVE&&LIVE.w===wk.w)?LIVE:null;var sc=mu.map(function(m,i){if(lv){var L=lv.by[rids[i]];if(L)return Math.max(L.pts,L.pts+L.rem+L.sd*randn())}return Math.max(40,m+sg[i]*randn())});var pairs=wk.pairs;
       if(wk.rnd){var o=[];for(var i=0;i<n;i++)o.push(i);for(i=n-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=o[i];o[i]=o[j];o[j]=t}pairs=[];for(i=0;i+1<n;i+=2)pairs.push([o[i],o[i+1]])}
       pairs.forEach(function(a,k){if(sc[a[0]]>sc[a[1]])W[a[0]]++;else if(sc[a[1]]>sc[a[0]])W[a[1]]++;else{W[a[0]]+=.5;W[a[1]]+=.5}if(!wk.rnd)gw[wk.first+k][s0]=sc[a[0]]>sc[a[1]]?1:0});
       if(gpw>=2){var so=sc.slice().sort(function(a,b){return a-b}),md=(so[Math.floor((n-1)/2)]+so[Math.ceil((n-1)/2)])/2;sc.forEach(function(v,i){if(v>md)W[i]++;else if(v===md)W[i]+=.5})}
@@ -299,7 +319,7 @@ function raceSheet(rid){
   var sch=[],medP=function(){var avg=mean(sim.mu);return Phi((sim.mu[xi]-avg)/Math.max(8,sim.sg[xi]))};
   for(var w=CUR.played+1;w<CUR.ps;w++){var ent=(CUR.weeks[w]||[]).find(function(m){return String(m.rid)===String(rid)});var opp=ent&&(CUR.weeks[w]||[]).find(function(m){return m.mid===ent.mid&&String(m.rid)!==String(rid)});
     if(opp){var gk=sim.G.findIndex(function(g){return g.w===w&&(g.a===xi||g.b===xi)});var pw=gk>=0?simP(sim.G[gk].a===xi?sim.gw[gk]:sim.gw[gk].map(function(v){return 1-v}),N):.5;
-      sch.push(srow('W'+w,GRY,'vs '+rname(opp.rid),rec(CUR.reg[opp.rid])+' · '+f1(mean(CUR.reg[opp.rid].sc))+' per game',pct(pw),'win chance'))}
+      sch.push(srow('W'+w,GRY,'vs '+rname(opp.rid),(LIVE&&LIVE.w===w&&LIVE.by[rid]&&LIVE.by[opp.rid]?'Live: '+f1(LIVE.by[rid].pts)+' – '+f1(LIVE.by[opp.rid].pts)+(LIVE.proj?'':' · estimated'):rec(CUR.reg[opp.rid])+' · '+f1(mean(CUR.reg[opp.rid].sc))+' per game'),pct(pw),(LIVE&&LIVE.w===w?'live win chance':'win chance')))}
     else sch.push(srow('W'+w,GRY,'Opponent not set yet','Sleeper has not posted this matchup','',''));
     if(sim.gpw>=2)sch.push(srow('',null,'vs the league median','Beat the middle score of the week',pct(medP()),'win chance'))}
   if(sch.length){rows.push(secH('Your schedule'));rows=rows.concat(sch)}
@@ -309,7 +329,7 @@ function raceSheet(rid){
     roots.sort(function(a,b){return b.d-a.d});roots=roots.slice(0,6);
     if(roots.length){rows.push(secH('Root for these'));roots.forEach(function(r){rows.push(srow('W'+r.w,'#2563eb','Root for '+rname(r.win),'to beat '+rname(r.lose),'+'+(r.d*100).toFixed(1)+'%',X.st==='in'?'bye chance':'your odds'))})}}
   else if(X.st==='out')rows.push('<div class="s" style="margin-top:8px">Nothing left to root for in the playoff race. Tap ✕ and check your season recap on the Better luck slide.</div>');
-  sheet('Playoff race',rname(rid),rows,'Simulated 3,000 times from each team\'s scoring so far. Ties break on points, and median games count as wins. Treat it as a guide.')}
+  sheet('Playoff race',rname(rid),rows,'Simulated 3,000 times from each team\'s scoring so far'+(LIVE?', and this week\'s games are updated from the live scores':'')+'. Ties break on points, and median games count as wins. Treat it as a guide.')}
 function raceStatusSlide(RS,pt,byes,remW){
   var sim=raceSim(RS.gpw),wn=function(n){return n+' win'+(n===1?'':'s')};
   var line=function(x){var p=simP(sim.inI[sim.idx[x.rid]],sim.N);
@@ -775,7 +795,7 @@ async function main(){
     try{var sv=localStorage.getItem('oyl_me');if(sv&&OWN.indexOf(sv)>=0){me=sv;$('vw').value=sv}}catch(e){}
     $('foot').textContent='Swipe left and right, or tap the screen edges. Seeds follow wins, then points for; if the league uses division winners or another tiebreaker the seeds can differ. History covers '+SEA.length+' seasons back to '+SEA[SEA.length-1].season+(nLeg?' (the earliest '+nLeg+' come from the league spreadsheet and their seeds are rebuilt from the regular season)':'')+'. Win chance is a simple model from this season\'s weekly scoring.';
     window.OYL={SEA:SEA,T:T,history:history,musCtx:musCtx,info:function(){return {played:CUR.played,ps:CUR.ps,champ:CUR.champ}}};
-    loadCfg();build();musLoadCfg();
+    await liveLoad();loadCfg();build();musLoadCfg();setInterval(liveTick,60000);
   }catch(e){
     console.error(e);$('sl').innerHTML='<div class="sl bg1 err"><div class="h">Could not load the league</div><div class="s">'+esc(e&&e.message||e)+'</div><div class="s" style="margin-top:10px">League: '+esc(LEAGUE)+'. Try again in a minute.</div></div>';
   }
