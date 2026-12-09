@@ -25557,6 +25557,8 @@ function lldTradeTabs() {
 loadSavedTheme();
 if (LLD.features && LLD.features.rules === false) { $('.tab-btn[onclick*="tab-rules"]').hide(); }
 if (LLD.usesSalaries === false) { $('.sub-tab-btn[onclick*="contracts"]').hide(); }
+// mainTabs: list the main tabs a league should show, in order, e.g. ["tab-draft","tab-league","tab-rules"] (a league before its draft). Leave it out to show every tab.
+if (Array.isArray(LLD.mainTabs) && LLD.mainTabs.length) { try { const bar = $('.league-tabs'), want = LLD.mainTabs.map(String); bar.find('.tab-btn').each(function () { const m = ($(this).attr('onclick') || '').match(/'(tab-[a-z-]+)'/); if (m && want.indexOf(m[1]) < 0) $(this).hide(); }); want.forEach(id => { const bt = bar.find('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf("'" + id + "'") >= 0; }); if (bt.length) bar.append(bt); }); const first = bar.find('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf("'" + want[0] + "'") >= 0; }); if (first.length) setTimeout(() => first[0].click(), 0); } catch (e) { console.warn('mainTabs', e); } }
 const lldPel = true; // faster loading is on for everyone
 window._lldBoot = true; document.body.classList.add('lld-boot'); if (lldPel) document.body.classList.add('lld-pel-on');
 const lldBootDone = () => { try { lldVerTag(); } catch (e) { } window._lldBoot = false; document.body.classList.remove('lld-boot'); try { $('#player-rows-container .lld-boot-spin').remove(); } catch (e) { } };
