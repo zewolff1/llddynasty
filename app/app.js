@@ -40,6 +40,16 @@
         apply(i);
       }).catch(function (e) { C.lgErr = 'Could not load league ' + id + ': ' + (e && e.message || e); try { localStorage.removeItem(LGKEY); } catch (x) { } });
   }
+  /* other leagues only: a small tap-to-close note showing which league the dashboard is really using and what MFL sent back for it */
+  function lgDiag() {
+    if (!C.other) return;
+    var note = function (t) { var d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:99999;background:#111827;color:#fff;padding:10px 12px;border-radius:12px;font:600 12px/1.4 -apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)'; d.onclick = function () { d.remove(); }; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 25000); };
+    var used = ''; try { used = String(lid); } catch (e) { used = '?'; }
+    window.fetch('https://' + C.host + '/' + msgYear() + '/export?TYPE=league&L=' + C.leagueId + '&JSON=1').then(function (r) { return r.json(); }).then(function (j) {
+      var l = j.league || {}, f = l.franchises && l.franchises.franchise; f = !f ? [] : (Array.isArray(f) ? f : [f]);
+      note('App league ' + C.leagueId + ' | dashboard is using ' + used + ' | MFL says: "' + (l.name || '?') + '", ' + f.length + ' teams' + (f[0] ? ' (first: ' + f[0].name + ')' : '') + ' | host ' + C.host + ' | year ' + msgYear());
+    }).catch(function (e) { note('App league ' + C.leagueId + ' | dashboard is using ' + used + ' | MFL check failed: ' + (e && e.message || e)); });
+  }
   function lgToast() {
     if (!C.lgErr) return; var d = document.createElement('div'); d.textContent = C.lgErr; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;background:#7f1d1d;color:#fff;padding:12px 14px;border-radius:12px;font:600 13px/1.35 -apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)';
     d.onclick = function () { d.remove(); }; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 20000);
@@ -246,7 +256,7 @@
         document.body.insertAdjacentHTML('afterbegin', res[1]);
         var fa = document.createElement('script'); fa.src = 'https://kit.fontawesome.com/ed60ff3657.js'; fa.crossOrigin = 'anonymous'; document.head.appendChild(fa);
         patchJquery();
-        script(js, function () { mark('dashboard'); lgToast(); $('#lld-app-boot').style.display = 'none'; if (!C.other) script('notify.js' + q, function () { }); });
+        script(js, function () { mark('dashboard'); lgToast(); lgDiag(); $('#lld-app-boot').style.display = 'none'; if (!C.other) script('notify.js' + q, function () { }); });
       });
     }).catch(function (e) { showLogin('Could not start: ' + e.message); });
   }
