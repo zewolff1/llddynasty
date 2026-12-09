@@ -239,7 +239,8 @@
         loadMsgs()
       ]).then(function (res) {
         mark('files');
-        window.LLD_CONFIG = Object.assign({ leagueId: C.leagueId }, C.other && C.leagueName ? { leagueName: C.leagueName } : {}, res[0], msgs.cfg || {}, { origin: C.worker + '/mfl', siteOrigin: 'https://' + C.host });
+        if (C.other && msgs.cfg && String(msgs.cfg.leagueId || C.leagueId) !== String(C.leagueId)) msgs.cfg = {};
+        window.LLD_CONFIG = Object.assign({ leagueId: C.leagueId }, C.other && C.leagueName ? { leagueName: C.leagueName } : {}, res[0], msgs.cfg || {}, { leagueId: C.leagueId, origin: C.worker + '/mfl', siteOrigin: 'https://' + C.host });
         var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = cssUrl; document.head.appendChild(css);
         window.LLD_VER = v; window.LLD_APPJS = '12';
         document.body.insertAdjacentHTML('afterbegin', res[1]);
