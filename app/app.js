@@ -13,7 +13,7 @@
   /* ---- other leagues (beta: only the primary league's 0000 / 0001) ----
      C.leagues in config.js lists extra leagues. The chosen one is kept in lld_app_league. The league's host, name and this
      owner's team come from MFL's "myleagues" list, so only the league number has to be typed in config.js. */
-  var HOME = { id: C.leagueId, host: C.host }, FID = session ? session.fid : '', LGKEY = 'lld_app_league', LGINFO = 'lld_app_lginfo_';
+  var HOME = { id: C.leagueId, host: C.host }, FID = session ? session.fid : '', LGKEY = 'lld_app_league', LGINFO = 'lld_app_lginfo2_';
   function lgBeta() { return !!(session && /^000[01]$/.test(String(session.fid)) && (C.leagues || []).length); }
   function lgPick() { var v = ''; try { v = localStorage.getItem(LGKEY) || ''; } catch (e) { } return lgBeta() && (C.leagues || []).some(function (x) { return String(x.id) === v; }) ? v : ''; }
   window.lldAppLeagues = function () {
@@ -22,14 +22,14 @@
     (C.leagues || []).forEach(function (x) { var inf = {}; try { inf = JSON.parse(localStorage.getItem(LGINFO + x.id) || '{}'); } catch (e) { } out.push({ id: String(x.id), name: x.name || inf.name || ('League ' + x.id), active: cur === String(x.id) }); });
     return out;
   };
-  window.lldAppSwitch = function (id) { try { if (String(id) === HOME.id) localStorage.removeItem(LGKEY); else localStorage.setItem(LGKEY, String(id)); } catch (e) { } location.reload(); };
+  window.lldAppSwitch = function (id) { try { localStorage.removeItem(LGINFO + String(id)); } catch (e) { } try { if (String(id) === HOME.id) localStorage.removeItem(LGKEY); else localStorage.setItem(LGKEY, String(id)); } catch (e) { } location.reload(); };
   /* point the app at the chosen league before booting (fills C.leagueId, C.host and the active team) */
   function useLeague() {
     var id = lgPick(); FID = session ? session.fid : ''; C.leagueId = HOME.id; C.host = HOME.host; C.other = false;
     if (!id) return Promise.resolve();
     var inf = {}; try { inf = JSON.parse(localStorage.getItem(LGINFO + id) || '{}'); } catch (e) { }
     var apply = function (i) { C.leagueId = id; C.other = true; C.host = i.host || HOME.host; FID = i.fid || FID; C.leagueName = i.name || ''; };
-    if (inf.fid && inf.host && Date.now() - (inf.at || 0) < 86400000) { apply(inf); return Promise.resolve(); }
+    if (inf.fid && inf.host && Date.now() - (inf.at || 0) < 1800000) { apply(inf); return Promise.resolve(); }
     return fetch(C.worker + '/mflapi/' + C.year + '/export?TYPE=myleagues&YEAR=' + C.year + '&JSON=1', { headers: { 'X-MFL-Cookie': session.cookie } })
       .then(function (r) { return r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('MFL answered with something unreadable (' + r.status + ')'); } }); }).then(function (j) {
         var L = (j.leagues && j.leagues.league) || []; if (!Array.isArray(L)) L = [L];
