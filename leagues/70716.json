@@ -1,5 +1,10 @@
 {
   "leagueId": "70716",
   "leagueName": "The New Dynasty",
-  "mainTabs": ["tab-draft", "tab-league", "tab-rules"]
+  "mainTabs": [
+    "tab-draft",
+    "tab-league",
+    "tab-rules"
+  ],
+  "leagueView": "teams"
 }

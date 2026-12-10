@@ -13158,8 +13158,9 @@ window.openMainTab = function(evt, tabId) {
 window._teamDataDirty = true;
             loadTeamData(); 
                 } else if (tabId === 'tab-league') { 
+            if (LLD.leagueView === 'teams') { loadLeagueTeams(); } else {
             ensureRecapsSubTab();
-            loadLeagueStandings(); 
+            loadLeagueStandings(); }
 } else if (tabId === 'tab-players') {
             const activeBtn = $('#subtabs-players .sub-tab-btn.active');
             let subId = activeBtn.length ? activeBtn.text().trim().toLowerCase().replace(' ', '-') : 'free-agents';
@@ -25559,6 +25560,25 @@ function lldTradeTabs() {
 loadSavedTheme();
 if (LLD.features && LLD.features.rules === false) { $('.tab-btn[onclick*="tab-rules"]').hide(); }
 if (LLD.usesSalaries === false) { $('.sub-tab-btn[onclick*="contracts"]').hide(); }
+
+// leagueView: "teams" makes the League tab a simple list of teams (for a league before its draft: no standings, transactions, trades or recaps yet). Tap a team to see its roster.
+if (LLD.leagueView === 'teams') { const st = document.createElement('style'); st.textContent = '.sub-tabs-container{display:none!important}'; document.head.appendChild(st); }
+async function loadLeagueTeams() {
+    const box = $('#league-content-container').html('<div style="text-align:center; padding:40px; color:var(--accent-blue); font-weight:800; font-size:calc(12px * var(--ts,1)); text-transform:uppercase; letter-spacing:1px;">Loading teams...</div>');
+    try {
+        const j = (await lldTickJson(`${MFL_ORIGIN}/${year}/export?TYPE=league&L=${lid}&JSON=1`)) || {};
+        let f = (j.league && j.league.franchises && j.league.franchises.franchise) || []; if (!Array.isArray(f)) f = [f];
+        f = f.filter(x => x && x.id);
+        if (!f.length) { box.html('<div style="text-align:center; padding:40px 20px; color:var(--text-dim); font-size:calc(13px * var(--ts,1)); font-weight:700;">No teams yet. They will show up here once owners join the league.</div>'); return; }
+        const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        f.forEach(x => { const id = String(x.id).padStart(4, '0'); if (x.name) leagueFranchises[id] = x.name; window._allOwners = window._allOwners || {}; if (x.owner_name) window._allOwners[id] = x.owner_name; });
+        box.html('<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; padding:12px;">' + f.map(x => {
+            const id = String(x.id).padStart(4, '0'), nm = x.name || ('Team ' + (parseInt(id, 10) || id)), ow = String(x.owner_name || '').split(',')[0].trim(), lg = (typeof getFranchiseLogoUrl === 'function') ? getFranchiseLogoUrl(id) : '';
+            return `<div class="lld-team-card" data-fid="${esc(id)}" style="display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 8px; background:rgba(255,255,255,0.04); border:1px solid var(--card-border); border-radius:12px; cursor:pointer; text-align:center;">${lg ? `<img src="${esc(lg)}" onerror="this.style.display='none'" style="width:48px; height:48px; border-radius:50%; object-fit:cover;">` : ''}<div style="font-weight:900; font-size:calc(12px * var(--ts,1)); color:#fff; line-height:1.2;">${esc(nm)}</div>${ow ? `<div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); font-weight:700;">${esc(ow)}</div>` : ''}</div>`;
+        }).join('') + '</div>');
+        box.find('.lld-team-card').on('click', function () { try { openTeamPopup($(this).data('fid')); } catch (e) { } });
+    } catch (e) { box.html('<div style="text-align:center; padding:40px; color:var(--text-dim);">Could not load teams.</div>'); }
+}
 // mainTabs: list the main tabs a league should show, in order, e.g. ["tab-draft","tab-league","tab-rules"] (a league before its draft). Leave it out to show every tab.
 if (Array.isArray(LLD.mainTabs) && LLD.mainTabs.length) { try { const bar = $('.league-tabs'), want = LLD.mainTabs.map(String); bar.find('.tab-btn').each(function () { const m = ($(this).attr('onclick') || '').match(/'(tab-[a-z-]+)'/); if (m && want.indexOf(m[1]) < 0) $(this).hide(); }); want.forEach(id => { const bt = bar.find('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf("'" + id + "'") >= 0; }); if (bt.length) bar.append(bt); }); const first = bar.find('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf("'" + want[0] + "'") >= 0; }); if (first.length) setTimeout(() => first[0].click(), 0); } catch (e) { console.warn('mainTabs', e); } }
 const lldPel = true; // faster loading is on for everyone
