@@ -6178,6 +6178,7 @@ async function fetchMasterStatus() {
 // --- LOAD TEAM DATA & DRAFT PICKS ---
 async function loadTeamData() {
     try {
+        if (LLD.teamView === 'placeholder') { await lldTeamPlaceholder(); return; }
         applyTeamTheme(fid, true);
 const activeSub = $('#subtabs-team .sub-tab-btn.active').text().trim().toLowerCase().replace('manage', 'contracts') || 'lineup';
 
@@ -25561,8 +25562,18 @@ loadSavedTheme();
 if (LLD.features && LLD.features.rules === false) { $('.tab-btn[onclick*="tab-rules"]').hide(); }
 if (LLD.usesSalaries === false) { $('.sub-tab-btn[onclick*="contracts"]').hide(); }
 
+
+// teamView: "placeholder" makes the Team tab a team header plus a note instead of a roster (a league before its draft).
+async function lldTeamPlaceholder() {
+    const box = $('#player-rows-container'); try { applyTeamTheme(fid, true); } catch (e) { }
+    let nm = '', ow = '';
+    try { const j = (await lldTickJson(`${MFL_ORIGIN}/${year}/export?TYPE=league&L=${lid}&JSON=1`)) || {}; let f = (j.league && j.league.franchises && j.league.franchises.franchise) || []; if (!Array.isArray(f)) f = [f]; const me = f.find(x => x && String(x.id).padStart(4, '0') === String(fid).padStart(4, '0')); if (me) { nm = me.name || ''; ow = String(me.owner_name || '').split(',')[0].trim(); } } catch (e) { }
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const lg = (typeof getFranchiseLogoUrl === 'function') ? getFranchiseLogoUrl(String(fid).padStart(4, '0')) : '';
+    box.html(`<div style="display:flex; align-items:center; gap:14px; padding:16px; margin:12px; background:rgba(255,255,255,0.04); border:1px solid var(--card-border); border-radius:14px;">${lg ? `<img src="${esc(lg)}" onerror="this.style.display='none'" style="width:56px; height:56px; border-radius:50%; object-fit:cover;">` : ''}<div style="min-width:0;"><div style="font-weight:900; font-size:calc(16px * var(--ts,1)); color:#fff; line-height:1.2;">${esc(nm || 'Your Team')}</div>${ow ? `<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); font-weight:700; margin-top:3px;">${esc(ow)}</div>` : ''}</div></div><div style="margin:12px; padding:34px 18px; text-align:center; border:1px dashed var(--card-border); border-radius:14px; color:var(--text-dim); font-weight:800; font-size:calc(13px * var(--ts,1)); line-height:1.4;">Team will appear when draft has started</div>`);
+}
 // leagueView: "teams" makes the League tab a simple list of teams (for a league before its draft: no standings, transactions, trades or recaps yet). Tap a team to see its roster.
-if (LLD.leagueView === 'teams') { const st = document.createElement('style'); st.textContent = '.sub-tabs-container{display:none!important}'; document.head.appendChild(st); }
+if (LLD.leagueView === 'teams' || LLD.teamView === 'placeholder') { const st = document.createElement('style'); st.textContent = '.sub-tabs-container{display:none!important}'; document.head.appendChild(st); }
 async function loadLeagueTeams() {
     const box = $('#league-content-container').html('<div style="text-align:center; padding:40px; color:var(--accent-blue); font-weight:800; font-size:calc(12px * var(--ts,1)); text-transform:uppercase; letter-spacing:1px;">Loading teams...</div>');
     try {

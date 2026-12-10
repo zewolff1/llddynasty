@@ -2,9 +2,11 @@
   "leagueId": "70716",
   "leagueName": "The New Dynasty",
   "mainTabs": [
+    "tab-team",
     "tab-draft",
     "tab-league",
     "tab-rules"
   ],
-  "leagueView": "teams"
+  "leagueView": "teams",
+  "teamView": "placeholder"
 }
