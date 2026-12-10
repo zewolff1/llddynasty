@@ -1777,6 +1777,7 @@ try { if (lldCfgBool('resignOpen') !== null) localStorage.setItem('resign_open_'
 window.offseasonMode = (function () { try { return localStorage.getItem('fa_mode_' + lid) !== 'false'; } catch (e) { return true; } })(); // start from the last saved mode so the tab is right on the first paint
 window.applyDraftTabVisibility = function() {
     // Draft tab only exists in the offseason; hide it while in-season mode is on
+    if (Array.isArray(LLD.mainTabs) && LLD.mainTabs.indexOf('tab-draft') >= 0) { $('[onclick*="tab-draft"]').css('display', ''); return; } // a league's own tab list wins
     $('[onclick*="tab-draft"]').css('display', window.offseasonMode ? '' : 'none');
 };
 $(function() { applyDraftTabVisibility(); setTimeout(applyDraftTabVisibility, 800); setTimeout(applyDraftTabVisibility, 2500); });  
@@ -13108,6 +13109,7 @@ fetch(`${MFL_ORIGIN}/${parseInt(year) - 1}/standings?L=${lid}`, { credentials: '
     }).catch(e => console.warn('Prev year standings fetch failed', e));
 // Hide the Draft tab (set to 'offseason', 'inseason', 'always' or 'never')
 function applyDraftTabVisibility() {
+    if (Array.isArray(LLD.mainTabs) && LLD.mainTabs.indexOf('tab-draft') >= 0) { $('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').includes('tab-draft'); }).show(); return; }
     const hide = HIDE_DRAFT_TAB === 'always'
         || (HIDE_DRAFT_TAB === 'offseason' && window.offseasonMode)
         || (HIDE_DRAFT_TAB === 'inseason' && !window.offseasonMode);
