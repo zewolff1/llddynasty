@@ -27704,7 +27704,7 @@ setInterval(lldMyBlockTab, 1000); $(lldMyBlockTab);
     $(function () { setTimeout(offers, 2500); setInterval(offers, 120000); setInterval(window.lldTabIcons, 4000); });
 })();
 
-window.lldLogoRaw = lldLogoRaw;
+try { window.lldLogoRaw = lldLogoRaw; } catch (e) { }
 
 
 
@@ -27820,7 +27820,7 @@ function lldLsRender(keep) {
     const qp = QP.map((q, i) => `<button type="button" class="lls-q" data-i="${i}" style="padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:10px; font-weight:800; cursor:pointer;">${q[0]} = ${q[1].join(' + ')}</button>`).join('');
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b3</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b4</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
         <div style="padding:8px 10px; margin-bottom:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:8px; font-size:${fs(10)}; font-weight:700; color:#f59e0b; line-height:1.4;">This changes the position shown for every player in this league. Players at combined positions are shown, grouped and filtered as one position (DT and DE both named DL, for example).</div>
