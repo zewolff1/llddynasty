@@ -27711,10 +27711,15 @@ window.lldLogoRaw = lldLogoRaw;
 $(document).on('click', '#stt [data-axf]', function () { const st = window._lldSt; st.axf = this.dataset.axf === '1'; lldSet('lld_st_axf', st.axf ? '1' : '0'); lldStDraw(); });
 
 
+// The dashboard keeps its league id, year, own franchise and franchise list inside its main function, so code out here reads them the same way the rest of this part of the file does.
+function lldLid() { return String((location.href.match(/\/home\/(\d+)/) || [])[1] || (window.LLD && LLD.leagueId) || (window.LLD_CONFIG || {}).leagueId || ''); }
+function lldYr() { return String(window.LLD_YEAR || (location.href.match(/\/(\d{4})\//) || [])[1] || new Date().getFullYear()); }
+function lldMe() { const f = String(window._lldMyFid || '').replace(/\D/g, ''); return f ? f.padStart(4, '0') : ''; }
+function lldFrm() { return (window.lldFr && window.lldFr()) || {}; }
 // ===== LEAGUE RULES (commissioner screen in Settings). Saves to message10 on THIS league's MFL home page; every save carries this league's id, so it can only ever apply here. =====
 function lldLrOpenPage() { $('#sh2-home').hide(); $('.settings-tab-btn[data-target="tab-lgrules"]').show().trigger('click'); $('#team-settings-modal .settings-tab-content').hide(); $('#tab-lgrules').show(); $('#sh2-title').text('League rules'); $('#sh2-bar').css('display', 'flex'); $('.settings-content-area').scrollTop(0); }
 $(document).off('click.lro', '#lld-open-lgrules').on('click.lro', '#lld-open-lgrules', lldLrOpenPage);
-function lldLrCan() { try { const f = String(window._lldMyFid || (typeof myFid !== 'undefined' ? myFid : '') || '').padStart(4, '0'); return !!((window.lldAdmin && window.lldAdmin()) || ((window.LLD && window.LLD.adminFids) || []).indexOf(f) >= 0 || f === '0000' || f === '0001'); } catch (e) { return false; } }
+function lldLrCan() { try { const f = String(window._lldMyFid || (typeof lldMe() !== 'undefined' ? lldMe() : '') || '').padStart(4, '0'); return !!((window.lldAdmin && window.lldAdmin()) || ((window.LLD && window.LLD.adminFids) || []).indexOf(f) >= 0 || f === '0000' || f === '0001'); } catch (e) { return false; } }
 const LLD_LR_TABS = [['tab-team', 'Team'], ['tab-players', 'Players'], ['tab-league', 'League'], ['tab-draft', 'Draft'], ['tab-scoreboard', 'Scores'], ['tab-rules', 'Rules']];
 function lldLrStep(k, v, mn, mx, st) { return `<span class="lr-st" data-k="${k}" data-min="${mn}" data-max="${mx}" data-step="${st || 1}" style="display:inline-flex; align-items:center; gap:2px; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px;"><button type="button" class="lr-m" style="width:34px; height:32px; background:none; border:none; color:#fff; font-size:18px; font-weight:900; cursor:pointer;">&minus;</button><b style="min-width:34px; text-align:center; color:#fff; font-size:calc(13px * var(--ts,1)); font-variant-numeric:tabular-nums;">${v}</b><button type="button" class="lr-p" style="width:34px; height:32px; background:none; border:none; color:#fff; font-size:18px; font-weight:900; cursor:pointer;">+</button></span>`; }
 function lldLrVal(k) { return parseFloat($(`#tab-lgrules .lr-st[data-k="${k}"] b`).text()) || 0; }
@@ -27733,7 +27738,7 @@ function lldLrRender() {
     const chk = (cls, key, on, text) => `<label style="display:inline-flex; align-items:center; gap:6px; margin:4px 12px 4px 0; font-size:calc(12px * var(--ts,1)); font-weight:800; color:#fff;"><input type="checkbox" class="${cls}" data-k="${key}" ${on ? 'checked' : ''}>${text}</label>`;
     const flexOf = g => Array.isArray(G[g]) ? G[g] : (g === 'SFLEX' ? ['QB', 'RB', 'WR', 'TE'] : ['RB', 'WR', 'TE']);
     $('#tab-lgrules').html(`<div style="padding:4px 2px 20px;">
-        <div style="padding:10px 12px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; color:#f59e0b;">Changes here apply only to <b>${$('<i>').text((LLD.leagueName || document.title || '')).html() || 'this league'}</b> (league ${lid}). Other leagues are not touched.</div>
+        <div style="padding:10px 12px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; color:#f59e0b;">Changes here apply only to <b>${$('<i>').text((LLD.leagueName || document.title || '')).html() || 'this league'}</b> (league ${lldLid()}). Other leagues are not touched.</div>
         ${head('Starting lineup')}
         ${row('Total starters', 'min ' + lldLrStep('tot_min', (R.total || {}).min || 0, 0, 40) + ' max ' + lldLrStep('tot_max', (R.total || {}).max || 0, 0, 40))}
         ${row('Offense starters (QB+RB+WR+TE) at most', lldLrStep('off_max', (G.OFFENSE_MAX || {}).max || 0, 0, 30))}
@@ -27761,9 +27766,9 @@ function lldLrRender() {
         <div id="lr-msg" style="margin-top:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:16px;"></div></div>`);
 }
 async function lldLrWrite(msg) {
-    const params = new URLSearchParams(); params.set('LEAGUE_ID', lid); params.set('NAME', 'message10'); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
-    await fetch(`${MFL_ORIGIN}/${year}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
-    const back = await (await fetch(`${MFL_ORIGIN}/${year}/home/${lid}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text();
+    const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('NAME', 'message10'); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
+    await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
+    const back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text();
     return back.indexOf('<!--LLDRULES:') >= 0 || /LLDRULES:/.test(back);
 }
 function lldLrDone(ok, text) {
@@ -27779,7 +27784,7 @@ $(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async funct
         const og = R.groups.OFFENSE_MAX || { pos: ['QB', 'RB', 'WR', 'TE'] }, ig = R.groups.IDP_MAX || { pos: ['DE', 'DT', 'LB', 'CB', 'S'] }; og.max = lldLrVal('off_max'); ig.max = lldLrVal('idp_max'); R.groups.OFFENSE_MAX = og; R.groups.IDP_MAX = ig;
         R.groups.FLEX = $('#tab-lgrules .lr-fx:checked').map(function () { return $(this).data('k'); }).get(); R.groups.SFLEX = $('#tab-lgrules .lr-sf:checked').map(function () { return $(this).data('k'); }).get();
         const tabs = LLD_LR_TABS.map(t => t[0]).filter(id => $(`#tab-lgrules .lr-tab[data-k="${id}"]`).is(':checked'));
-        const out = { leagueId: String(lid), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
+        const out = { leagueId: String(lldLid()), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
         const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
         lldLrDone(ok, ok ? 'Saved for this league. Reloading...' : 'MFL did not keep the change. Make sure you are signed in as the commissioner (Switch to Commish), then try again.');
     } catch (e) { lldLrDone(false, 'Could not save: ' + (e && e.message || e)); }
@@ -27835,7 +27840,7 @@ function lldLsRender(keep) {
 async function lldLsSave(patch) {
     const $m = $('#lls-msg').css('color', '#f59e0b').text('Saving...');
     try {
-        const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lid) });
+        const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lldLid()) });
         const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
         if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.'); return; }
         try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
@@ -27895,33 +27900,33 @@ function lldNameSwap(tx, m) {
 // ===== FIRST-LOGIN SETUP: a new owner is walked through team name, logo and stadium. Which steps, and how the name is asked, is set by the commissioner in League Rules. =====
 function lldOnbCfg() { const o = (window.LLD_CONFIG && window.LLD_CONFIG.onboarding) || null; return o && o.on ? o : null; }
 function lldOnbEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-async function lldOnbPage(c) { const r = await fetch(`${MFL_ORIGIN}/${year}/csetup?L=${lid}&FRANCHISES=${c === 'FRANCHISE' ? (Object.keys(leagueFranchises).concat(myFid).filter((v, i, a) => a.indexOf(v) === i).join(',')) : myFid}&C=${c}`, { credentials: 'include', cache: 'no-store' }); return new DOMParser().parseFromString(await r.text(), 'text/html'); }
+async function lldOnbPage(c) { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/csetup?L=${lldLid()}&FRANCHISES=${c === 'FRANCHISE' ? (Object.keys(lldFrm()).concat(lldMe()).filter((v, i, a) => a.indexOf(v) === i).join(',')) : lldMe()}&C=${c}`, { credentials: 'include', cache: 'no-store' }); return new DOMParser().parseFromString(await r.text(), 'text/html'); }
 async function lldOnbSaveName(fullName) {
-    const fids = Object.keys(leagueFranchises).concat(myFid).filter((v, i, a) => a.indexOf(v) === i), d = await lldOnbPage('FRANCHISE'), g = (n, f) => d.querySelector(`#${n}${f}`)?.value || '';
-    const params = new URLSearchParams(); params.set('form_name', 'franchise'); params.set('L', lid); params.set('LEAGUE_ID', lid); params.set('C', 'FRANCHISE'); params.set('input_expires', d.querySelector('input[name="input_expires"]')?.value || ''); params.set('FRANCHISES', fids.join(','));
+    const fids = Object.keys(lldFrm()).concat(lldMe()).filter((v, i, a) => a.indexOf(v) === i), d = await lldOnbPage('FRANCHISE'), g = (n, f) => d.querySelector(`#${n}${f}`)?.value || '';
+    const params = new URLSearchParams(); params.set('form_name', 'franchise'); params.set('L', lldLid()); params.set('LEAGUE_ID', lldLid()); params.set('C', 'FRANCHISE'); params.set('input_expires', d.querySelector('input[name="input_expires"]')?.value || ''); params.set('FRANCHISES', fids.join(','));
     fids.forEach(f => { params.set(`FRANCHISE_NAME${f}`, g('FRANCHISE_NAME', f)); params.set(`FRANCHISE_OWNER_NAME${f}`, g('FRANCHISE_OWNER_NAME', f)); params.set(`FRANCHISE_EMAIL${f}`, g('FRANCHISE_EMAIL', f)); });
-    params.set(`FRANCHISE_NAME${myFid}`, fullName); params.set('SUBMIT', 'Save Franchise Information');
-    const res = await fetch(`${MFL_ORIGIN}/${year}/csetup`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
+    params.set(`FRANCHISE_NAME${lldMe()}`, fullName); params.set('SUBMIT', 'Save Franchise Information');
+    const res = await fetch(`${MFL_ORIGIN}/${lldYr()}/csetup`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
     if (!res.ok) throw new Error('MFL did not accept the name');
-    leagueFranchises[myFid] = fullName; $('#settings-team-name, #switcher-team-name').text(fullName);
+    lldFrm()[lldMe()] = fullName; $('#settings-team-name, #switcher-team-name').text(fullName);
 }
 async function lldOnbSaveCustom(ch) {
-    const d = await lldOnbPage('FCUSTOM'), g = n => d.querySelector(`#${n}${myFid}`)?.value || '';
-    const rows = [['form_name', 'customize'], ['LEAGUE_ID', lid], ['C', 'FCUSTOM'], ['FRANCHISES', myFid], ['input_expires', d.querySelector('input[name="input_expires"]')?.value || ''], ['UPLOAD_KEY', d.querySelector('#UPLOAD_KEY')?.value || ''],
-        [`FRANCHISE_ABBREV${myFid}`, g('FRANCHISE_ABBREV')], [`FRANCHISE_STADIUM${myFid}`, ch.stadium !== undefined ? ch.stadium : g('FRANCHISE_STADIUM')], [`FRANCHISE_ICON${myFid}`, ch.logo !== undefined ? ch.logo : g('FRANCHISE_ICON')], [`FRANCHISE_LOGO${myFid}`, ch.logo !== undefined ? ch.logo : g('FRANCHISE_LOGO')], [`NOTES${myFid}`, g('NOTES')], ['SUBMIT', 'Save Franchise Customization']];
+    const d = await lldOnbPage('FCUSTOM'), g = n => d.querySelector(`#${n}${lldMe()}`)?.value || '';
+    const rows = [['form_name', 'customize'], ['LEAGUE_ID', lldLid()], ['C', 'FCUSTOM'], ['FRANCHISES', lldMe()], ['input_expires', d.querySelector('input[name="input_expires"]')?.value || ''], ['UPLOAD_KEY', d.querySelector('#UPLOAD_KEY')?.value || ''],
+        [`FRANCHISE_ABBREV${lldMe()}`, g('FRANCHISE_ABBREV')], [`FRANCHISE_STADIUM${lldMe()}`, ch.stadium !== undefined ? ch.stadium : g('FRANCHISE_STADIUM')], [`FRANCHISE_ICON${lldMe()}`, ch.logo !== undefined ? ch.logo : g('FRANCHISE_ICON')], [`FRANCHISE_LOGO${lldMe()}`, ch.logo !== undefined ? ch.logo : g('FRANCHISE_LOGO')], [`NOTES${lldMe()}`, g('NOTES')], ['SUBMIT', 'Save Franchise Customization']];
     let body, headers;
-    if (ch.file) { body = new FormData(); rows.forEach(r => body.append(r[0], r[1])); body.append(`FRANCHISE_ICON_FILE${myFid}`, ch.file); body.append(`FRANCHISE_LOGO_FILE${myFid}`, ch.file); }
+    if (ch.file) { body = new FormData(); rows.forEach(r => body.append(r[0], r[1])); body.append(`FRANCHISE_ICON_FILE${lldMe()}`, ch.file); body.append(`FRANCHISE_LOGO_FILE${lldMe()}`, ch.file); }
     else { body = new URLSearchParams(rows).toString(); headers = { 'Content-Type': 'application/x-www-form-urlencoded' }; }
-    const res = await fetch(`${MFL_ORIGIN}/${year}/csetup`, { method: 'POST', credentials: 'include', headers, body });
+    const res = await fetch(`${MFL_ORIGIN}/${lldYr()}/csetup`, { method: 'POST', credentials: 'include', headers, body });
     if (!res.ok) throw new Error('MFL did not accept the change');
-    if (ch.file) { const rd = new DOMParser().parseFromString(await res.text(), 'text/html'); return rd.querySelector(`#FRANCHISE_ICON${myFid}`)?.value || null; }
+    if (ch.file) { const rd = new DOMParser().parseFromString(await res.text(), 'text/html'); return rd.querySelector(`#FRANCHISE_ICON${lldMe()}`)?.value || null; }
     return ch.logo || null;
 }
 function lldOnbOpen(force) {
     const cfg = lldOnbCfg() || (force ? { on: true, steps: ['name', 'logo', 'stadium'], nameStyle: 'single' } : null); if (!cfg || document.getElementById('lld-onb')) return;
     const steps = (cfg.steps && cfg.steps.length ? cfg.steps : ['name', 'logo', 'stadium']).filter(k => ['name', 'logo', 'stadium'].indexOf(k) >= 0), two = cfg.nameStyle === 'two', l1 = cfg.l1 || 'Location', l2 = cfg.l2 || 'Nickname';
     if (!steps.length) return;
-    const key = `lld_onb_${lid}_${myFid}`; let i = 0, busy = false;
+    const key = `lld_onb_${lldLid()}_${lldMe()}`; let i = 0, busy = false;
     const inp = 'width:100%; box-sizing:border-box; background:rgba(255,255,255,0.06); border:1px solid var(--card-border); border-radius:10px; padding:12px; color:#fff; font-size:16px; font-weight:800;';
     const lab = 'display:block; margin:12px 0 4px; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:.5px; color:var(--text-dim);';
     $('body').append('<div id="lld-onb" style="position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,0.78); display:flex; align-items:flex-end; justify-content:center; padding:16px; box-sizing:border-box;"><div class="onb-card" style="width:100%; max-width:440px; max-height:90vh; overflow-y:auto; background:var(--card-bg); border:1px solid var(--card-border); border-radius:18px; padding:20px; box-sizing:border-box;"></div></div>');
@@ -27932,8 +27937,8 @@ function lldOnbOpen(force) {
         if (st === 'name') body = two ? `<label style="${lab}">${lldOnbEsc(l1)}</label><input id="onb-a" style="${inp}" maxlength="30" autocomplete="off"><label style="${lab}">${lldOnbEsc(l2)}</label><input id="onb-b" style="${inp}" maxlength="30" autocomplete="off">` : `<label style="${lab}">Team name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
         if (st === 'logo') body = `<div style="text-align:center;"><img id="onb-prev" alt="" style="width:84px; height:84px; border-radius:50%; object-fit:cover; background:rgba(255,255,255,0.06); display:none; margin:6px auto 0;"></div><label style="${lab}">Image link (https://...)</label><input id="onb-url" style="${inp}" placeholder="https://i.imgur.com/yourlogo.png" autocomplete="off"><label style="${lab}">Or upload a file (under 400 kB)</label><input id="onb-file" type="file" accept="image/*" style="${inp}"><button type="button" id="onb-helmet" style="width:100%; margin-top:10px; padding:11px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:10px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">No logo? Make a helmet</button>`;
         if (st === 'stadium') body = `<label style="${lab}">Stadium name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
-        $('#lld-onb .onb-card').html(`<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim);"><span>Welcome &middot; step ${i + 1} of ${steps.length}</span><span>${lldOnbEsc(leagueFranchises[myFid] || '')}</span></div><div style="font-size:21px; font-weight:900; color:#fff; margin-top:8px;">${titles[st]}</div>${body}<div id="onb-err" style="min-height:18px; margin-top:8px; font-size:12px; font-weight:700; color:#ef4444;"></div><div style="display:flex; gap:8px; margin-top:6px;"><button type="button" id="onb-skip" style="flex:0 0 auto; padding:13px 16px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:12px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">${i === steps.length - 1 ? 'Skip' : 'Skip step'}</button><button type="button" id="onb-next" style="flex:1; padding:13px; background:var(--accent-blue); color:#fff; border:none; border-radius:12px; font-weight:900; text-transform:uppercase; font-size:13px; cursor:pointer;">${i === steps.length - 1 ? 'Finish' : 'Save &amp; next'}</button></div><div style="text-align:center; margin-top:12px;"><a href="#" id="onb-later" style="font-size:11px; font-weight:800; color:var(--text-dim);">Do this later in Settings</a></div>`);
-        if (st === 'name') { const cur = (leagueFranchises[myFid] || '').trim(); if (!/^(franchise|team)\s*\d+$/i.test(cur) && !two) $('#onb-a').val(cur); }
+        $('#lld-onb .onb-card').html(`<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim);"><span>Welcome &middot; step ${i + 1} of ${steps.length}</span><span>${lldOnbEsc(lldFrm()[lldMe()] || '')}</span></div><div style="font-size:21px; font-weight:900; color:#fff; margin-top:8px;">${titles[st]}</div>${body}<div id="onb-err" style="min-height:18px; margin-top:8px; font-size:12px; font-weight:700; color:#ef4444;"></div><div style="display:flex; gap:8px; margin-top:6px;"><button type="button" id="onb-skip" style="flex:0 0 auto; padding:13px 16px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:12px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">${i === steps.length - 1 ? 'Skip' : 'Skip step'}</button><button type="button" id="onb-next" style="flex:1; padding:13px; background:var(--accent-blue); color:#fff; border:none; border-radius:12px; font-weight:900; text-transform:uppercase; font-size:13px; cursor:pointer;">${i === steps.length - 1 ? 'Finish' : 'Save &amp; next'}</button></div><div style="text-align:center; margin-top:12px;"><a href="#" id="onb-later" style="font-size:11px; font-weight:800; color:var(--text-dim);">Do this later in Settings</a></div>`);
+        if (st === 'name') { const cur = (lldFrm()[lldMe()] || '').trim(); if (!/^(franchise|team)\s*\d+$/i.test(cur) && !two) $('#onb-a').val(cur); }
     };
     const next = () => { if (i >= steps.length - 1) finish(true); else { i++; draw(); } };
     $(document).off('click.onb').on('click.onb', '#onb-skip', () => { if (!busy) next(); })
@@ -27943,9 +27948,9 @@ function lldOnbOpen(force) {
         .on('click.onb', '#onb-next', async function () {
             if (busy) return; const st = steps[i], err = m => $('#onb-err').text(m || ''); let ok = false; busy = true; err(''); $(this).text('Saving...');
             try {
-                if (st === 'name') { const a = ($('#onb-a').val() || '').trim(), b = ($('#onb-b').val() || '').trim(); if (!a || (two && !b)) { err('Please fill in ' + (two ? 'both boxes.' : 'a team name.')); return; } lldLocSet(myFid, two ? a : ''); await lldOnbSaveName(two ? a + ' ' + b : a); }
+                if (st === 'name') { const a = ($('#onb-a').val() || '').trim(), b = ($('#onb-b').val() || '').trim(); if (!a || (two && !b)) { err('Please fill in ' + (two ? 'both boxes.' : 'a team name.')); return; } try { localStorage.setItem("franchise_location_" + lldMe(), two ? a : ''); } catch (e) { } await lldOnbSaveName(two ? a + ' ' + b : a); }
                 if (st === 'logo') { const u = ($('#onb-url').val() || '').trim(), f = $('#onb-file')[0] && $('#onb-file')[0].files[0]; if (!u && !f) { err('Paste an image link or choose a file, or skip this step.'); return; } if (f && f.size > 400000) { err('That file is over 400 kB.'); return; } if (u && !/^https:\/\//i.test(u)) { err('The link must start with https://'); return; } const url = await lldOnbSaveCustom(f ? { file: f } : { logo: u }); if (url) { $('#settings-team-logo').attr('src', url + '?t=' + Date.now()); $('#active-team-switcher-btn img').first().attr('src', url + '?t=' + Date.now()); } }
-                if (st === 'stadium') { const a = ($('#onb-a').val() || '').trim(); if (!a) { err('Please enter a stadium name, or skip this step.'); return; } await lldOnbSaveCustom({ stadium: a }); try { lldSet('lld_td_stad_' + lid + '_' + String(myFid).padStart(4, '0'), a); } catch (e) { } }
+                if (st === 'stadium') { const a = ($('#onb-a').val() || '').trim(); if (!a) { err('Please enter a stadium name, or skip this step.'); return; } await lldOnbSaveCustom({ stadium: a }); try { lldSet('lld_td_stad_' + lldLid() + '_' + String(lldMe()).padStart(4, '0'), a); } catch (e) { } }
                 ok = true;
             } catch (e) { err('Could not save: ' + (e && e.message || e)); } finally { busy = false; $('#onb-next').text(i === steps.length - 1 ? 'Finish' : 'Save & next'); }
             if (ok) next();
@@ -27956,12 +27961,12 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
 (async function lldOnbBoot() {
     try {
         await LLD_READY; await new Promise(r => setTimeout(r, 2500));
-        const cfg = lldOnbCfg(); if (!cfg || typeof myFid === 'undefined' || !myFid || myFid === '0000' || /^[a-z]/i.test(String(myFid))) return;
-        const key = `lld_onb_${lid}_${myFid}`; if (localStorage.getItem(key)) return;
+        const cfg = lldOnbCfg(); if (!cfg || typeof lldMe() === 'undefined' || !lldMe() || lldMe() === '0000' || /^[a-z]/i.test(String(lldMe()))) return;
+        const key = `lld_onb_${lldLid()}_${lldMe()}`; if (localStorage.getItem(key)) return;
         const steps = cfg.steps || ['name', 'logo', 'stadium'], f = await lldOnbPage('FRANCHISE'), c = await lldOnbPage('FCUSTOM');
-        const nm = (f.querySelector(`#FRANCHISE_NAME${myFid}`)?.value || '').trim(), hasName = f.querySelector(`#FRANCHISE_NAME${myFid}`) !== null, hasCustom = c.querySelector(`#FRANCHISE_STADIUM${myFid}`) !== null;
+        const nm = (f.querySelector(`#FRANCHISE_NAME${lldMe()}`)?.value || '').trim(), hasName = f.querySelector(`#FRANCHISE_NAME${lldMe()}`) !== null, hasCustom = c.querySelector(`#FRANCHISE_STADIUM${lldMe()}`) !== null;
         if (!hasName && !hasCustom) return; // MFL pages not readable: do not nag
-        const needs = (steps.indexOf('name') >= 0 && hasName && (!nm || /^(franchise|team)\s*\d+$/i.test(nm))) || (steps.indexOf('logo') >= 0 && hasCustom && !(c.querySelector(`#FRANCHISE_ICON${myFid}`)?.value || '').trim()) || (steps.indexOf('stadium') >= 0 && hasCustom && !(c.querySelector(`#FRANCHISE_STADIUM${myFid}`)?.value || '').trim());
+        const needs = (steps.indexOf('name') >= 0 && hasName && (!nm || /^(franchise|team)\s*\d+$/i.test(nm))) || (steps.indexOf('logo') >= 0 && hasCustom && !(c.querySelector(`#FRANCHISE_ICON${lldMe()}`)?.value || '').trim()) || (steps.indexOf('stadium') >= 0 && hasCustom && !(c.querySelector(`#FRANCHISE_STADIUM${lldMe()}`)?.value || '').trim());
         if (needs) lldOnbOpen(false); else localStorage.setItem(key, '1');
     } catch (e) { }
 })();
