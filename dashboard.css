@@ -6393,5 +6393,5 @@ body.gth-trying #gth-chars .gth-crs{display:none}
 #gth-opp .gth-rc2 .pv{text-align:right;flex:none}#gth-opp .gth-rc2 .pv .s{display:block;font-size:calc(20px * var(--ts,1));line-height:1.1}#gth-opp .gth-rc2 .pv small{font-size:calc(10px * var(--ts,1))}
 
 /* Team settings: the top part (logo / name / helmet maker) can grow taller than the screen, so it scrolls on its own */
-#team-settings-modal .settings-header { overflow-y: auto; min-height: 0; flex: 0 1 auto; max-height: 78vh; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+#team-settings-modal .settings-header:has(#logo-url-editor:not([style*="display: none"])) { overflow-y: auto; min-height: 0; flex: 0 1 auto; max-height: 78vh; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
 #team-settings-modal #lld-hm-cv { width: auto !important; max-width: 100% !important; max-height: 34vh; margin: 0 auto; }

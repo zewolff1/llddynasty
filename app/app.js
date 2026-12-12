@@ -14,31 +14,43 @@
      C.leagues in config.js lists extra leagues. The chosen one is kept in lld_app_league. The league's host, name and this
      owner's team come from MFL's "myleagues" list, so only the league number has to be typed in config.js. */
   var HOME = { id: C.leagueId, host: C.host }, FID = session ? session.fid : '', LGKEY = 'lld_app_league', LGINFO = 'lld_app_lginfo2_';
-  function lgBeta() { return !!(session && /^000[01]$/.test(String(session.fid)) && (C.leagues || []).length); }
-  function lgPick() { var v = ''; try { v = localStorage.getItem(LGKEY) || ''; } catch (e) { } return lgBeta() && (C.leagues || []).some(function (x) { return String(x.id) === v; }) ? v : ''; }
+  var LGALL = 'lld_app_lgall';
+  function lgCache() { try { return JSON.parse(localStorage.getItem(LGALL) || '{}'); } catch (e) { return {}; } }
+  function lgBeta() { return !!session; }
+  /* every league on this MFL sign-in: from MFL's own "myleagues" list (saved 30 min), plus any typed into config.js */
+  function lgList() {
+    var c = lgCache(), seen = {}, out = [];
+    (c.list || []).concat((C.leagues || []).map(function (x) { return { id: String(x.id), name: x.name || '' }; })).forEach(function (x) { var id = String(x.id); if (id === HOME.id || seen[id]) return; seen[id] = 1; out.push(x); });
+    return out;
+  }
+  function lgPick() { var v = ''; try { v = localStorage.getItem(LGKEY) || ''; } catch (e) { } return lgBeta() && lgList().some(function (x) { return String(x.id) === v; }) ? v : ''; }
   window.lldAppLeagues = function () {
     if (!lgBeta()) return [];
     var cur = lgPick() || HOME.id, out = [{ id: HOME.id, name: 'LLD Dynasty', active: cur === HOME.id }];
-    (C.leagues || []).forEach(function (x) { var inf = {}; try { inf = JSON.parse(localStorage.getItem(LGINFO + x.id) || '{}'); } catch (e) { } out.push({ id: String(x.id), name: x.name || inf.name || ('League ' + x.id), active: cur === String(x.id) }); });
-    return out;
+    lgList().forEach(function (x) { var inf = {}; try { inf = JSON.parse(localStorage.getItem(LGINFO + x.id) || '{}'); } catch (e) { } out.push({ id: String(x.id), name: x.name || inf.name || ('League ' + x.id), active: cur === String(x.id) }); });
+    return out.length > 1 ? out : [];
   };
-  window.lldAppSwitch = function (id) { try { localStorage.removeItem(LGINFO + String(id)); } catch (e) { } try { if (String(id) === HOME.id) localStorage.removeItem(LGKEY); else localStorage.setItem(LGKEY, String(id)); } catch (e) { } location.reload(); };
-  /* point the app at the chosen league before booting (fills C.leagueId, C.host and the active team) */
-  function useLeague() {
-    var id = lgPick(); FID = session ? session.fid : ''; C.leagueId = HOME.id; C.host = HOME.host; C.other = false;
-    if (!id) return Promise.resolve();
-    var inf = {}; try { inf = JSON.parse(localStorage.getItem(LGINFO + id) || '{}'); } catch (e) { }
-    var apply = function (i) { C.leagueId = id; C.other = true; C.host = i.host || HOME.host; FID = i.fid || FID; C.leagueName = i.name || ''; };
-    if (inf.fid && inf.host && Date.now() - (inf.at || 0) < 1800000) { apply(inf); return Promise.resolve(); }
+  window.lldAppSwitch = function (id) { try { localStorage.removeItem(LGINFO + String(id)); localStorage.removeItem(LGALL); } catch (e) { } try { if (String(id) === HOME.id) localStorage.removeItem(LGKEY); else localStorage.setItem(LGKEY, String(id)); } catch (e) { } location.reload(); };
+  function lgLoadAll() {
+    var c = lgCache(); if (c.list && Date.now() - (c.at || 0) < 1800000) return Promise.resolve(c.list);
     return fetch(C.worker + '/mflapi/' + C.year + '/export?TYPE=myleagues&YEAR=' + C.year + '&JSON=1', { headers: { 'X-MFL-Cookie': session.cookie } })
       .then(function (r) { return r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('MFL answered with something unreadable (' + r.status + ')'); } }); }).then(function (j) {
         var L = (j.leagues && j.leagues.league) || []; if (!Array.isArray(L)) L = [L];
-        var m = L.find(function (x) { return String(x.league_id) === id; });
-        if (!m) { C.lgErr = 'MFL\u2019s list for this sign-in has no league ' + id + (L.length ? ' (it lists ' + L.map(function (x) { return x.league_id; }).join(', ') + ')' : ' (the list came back empty)') + '. Sign out and in with the MFL login that owns it.'; try { localStorage.removeItem(LGKEY); } catch (e) { } return; }
-        var h = (String(m.url || '').match(/\/\/(www\d+\.myfantasyleague\.com)/) || [])[1] || HOME.host;
-        var i = { host: h, fid: String(m.franchise_id || ''), name: m.name || '', at: Date.now() }; try { localStorage.setItem(LGINFO + id, JSON.stringify(i)); } catch (e) { }
-        apply(i);
-      }).catch(function (e) { C.lgErr = 'Could not load league ' + id + ': ' + (e && e.message || e); try { localStorage.removeItem(LGKEY); } catch (x) { } });
+        var list = L.map(function (m) { return { id: String(m.league_id), name: m.name || '', host: (String(m.url || '').match(/\/\/(www\d+\.myfantasyleague\.com)/) || [])[1] || HOME.host, fid: String(m.franchise_id || '') }; });
+        try { localStorage.setItem(LGALL, JSON.stringify({ at: Date.now(), list: list })); list.forEach(function (x) { localStorage.setItem(LGINFO + x.id, JSON.stringify({ host: x.host, fid: x.fid, name: x.name, at: Date.now() })); }); } catch (e) { }
+        return list;
+      }).catch(function (e) { C.lgErr = 'Could not load your league list: ' + (e && e.message || e); return c.list || []; });
+  }
+  /* point the app at the chosen league before booting (fills C.leagueId, C.host and the active team) */
+  function useLeague() {
+    var id = lgPick(); FID = session ? session.fid : ''; C.leagueId = HOME.id; C.host = HOME.host; C.other = false;
+    if (!session) return Promise.resolve();
+    return lgLoadAll().then(function (list) {
+      id = lgPick(); if (!id) return;
+      var m = list.find(function (x) { return String(x.id) === id; });
+      if (!m) { C.lgErr = 'MFL’s list for this sign-in has no league ' + id + (list.length ? ' (it lists ' + list.map(function (x) { return x.id; }).join(', ') + ')' : ' (the list came back empty)') + '. Sign out and in with the MFL login that owns it.'; try { localStorage.removeItem(LGKEY); } catch (e) { } return; }
+      C.leagueId = id; C.other = true; C.host = m.host || HOME.host; FID = m.fid || FID; C.leagueName = m.name || '';
+    });
   }
   /* other leagues only: a small tap-to-close note showing which league the dashboard is really using and what MFL sent back for it */
   function lgDiag() {
