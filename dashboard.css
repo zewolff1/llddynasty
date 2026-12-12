@@ -6441,3 +6441,8 @@ img.team-popup-trigger, img[data-lld-fid], img[src*="franchise_logo"], img[src*=
 .ml-sbw{cursor:pointer;border-radius:var(--ml-r);border:2px solid transparent}.ml-sbw.me{border-color:var(--accent-blue)}
 .ml-sbw .live-score-prev,.ml-sbw .live-score-next,.ml-sbw .scores-preview-btn,.ml-sbw .bug-nav{display:none !important}
 .ml-sbw .lld-sbwrap{margin:0}
+.ml-med{flex-direction:column;align-items:stretch !important;gap:8px}
+.ml-mh{display:flex;justify-content:space-between;align-items:baseline}.ml-mh b{font-size:calc(15px * var(--ts,1))}.ml-mh i{font-style:normal;font-size:calc(11px * var(--ts,1));color:var(--text-dim);font-weight:800;letter-spacing:1px}
+.ml-mr{display:flex;align-items:center;gap:10px}.ml-mr>span{flex:none;width:78px;font-size:calc(10px * var(--ts,1));font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}.ml-mr>div{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.ml-ml{width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--card-bg)}
+.ml-lg,.ml-ml{border-radius:0 !important;object-fit:contain !important;background:transparent !important}
