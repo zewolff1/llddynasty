@@ -4562,6 +4562,14 @@ $(document).off('click', '.logo-input-tab').on('click', '.logo-input-tab', funct
     $('#logo-tab-' + $(this).data('tab')).show();
 });
 
+function lldTcRender(cols) {
+    $('.tc-sw').remove(); if (!Array.isArray(cols) || !cols.length) return;
+    ['#style-primary-color', '#style-gradient-color2', '#style-outline-color', '#style-shadow-color'].forEach(function (id) {
+        const el = $(id); if (!el.length) return;
+        el.parent().after('<div class="tc-sw" data-for="' + id + '" style="display:flex; align-items:center; gap:6px; margin:4px 0;"><span style="font-size:9px; font-weight:900; color:var(--text-dim); text-transform:uppercase;">Team colors</span>' + cols.map(function (c) { return '<button type="button" class="tc-btn" data-c="' + c + '" style="width:26px; height:26px; border-radius:50%; border:2px solid rgba(255,255,255,0.35); background:' + c + '; cursor:pointer; padding:0;"></button>'; }).join('') + '</div>');
+    });
+}
+$(document).off('click', '.tc-btn').on('click', '.tc-btn', function (e) { e.stopPropagation(); const f = $(this).closest('.tc-sw').data('for'), c = $(this).data('c'); $(f).val(c).trigger('input'); });
 function lldHelmetCols() { return $('.lld-hm-c').map(function () { return this.value; }).get(); }
 function lldHelmetDraw() { if (LLDH.st === 2) lldHelmetPaint($('#lld-hm-cv')[0], lldHelmetCols()); }
 $(document).off('click', '#lld-hm-open').on('click', '#lld-hm-open', function () {
@@ -4600,6 +4608,12 @@ $(document).off('click', '#lld-hm-save').on('click', '#lld-hm-save', async funct
         if (!u || u === before) { await new Promise(r => setTimeout(r, 1200)); u = (await pg()).querySelector(`#FRANCHISE_ICON${myFid}`)?.value || ''; }
         if (!res.ok || !u || u === before) throw new Error('MFL did not keep the picture (HTTP ' + res.status + ', ' + (blob.size / 1000).toFixed(0) + ' kB, logo before: ' + (before ? 'set' : 'empty') + ', after: ' + (u ? 'same' : 'empty') + '). MFL said: ' + resDoc.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 160));
         $('#settings-team-logo').attr('src', u + (u.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now()); $('#active-team-switcher-btn img').first().attr('src', u + (u.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now());
+        try {
+            const tf = String(myFid === '0000' ? fid : myFid).padStart(4, '0'), cols = lldHelmetCols(), prev = (window._teamStyles && window._teamStyles[tf]) || JSON.parse(localStorage.getItem('franchise_style_' + tf) || '{}'), st2 = Object.assign({}, prev, { teamColors: cols });
+            if (!window._teamStyles) window._teamStyles = {}; window._teamStyles[tf] = st2; localStorage.setItem('franchise_style_' + tf, JSON.stringify(st2));
+            await saveTeamStyleToMFL(st2, tf); try { await saveAllTeamStylesToHomepage(); } catch (e2) { }
+            lldTcRender(cols);
+        } catch (e3) { }
         $('#logo-url-editor').hide(); alert('Logo saved! It may take a moment to show everywhere.');
     } catch (e) { alert('Save failed: ' + e.message); }
     btn.text('Use this logo').prop('disabled', false);
@@ -5572,7 +5586,8 @@ $(document).on('click', '#style-save-btn', async function() {
         shadowColor: $('#style-shadow-color').val(),
         gradient: $('#style-gradient-toggle').is(':checked'),
         gradientColor2: $('#style-gradient-color2').val(),
-        gradientDir: selectedGradientDir
+        gradientDir: selectedGradientDir,
+        teamColors: ((window._teamStyles && window._teamStyles[targetFid]) || {}).teamColors
     };
     if (!window._teamStyles) window._teamStyles = {};
     window._teamStyles[targetFid] = style;
@@ -5650,6 +5665,7 @@ $(document).on('click touchend', '.open-settings-btn', function() {
     if (saved.shadowColor) $('#style-shadow-color').val(saved.shadowColor);
     if (saved.gradient) { $('#style-gradient-toggle').prop('checked', true); $('#style-gradient-controls').show(); }
     if (saved.gradientColor2) { $('#style-gradient-color2').val(saved.gradientColor2); $('#style-gradient-hex2').text(saved.gradientColor2); }
+    lldTcRender(saved.teamColors);
     renderFontGrid(currentFontCategory);
     setTimeout(applyStylePreview, 100);
 });
@@ -27915,7 +27931,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b21</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b22</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
