@@ -8,5 +8,14 @@
     "tab-rules"
   ],
   "leagueView": "teams",
-  "teamView": "placeholder"
+  "teamView": "placeholder",
+  "onboarding": {
+    "on": true,
+    "steps": [
+      "name",
+      "logo",
+      "stadium"
+    ],
+    "nameStyle": "single"
+  }
 }
