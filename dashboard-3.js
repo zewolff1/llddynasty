@@ -27772,10 +27772,13 @@ async function lldLrWrite(msg) {
     const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('NAME', 'message8'); params.set('MSG', '<!--RESIGNSTATE:' + rs + '-->' + msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
     let st = '', body = '';
     try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }); st = r.status; body = (await r.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 170); } catch (e) { st = 'error'; body = String(e && e.message || e); }
-    let back = ''; try { back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(); } catch (e) { }
+    // Check what MFL really stored by opening the same message slot on the commissioner setup page (the page the dashboard already reads its other settings from)
+    let stored = '', back = '';
+    try { const d = new DOMParser().parseFromString(await (await fetch(`${MFL_ORIGIN}/${lldYr()}/csetup?L=${lldLid()}&C=HMPGMSG&SEQNO=8&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(), 'text/html'); stored = (d.querySelector('textarea[name="MSG"]') || {}).value; if (stored == null) stored = null; } catch (e) { stored = null; }
+    if (stored && stored.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
+    try { back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(); } catch (e) { }
     if (back.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
-    const seen = ['RESIGNSTATE', 'FAMODE', 'TEAMSTYLES', 'LLD_CONFIG'].filter(k => back.indexOf(k) >= 0);
-    window.lldLrLast = 'message8: ' + st + (body ? ' "' + body + '"' : '') + ' | home page ' + (back ? back.length + ' chars; league data found on it: ' + (seen.join(', ') || 'none') : 'could not be read');
+    window.lldLrLast = 'message8: ' + st + (body ? ' "' + body.slice(0, 90) + '"' : '') + ' | setup page slot 8: ' + (stored === null ? 'could not be opened (not signed in as commissioner?)' : stored === '' ? 'empty' : 'holds "' + stored.slice(0, 60) + '"') + ' | home page: ' + (back ? back.length + ' chars' : 'unreadable');
     return false;
 }
 function lldLrDone(ok, text) {
@@ -27829,7 +27832,7 @@ function lldLsRender(keep) {
     const savedLine = sv.length ? '<b style="color:#22c55e;">Saved for this league:</b> ' + sv.join(' · ') + ' &nbsp;(renamed ' + (window.lldNameCount || 0) + ' labels on this screen)' : 'Nothing saved yet for this league.';
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b9</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b10</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}

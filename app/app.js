@@ -210,6 +210,7 @@
   function trackMsg(body) {            // the dashboard just saved a message slot: keep the app's copy in step
     try { var o = msgParse(new URLSearchParams(body).get('MSG') || ''); Object.keys(o).forEach(function (k) { msgs.v[k] = o[k]; }); msgs.t = Date.now(); msgSave(); msgPaint(); } catch (e) { }
   }
+  function parse2(v) { var m = String(v || '').match(/<!--LLDRULES:([\s\S]*?)-->/); return m && m[1] ? m[1] : ''; }
   function loadMsgs() {
     msgLoad(); msgPaint();
     if (Date.now() - msgs.t < 60000) return Promise.resolve();      // fetched in the last minute
@@ -219,6 +220,11 @@
       var o = msgParse(html);
       Object.keys(o).forEach(function (k) { msgs.v[k] = o[k]; });
       msgs.cfg = cfgParse(html); msgs.t = Date.now(); msgSave(); msgPaint();
+      if (!o.LLDRULES) return window.fetch('https://' + C.host + '/' + msgYear() + '/csetup?L=' + C.leagueId + '&C=HMPGMSG&SEQNO=8').then(function (r) { return r.ok ? r.text() : ''; }).then(function (h2) {
+        // the home page may not print every message; the commissioner setup page for slot 8 always shows it
+        var d = new DOMParser().parseFromString(h2 || '', 'text/html'), t = d.querySelector('textarea[name="MSG"]'), p = parse2(t ? t.value : '');
+        if (p) { msgs.v.LLDRULES = p; msgs.t = Date.now(); msgSave(); msgPaint(); }
+      }).catch(function () { });
     }).catch(function () { });
     return Promise.race([go, sleep(wait)]);
   }
