@@ -27854,10 +27854,11 @@ function lldLocSelHtml(ob, cur, id, style, ph) {
 function lldLocJoin(ob, nick) { const sfx = lldLocSfx(ob), re = new RegExp('\\s*' + sfx.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'); return (String(nick).replace(re, '').trim() + ' ' + sfx).trim(); }
 let lldLpSt = null, lldLpOpen = {};
 function lldLpRender() {
-    const ob = (window.LLD_CONFIG || {}).onboarding || {}, lp = ob.lp || {}; if (!lldLpSt) lldLpSt = { on: Array.isArray(lp.on) ? lp.on.slice() : [0, 1], x: (lp.x || []).slice(), d: lp.d || '', f: lp.f === 0 ? 0 : 1, s: lp.s || 'F.F.C.' };
+    const ob = (window.LLD_CONFIG || {}).onboarding || {}, lp = ob.lp || {}; if (!lldLpSt) lldLpSt = { c: (Array.isArray(ob.locs) ? ob.locs : []).slice(), on: Array.isArray(lp.on) ? lp.on.slice() : [0, 1], x: (lp.x || []).slice(), d: lp.d || '', f: lp.f === 0 ? 0 : 1, s: lp.s || 'F.F.C.' };
     const S = lldLpSt, dim = 'color:var(--text-dim);', e = lldLsEsc;
     const sw = (cls, k, on) => '<button type="button" class="' + cls + '" data-k="' + k + '" style="width:44px; height:26px; border-radius:13px; border:none; position:relative; flex:none; background:' + (on ? '#22c55e' : 'rgba(255,255,255,0.15)') + '; cursor:pointer;"><span style="position:absolute; top:3px; left:' + (on ? 21 : 3) + 'px; width:20px; height:20px; border-radius:50%; background:#fff;"></span></button>';
     let h = '<div style="font-size:calc(10px * var(--ts,1)); ' + dim + ' margin:12px 0 6px; line-height:1.4;">Preset locations. Turn a group on to offer it, open it to hide single items, and set one as the default.</div>';
+    h += '<div style="padding:8px 10px; margin-bottom:6px; border:1px solid var(--card-border); border-radius:9px; background:rgba(0,0,0,0.15);"><b style="font-size:calc(12px * var(--ts,1)); color:#fff;">Your own locations</b><div style="font-size:10px; ' + dim + ' margin:2px 0 6px;">Add any location that is not in the presets. They are listed first for owners. Tap one to remove it.</div>' + (S.c.length ? '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">' + S.c.map((x, i) => '<button type="button" class="llp-rm" data-i="' + i + '" style="padding:6px 10px; border-radius:999px; font-size:12px; font-weight:700; cursor:pointer; color:#fff; border:1px solid var(--card-border); background:transparent;">' + e(x) + ' &times;</button>').join('') + '</div>' : '') + '<div style="display:flex; gap:6px;"><input id="llp-new" maxlength="30" placeholder="Add a location" autocomplete="off" style="flex:1; min-width:0; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px;"><button type="button" id="llp-add" style="padding:8px 14px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; font-weight:900; font-size:12px; cursor:pointer;">ADD</button></div></div>';
     LLD_LP.forEach((g, k) => {
         const on = S.on.indexOf(k) >= 0, vis = g[1].filter(x => S.x.indexOf(x) < 0).length, op = !!lldLpOpen[k];
         h += '<div style="padding:8px 10px; margin-bottom:6px; border:1px solid var(--card-border); border-radius:9px; background:rgba(0,0,0,0.15);"><div style="display:flex; align-items:center; gap:8px;"><b style="flex:1; font-size:calc(12px * var(--ts,1)); color:#fff;">' + e(g[0]) + '</b><span style="font-size:10px; font-weight:800; ' + dim + '">' + (on ? vis + ' of ' + g[1].length + ' shown' : 'hidden') + '</span>' + sw('llp-sw', k, on) + '</div>';
@@ -27873,6 +27874,8 @@ $(document).on('click', '#lld-setup-block .llp-sw', function (e) { e.stopPropaga
 $(document).on('click', '#lld-setup-block .llp-o', function (e) { e.stopPropagation(); const k = +$(this).data('k'); lldLpOpen[k] = !lldLpOpen[k]; setTimeout(lldLpRender, 0); });
 $(document).on('click', '#lld-setup-block .llp-c', function (e) { e.stopPropagation(); const t = String($(this).data('t')), S = lldLpSt, i = S.x.indexOf(t); if (i >= 0) S.x.splice(i, 1); else if (S.d === t) { S.x.push(t); S.d = ''; } else S.d = t; setTimeout(lldLpRender, 0); });
 $(document).on('click', '#lld-setup-block #llp-ffc', function (e) { e.stopPropagation(); lldLpSt.f = lldLpSt.f ? 0 : 1; setTimeout(lldLpRender, 0); });
+$(document).on('click', '#lld-setup-block #llp-add', function (e) { e.stopPropagation(); const v = String($('#llp-new').val() || '').trim().slice(0, 30); if (v && !lldLpSt.c.some(x => x.toLowerCase() === v.toLowerCase())) lldLpSt.c.push(v); setTimeout(lldLpRender, 0); });
+$(document).on('click', '#lld-setup-block .llp-rm', function (e) { e.stopPropagation(); lldLpSt.c.splice(+$(this).data('i'), 1); setTimeout(lldLpRender, 0); });
 $(document).on('input', '#llp-sfx', function () { lldLpSt.s = $(this).val().trim().slice(0, 12) || 'F.F.C.'; });
 const LLD_LS_HOLDS = { FLEX: ['RB', 'WR', 'TE'], SFLEX: ['QB', 'RB', 'WR', 'TE'], IDP: ['DT', 'DE', 'LB', 'CB', 'S'] };
 let lldLsNames = null, lldLsSel = [], lldLsMsg = '';
@@ -27899,7 +27902,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b16</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b17</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
@@ -27914,8 +27917,7 @@ function lldLsRender(keep) {
     <div style="${box}">${ttl('Team names')}${sub('How owners enter a team name: the first time they sign in and every time they edit it.')}
         <div style="display:flex; gap:6px;">${btn('lls-one', 'One name box', !two)}${btn('lls-two', 'Location + name', two)}</div>
         <div style="${two ? '' : 'opacity:.45;'} margin-top:8px;"><div style="font-size:${fs(10)}; ${dim} margin-bottom:4px;">Names of the two boxes</div><div style="display:flex; gap:6px;">${inp('lls-l1', ob.l1 || '', 'Location')}${inp('lls-l2', ob.l2 || '', 'Name')}</div>
-        <div style="font-size:${fs(10)}; ${dim} margin:10px 0 4px;">Your own locations (one per line), listed first for owners.</div>
-        <textarea id="lls-locs" rows="5" placeholder="New Jersey&#10;Boston&#10;Chicago" style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px; resize:vertical;">${lldLsEsc((Array.isArray(ob.locs) ? ob.locs : []).join('\n'))}</textarea><div id="llp-box"></div></div>
+        <div id="llp-box"></div></div>
         ${sbtn('lls-save-names', 'Save box names and locations')}</div>
     <div id="lls-msg" style="font-size:${fs(11)}; font-weight:700; ${dim} min-height:14px;"></div></div>`);
     lldLpRender();
@@ -27951,7 +27953,7 @@ $(document).on('click', '#lls-save-slots', function () {
 $(document).on('click', '#lls-rm-lr', () => lldLsSave({ lineupRules: null }));
 $(document).on('click', '#lls-one', () => lldLsSave(lldLsOb({ nameStyle: 'single' })));
 $(document).on('click', '#lls-two', () => lldLsSave(lldLsOb({ nameStyle: 'two' })));
-$(document).on('click', '#lls-save-names', () => { const seen = {}, locs = String($('#lls-locs').val() || '').split(/\n/).map(x => x.trim().slice(0, 30)).filter(x => x && !seen[x.toLowerCase()] && (seen[x.toLowerCase()] = 1)).slice(0, 80); lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name', locs, lp: lldLpOut() || {} })); });
+$(document).on('click', '#lls-save-names', () => { lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name', locs: (lldLpSt && lldLpSt.c || []).slice(0, 80), lp: lldLpOut() || {} })); });
 // Show the commissioner's names everywhere a plain position or flex label is drawn. Display only: MFL, scoring and lineup checks still use the real positions.
 function lldNameMap() {
     const C = window.LLD_CONFIG || {}, pn = C.positionNames || {}, m = {};
