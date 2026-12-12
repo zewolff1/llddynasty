@@ -27780,7 +27780,7 @@ function lldRbText(o) {
         const pn = o.positionNames || {}, g = {}; Object.keys(pn).forEach(k => { (g[pn[k]] = g[pn[k]] || []).push(k); });
         const pt = Object.keys(g).map(k => g[k].join(' + ') + ' now shows as ' + k); if (pt.length) L.push('Position names: ' + pt.join('; ') + '.');
         const sl = o.slotLabels || {}, st = Object.keys(sl).map(k => k + ' is called ' + sl[k]); if (st.length) L.push('Flex slot names: ' + st.join('; ') + '.');
-        const ob = o.onboarding; if (ob) L.push('New-owner setup: ' + (ob.nameStyle === 'two' ? 'team name asked as two boxes (' + (ob.l1 || 'Location') + ' and ' + (ob.l2 || 'Name') + ')' : 'team name asked as one box') + '.' + (Array.isArray(ob.locs) && ob.locs.length ? ' ' + ob.locs.length + ' set locations to pick from.' : ''));
+        const ob = o.onboarding; if (ob) L.push('New-owner setup: ' + (ob.nameStyle === 'two' ? 'team name asked as two boxes (' + (ob.l1 || 'Location') + ' and ' + (ob.l2 || 'Name') + ')' : 'team name asked as one box') + '.' + (Array.isArray(ob.locs) && ob.locs.length ? ' ' + ob.locs.length + ' of your own locations to pick from.' : '') + (ob.lp ? ' Preset locations are on' + (ob.lp.f === 0 ? '' : ', including the Name ' + (ob.lp.s || 'F.F.C.') + ' option') + '.' : ''));
         if (o.lineupRules) L.push('Starting lineup rules were set for this league.'); if (o.mainTabs) L.push('Visible tabs: ' + o.mainTabs.map(t => String(t).replace('tab-', '')).join(', ') + '.'); if (o.salaryCap) L.push('Salary cap: $' + o.salaryCap + 'm.');
         if (L.length === 1) L.push('All custom settings were cleared.');
     } catch (e) { }
@@ -27834,6 +27834,46 @@ $(document).off('click.lrr', '#lr-reset').on('click.lrr', '#lr-reset', async fun
 
 // ===== COMMISSIONER TOOLS: per-league position names, flex slot names and new-owner team-name style. Saved to this league only, like the League Rules screen. =====
 const LLD_LS_POS = ['QB', 'RB', 'WR', 'TE', 'DT', 'DE', 'LB', 'CB', 'S'], LLD_LS_FAM = [['RB', 'WR', 'TE'], ['DT', 'DE'], ['CB', 'S']];
+// ===== Preset locations the commissioner can show / hide; owners pick from them in the team-name boxes =====
+const LLD_LP = [["US states", ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming"]], ["Pro team cities", ["Arizona", "Atlanta", "Baltimore", "Boston", "Buffalo", "Calgary", "Carolina", "Charlotte", "Chicago", "Cincinnati", "Cleveland", "Columbus", "Dallas", "Denver", "Detroit", "Edmonton", "Green Bay", "Houston", "Indianapolis", "Jacksonville", "Kansas City", "Las Vegas", "Los Angeles", "Memphis", "Miami", "Milwaukee", "Minnesota", "Montreal", "Nashville", "New Orleans", "New York", "Oakland", "Ottawa", "Orlando", "Philadelphia", "Phoenix", "Pittsburgh", "Portland", "Sacramento", "Salt Lake", "San Antonio", "San Diego", "San Francisco", "Seattle", "St. Louis", "Tampa Bay", "Toronto", "Utah", "Vancouver", "Washington", "Winnipeg"]], ["Regions", ["New England", "Mid-Atlantic", "Pacific", "Midwest", "Great Lakes", "Southeast", "Southwest", "Mountain", "Gulf Coast", "Plains", "Northwest", "Appalachian", "Tri-State"]], ["State nicknames", ["Golden State", "Garden State", "Empire State", "Sunshine State", "Lone Star", "Peach State", "Bay State", "Buckeye State", "Keystone State", "Granite State", "Hoosier State", "Show-Me State", "Volunteer State", "Evergreen State", "Aloha State", "Silver State", "Beehive State", "Old Line State", "Ocean State", "Green Mountain State", "Last Frontier", "Magnolia State", "Pelican State", "Sooner State", "Badger State", "North Star State", "Natural State", "Centennial State", "Cornhusker State", "Tar Heel State"]]];
+function lldLocGroups(ob) {
+    const out = [], custom = (Array.isArray(ob.locs) ? ob.locs : []).filter(Boolean); if (custom.length) out.push({ n: 'Your locations', items: custom });
+    const lp = ob.lp; if (lp) { const on = Array.isArray(lp.on) ? lp.on : [0, 1], hid = Array.isArray(lp.x) ? lp.x : []; LLD_LP.forEach((g, k) => { if (on.indexOf(k) < 0) return; const it = g[1].filter(x => hid.indexOf(x) < 0); if (it.length) out.push({ n: g[0], items: it }); }); }
+    return out;
+}
+function lldLocFfc(ob) { return !!ob.lp && ob.lp.f !== 0; }
+function lldLocSfx(ob) { return (ob.lp && ob.lp.s) || 'F.F.C.'; }
+function lldLocHas(ob) { return lldLocGroups(ob).length > 0 || lldLocFfc(ob); }
+function lldLocSelHtml(ob, cur, id, style, ph) {
+    const e = lldLsEsc, seen = {}; let h = '<select id="' + id + '" style="' + style + '"><option value="">' + e(ph) + '</option>';
+    if (lldLocFfc(ob)) h += '<option value="__ffc"' + (cur === '__ffc' ? ' selected' : '') + '>Name ' + e(lldLocSfx(ob)) + ' (no location)</option>';
+    lldLocGroups(ob).forEach(g => { const it = g.items.filter(x => !seen[x] && (seen[x] = 1)); if (it.length) h += '<optgroup label="' + e(g.n) + '">' + it.map(x => '<option value="' + e(x) + '"' + (x === cur ? ' selected' : '') + '>' + e(x) + '</option>').join('') + '</optgroup>'; });
+    if (cur && cur !== '__ffc' && !seen[cur]) h += '<option value="' + e(cur) + '" selected>' + e(cur) + '</option>';
+    return h + '</select>';
+}
+function lldLocJoin(ob, nick) { const sfx = lldLocSfx(ob), re = new RegExp('\\s*' + sfx.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'); return (String(nick).replace(re, '').trim() + ' ' + sfx).trim(); }
+let lldLpSt = null, lldLpOpen = {};
+function lldLpRender() {
+    const ob = (window.LLD_CONFIG || {}).onboarding || {}, lp = ob.lp || {}; if (!lldLpSt) lldLpSt = { on: Array.isArray(lp.on) ? lp.on.slice() : [0, 1], x: (lp.x || []).slice(), d: lp.d || '', f: lp.f === 0 ? 0 : 1, s: lp.s || 'F.F.C.' };
+    const S = lldLpSt, dim = 'color:var(--text-dim);', e = lldLsEsc;
+    const sw = (cls, k, on) => '<button type="button" class="' + cls + '" data-k="' + k + '" style="width:44px; height:26px; border-radius:13px; border:none; position:relative; flex:none; background:' + (on ? '#22c55e' : 'rgba(255,255,255,0.15)') + '; cursor:pointer;"><span style="position:absolute; top:3px; left:' + (on ? 21 : 3) + 'px; width:20px; height:20px; border-radius:50%; background:#fff;"></span></button>';
+    let h = '<div style="font-size:calc(10px * var(--ts,1)); ' + dim + ' margin:12px 0 6px; line-height:1.4;">Preset locations. Turn a group on to offer it, open it to hide single items, and set one as the default.</div>';
+    LLD_LP.forEach((g, k) => {
+        const on = S.on.indexOf(k) >= 0, vis = g[1].filter(x => S.x.indexOf(x) < 0).length, op = !!lldLpOpen[k];
+        h += '<div style="padding:8px 10px; margin-bottom:6px; border:1px solid var(--card-border); border-radius:9px; background:rgba(0,0,0,0.15);"><div style="display:flex; align-items:center; gap:8px;"><b style="flex:1; font-size:calc(12px * var(--ts,1)); color:#fff;">' + e(g[0]) + '</b><span style="font-size:10px; font-weight:800; ' + dim + '">' + (on ? vis + ' of ' + g[1].length + ' shown' : 'hidden') + '</span>' + sw('llp-sw', k, on) + '</div>';
+        h += '<button type="button" class="llp-o" data-k="' + k + '" style="background:none; border:none; color:var(--accent-blue); font-weight:800; font-size:12px; padding:6px 0; cursor:pointer;">' + (op ? 'Close list' : 'Choose which to show') + '</button>';
+        if (op) h += '<div style="display:flex; flex-wrap:wrap; gap:6px;">' + g[1].map(x => { const off = S.x.indexOf(x) >= 0, d = S.d === x; return '<button type="button" class="llp-c" data-t="' + e(x) + '" style="padding:6px 10px; border-radius:999px; font-size:12px; font-weight:700; cursor:pointer; color:#fff; border:1px solid ' + (d ? 'var(--accent-blue)' : 'var(--card-border)') + '; background:' + (d ? 'rgba(45,212,191,0.18)' : 'transparent') + '; ' + (off ? 'opacity:.35; text-decoration:line-through;' : '') + '">' + (d ? '★ ' : '') + e(x) + '</button>'; }).join('') + '</div><div style="font-size:10px; ' + dim + ' margin-top:6px;">Tap = show or hide. Tap a shown item again to make it the default (★); tap the default to hide it.</div>';
+        h += '</div>';
+    });
+    h += '<div style="padding:8px 10px; border:1px solid var(--card-border); border-radius:9px; background:rgba(0,0,0,0.15);"><div style="display:flex; align-items:center; gap:8px;"><b style="flex:1; font-size:calc(12px * var(--ts,1)); color:#fff;">&ldquo;Name ' + e(S.s) + '&rdquo; option</b>' + sw('', 'ffc', S.f).replace('class="" ', 'id="llp-ffc" ') + '</div><div style="font-size:10px; ' + dim + ' margin:4px 0;">Lets an owner skip the location and be called, for example, Taylor Hams ' + e(S.s) + '. Suffix:</div><input id="llp-sfx" value="' + e(S.s) + '" maxlength="12" style="width:140px; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px;"></div>';
+    $('#llp-box').html(h);
+}
+function lldLpOut() { const S = lldLpSt; if (!S) return null; const o = {}; if (S.on.slice().sort().join() !== '0,1') o.on = S.on.slice().sort(); if (S.x.length) o.x = S.x.slice(); if (S.d) o.d = S.d; if (!S.f) o.f = 0; if (S.s && S.s !== 'F.F.C.') o.s = S.s; return o; }
+$(document).on('click', '#lld-setup-block .llp-sw', function (e) { e.stopPropagation(); const k = +$(this).data('k'), i = lldLpSt.on.indexOf(k); if (i >= 0) lldLpSt.on.splice(i, 1); else lldLpSt.on.push(k); setTimeout(lldLpRender, 0); });
+$(document).on('click', '#lld-setup-block .llp-o', function (e) { e.stopPropagation(); const k = +$(this).data('k'); lldLpOpen[k] = !lldLpOpen[k]; setTimeout(lldLpRender, 0); });
+$(document).on('click', '#lld-setup-block .llp-c', function (e) { e.stopPropagation(); const t = String($(this).data('t')), S = lldLpSt, i = S.x.indexOf(t); if (i >= 0) S.x.splice(i, 1); else if (S.d === t) { S.x.push(t); S.d = ''; } else S.d = t; setTimeout(lldLpRender, 0); });
+$(document).on('click', '#lld-setup-block #llp-ffc', function (e) { e.stopPropagation(); lldLpSt.f = lldLpSt.f ? 0 : 1; setTimeout(lldLpRender, 0); });
+$(document).on('input', '#llp-sfx', function () { lldLpSt.s = $(this).val().trim().slice(0, 12) || 'F.F.C.'; });
 const LLD_LS_HOLDS = { FLEX: ['RB', 'WR', 'TE'], SFLEX: ['QB', 'RB', 'WR', 'TE'], IDP: ['DT', 'DE', 'LB', 'CB', 'S'] };
 let lldLsNames = null, lldLsSel = [], lldLsMsg = '';
 function lldLsEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -27842,7 +27882,7 @@ function lldLsNm(p) { return (lldLsNames && lldLsNames[p]) || p; }
 function lldLsUniq(a) { return a.filter((v, i) => a.indexOf(v) === i); }
 function lldLsRender(keep) {
     const C = window.LLD_CONFIG || {}, sl = C.slotLabels || {}, ob = C.onboarding || {}, two = ob.nameStyle === 'two';
-    if (!lldLsNames || !keep) { lldLsNames = Object.assign({}, C.positionNames || {}); lldLsSel = []; }
+    if (!lldLsNames || !keep) { lldLsNames = Object.assign({}, C.positionNames || {}); lldLsSel = []; lldLpSt = null; }
     const dim = 'color:var(--text-dim);', box = 'padding:10px 12px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:8px;', fs = n => `calc(${n}px * var(--ts,1))`;
     const ttl = t => `<div style="font-size:${fs(12)}; font-weight:900; color:#fff;">${t}</div>`, sub = t => `<div style="font-size:${fs(10)}; ${dim} margin:2px 0 8px; line-height:1.4;">${t}</div>`;
     const inp = (id, v, ph, ml) => `<input id="${id}" value="${lldLsEsc(v)}" placeholder="${ph}" maxlength="${ml || 14}" style="flex:1; min-width:0; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px;">`;
@@ -27859,7 +27899,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b15</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b16</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
@@ -27874,17 +27914,18 @@ function lldLsRender(keep) {
     <div style="${box}">${ttl('Team names')}${sub('How owners enter a team name: the first time they sign in and every time they edit it.')}
         <div style="display:flex; gap:6px;">${btn('lls-one', 'One name box', !two)}${btn('lls-two', 'Location + name', two)}</div>
         <div style="${two ? '' : 'opacity:.45;'} margin-top:8px;"><div style="font-size:${fs(10)}; ${dim} margin-bottom:4px;">Names of the two boxes</div><div style="display:flex; gap:6px;">${inp('lls-l1', ob.l1 || '', 'Location')}${inp('lls-l2', ob.l2 || '', 'Name')}</div>
-        <div style="font-size:${fs(10)}; ${dim} margin:10px 0 4px;">Locations owners can pick from (one per line). Leave empty to let them type their own.</div>
-        <textarea id="lls-locs" rows="5" placeholder="New Jersey&#10;Boston&#10;Chicago" style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px; resize:vertical;">${lldLsEsc((Array.isArray(ob.locs) ? ob.locs : []).join('\n'))}</textarea></div>
+        <div style="font-size:${fs(10)}; ${dim} margin:10px 0 4px;">Your own locations (one per line), listed first for owners.</div>
+        <textarea id="lls-locs" rows="5" placeholder="New Jersey&#10;Boston&#10;Chicago" style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px; resize:vertical;">${lldLsEsc((Array.isArray(ob.locs) ? ob.locs : []).join('\n'))}</textarea><div id="llp-box"></div></div>
         ${sbtn('lls-save-names', 'Save box names and locations')}</div>
     <div id="lls-msg" style="font-size:${fs(11)}; font-weight:700; ${dim} min-height:14px;"></div></div>`);
+    lldLpRender();
 }
 async function lldLsSave(patch) {
     const $m = $('#lls-msg').css('color', '#f59e0b').text('Saving...');
     try {
         const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lldLid()) });
         Object.keys(out).forEach(k => { if (out[k] === null || out[k] === undefined) delete out[k]; });
-        if (out.onboarding) { const ob = out.onboarding, d = {}; if (ob.nameStyle && ob.nameStyle !== 'single') d.nameStyle = ob.nameStyle; if (ob.l1 && ob.l1 !== 'Location') d.l1 = ob.l1; if (ob.l2 && ob.l2 !== 'Name') d.l2 = ob.l2; if (Array.isArray(ob.locs) && ob.locs.length) d.locs = ob.locs; if (ob.on === false) d.on = false; if (Array.isArray(ob.steps) && ob.steps.join() !== 'name,logo,stadium') d.steps = ob.steps; if (Object.keys(d).length) out.onboarding = d; else delete out.onboarding; }
+        if (out.onboarding) { const ob = out.onboarding, d = {}; if (ob.nameStyle && ob.nameStyle !== 'single') d.nameStyle = ob.nameStyle; if (ob.l1 && ob.l1 !== 'Location') d.l1 = ob.l1; if (ob.l2 && ob.l2 !== 'Name') d.l2 = ob.l2; if (Array.isArray(ob.locs) && ob.locs.length) d.locs = ob.locs; if (ob.lp && typeof ob.lp === 'object') d.lp = ob.lp; if (ob.on === false) d.on = false; if (Array.isArray(ob.steps) && ob.steps.join() !== 'name,logo,stadium') d.steps = ob.steps; if (Object.keys(d).length) out.onboarding = d; else delete out.onboarding; }
         const payload = '<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->'; window.lldLrLen = payload.length;
         const ok = await lldLrWrite(payload);
         if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.' + (window.lldLrLast ? ' [' + window.lldLrLast + ' | length ' + (window.lldLrLen || '?') + ']' : '')); return; }
@@ -27910,7 +27951,7 @@ $(document).on('click', '#lls-save-slots', function () {
 $(document).on('click', '#lls-rm-lr', () => lldLsSave({ lineupRules: null }));
 $(document).on('click', '#lls-one', () => lldLsSave(lldLsOb({ nameStyle: 'single' })));
 $(document).on('click', '#lls-two', () => lldLsSave(lldLsOb({ nameStyle: 'two' })));
-$(document).on('click', '#lls-save-names', () => { const seen = {}, locs = String($('#lls-locs').val() || '').split(/\n/).map(x => x.trim().slice(0, 30)).filter(x => x && !seen[x.toLowerCase()] && (seen[x.toLowerCase()] = 1)).slice(0, 80); lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name', locs })); });
+$(document).on('click', '#lls-save-names', () => { const seen = {}, locs = String($('#lls-locs').val() || '').split(/\n/).map(x => x.trim().slice(0, 30)).filter(x => x && !seen[x.toLowerCase()] && (seen[x.toLowerCase()] = 1)).slice(0, 80); lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name', locs, lp: lldLpOut() || {} })); });
 // Show the commissioner's names everywhere a plain position or flex label is drawn. Display only: MFL, scoring and lineup checks still use the real positions.
 function lldNameMap() {
     const C = window.LLD_CONFIG || {}, pn = C.positionNames || {}, m = {};
@@ -27948,18 +27989,21 @@ function lldNameSwap(tx, m) {
 function lldNameFormApply() {
     try {
         const ob = (window.LLD_CONFIG || {}).onboarding || {}; if (!ob.nameStyle) return;
-        const two = ob.nameStyle === 'two', locs = (Array.isArray(ob.locs) ? ob.locs : []).filter(Boolean), l1 = ob.l1 || 'Location', l2 = ob.l2 || 'Name', me = lldMe();
+        const two = ob.nameStyle === 'two', has = lldLocHas(ob), all = [].concat.apply([], lldLocGroups(ob).map(g => g.items)), l1 = ob.l1 || 'Location', l2 = ob.l2 || 'Name', me = lldMe(), sfx = lldLocSfx(ob);
         const st = 'background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:6px; padding:6px 10px; color:#fff; font-size:calc(12px * var(--ts,1)); font-weight:800; width:100%; box-sizing:border-box;';
-        const full = String($('#settings-team-name').text() || lldFrm()[me] || '').trim();
+        const full = String($('#settings-team-name').text() || lldFrm()[me] || '').trim(), blank = /^(franchise|team)\s*\d+$/i.test(full);
         let saved = ''; try { saved = localStorage.getItem('franchise_location_' + me) || ''; } catch (e) { } saved = saved || ((window._teamLocs || {})[me] || '');
-        let loc = '', nick = full;
-        if (two) { loc = saved || locs.filter(l => full.toLowerCase().indexOf(l.toLowerCase() + ' ') === 0)[0] || ''; if (loc && full.toLowerCase().indexOf(loc.toLowerCase()) === 0) nick = full.slice(loc.length).trim(); }
+        let loc = '', nick = blank ? '' : full;
+        if (two && !blank) {
+            if (lldLocFfc(ob) && full.toLowerCase().slice(-(sfx.length + 1)) === (' ' + sfx).toLowerCase()) { loc = '__ffc'; nick = full.slice(0, full.length - sfx.length).trim(); }
+            else { loc = saved || all.filter(l => full.toLowerCase().indexOf(l.toLowerCase() + ' ') === 0)[0] || ''; if (loc && full.toLowerCase().indexOf(loc.toLowerCase()) === 0) nick = full.slice(loc.length).trim(); }
+        } else if (two && blank && ob.lp && ob.lp.d) loc = ob.lp.d;
         let el;
         if (!two) el = $('<input id="edit-location" type="text" style="display:none;">').val('');
-        else if (locs.length) { el = $('<select id="edit-location"></select>').attr('style', st); el.append($('<option value="">').text('Pick ' + l1.toLowerCase())); locs.forEach(x => el.append($('<option>').attr('value', x).text(x))); if (loc && locs.indexOf(loc) < 0) el.append($('<option>').attr('value', loc).text(loc)); el.val(loc); }
+        else if (has) el = $(lldLocSelHtml(ob, loc, 'edit-location', st, 'Pick ' + l1.toLowerCase()));
         else el = $('<input id="edit-location" type="text">').attr({ style: st, placeholder: l1, maxlength: 30 }).val(loc);
         $('#edit-location').replaceWith(el);
-        $('#edit-teamname').attr('placeholder', two ? l2 : 'Team name').val(two ? nick : full);
+        $('#edit-teamname').attr('placeholder', two ? l2 : 'Team name').val(two ? nick : (blank ? '' : full));
         if (!$('#edit-name-err').length) $('#edit-teamname').after('<div id="edit-name-err" style="color:#ef4444; font-size:11px; font-weight:700; display:none;"></div>');
         $('#edit-name-err').hide();
     } catch (e) { }
@@ -27968,9 +28012,10 @@ $(document).on('click', '#edit-team-name-btn', () => { setTimeout(lldNameFormApp
 $(document).on('click', '#edit-team-name-save', function (e) {
     try {
         const ob = (window.LLD_CONFIG || {}).onboarding || {}; if (ob.nameStyle !== 'two') return;
-        const locs = (Array.isArray(ob.locs) ? ob.locs : []).filter(Boolean);
-        if (locs.length && !String($('#edit-location').val() || '').trim()) { $('#edit-name-err').text('Pick a ' + String(ob.l1 || 'location').toLowerCase() + ' first.').show(); e.stopImmediatePropagation(); return; }
-        if (!String($('#edit-teamname').val() || '').trim()) { $('#edit-name-err').text('Enter a ' + String(ob.l2 || 'name').toLowerCase() + ' first.').show(); e.stopImmediatePropagation(); }
+        const v = String($('#edit-location').val() || '').trim(), nick = String($('#edit-teamname').val() || '').trim();
+        if (lldLocHas(ob) && !v) { $('#edit-name-err').text('Pick a ' + String(ob.l1 || 'location').toLowerCase() + ' first.').show(); e.stopImmediatePropagation(); return; }
+        if (!nick) { $('#edit-name-err').text('Enter a ' + String(ob.l2 || 'name').toLowerCase() + ' first.').show(); e.stopImmediatePropagation(); return; }
+        if (v === '__ffc') { $('#edit-location').replaceWith('<input id="edit-location" type="hidden" value="">'); $('#edit-teamname').val(lldLocJoin(ob, nick)); }
     } catch (x) { }
 });
 
@@ -28011,7 +28056,7 @@ function lldOnbOpen(force) {
     const draw = () => {
         const st = steps[i], titles = { name: 'Name your team', logo: 'Pick a logo', stadium: 'Name your stadium' };
         let body = '';
-        if (st === 'name') body = two ? `<label style="${lab}">${lldOnbEsc(l1)}</label>${(Array.isArray(cfg.locs) && cfg.locs.length) ? '<select id="onb-a" style="' + inp + '"><option value="">Pick one…</option>' + cfg.locs.map(x => '<option value="' + lldOnbEsc(x) + '">' + lldOnbEsc(x) + '</option>').join('') + '</select>' : `<input id="onb-a" style="${inp}" maxlength="30" autocomplete="off">`}<label style="${lab}">${lldOnbEsc(l2)}</label><input id="onb-b" style="${inp}" maxlength="30" autocomplete="off">` : `<label style="${lab}">Team name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
+        if (st === 'name') body = two ? `<label style="${lab}">${lldOnbEsc(l1)}</label>${lldLocHas(cfg) ? lldLocSelHtml(cfg, (cfg.lp && cfg.lp.d) || '', 'onb-a', inp, 'Pick one…') : `<input id="onb-a" style="${inp}" maxlength="30" autocomplete="off">`}<label style="${lab}">${lldOnbEsc(l2)}</label><input id="onb-b" style="${inp}" maxlength="30" autocomplete="off">` : `<label style="${lab}">Team name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
         if (st === 'logo') body = `<div style="text-align:center;"><img id="onb-prev" alt="" style="width:84px; height:84px; border-radius:50%; object-fit:cover; background:rgba(255,255,255,0.06); display:none; margin:6px auto 0;"></div><label style="${lab}">Image link (https://...)</label><input id="onb-url" style="${inp}" placeholder="https://i.imgur.com/yourlogo.png" autocomplete="off"><label style="${lab}">Or upload a file (under 400 kB)</label><input id="onb-file" type="file" accept="image/*" style="${inp}"><button type="button" id="onb-helmet" style="width:100%; margin-top:10px; padding:11px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:10px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">No logo? Make a helmet</button>`;
         if (st === 'stadium') body = `<label style="${lab}">Stadium name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
         $('#lld-onb .onb-card').html(`<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim);"><span>Welcome &middot; step ${i + 1} of ${steps.length}</span><span>${lldOnbEsc(lldFrm()[lldMe()] || '')}</span></div><div style="font-size:21px; font-weight:900; color:#fff; margin-top:8px;">${titles[st]}</div>${body}<div id="onb-err" style="min-height:18px; margin-top:8px; font-size:12px; font-weight:700; color:#ef4444;"></div><div style="display:flex; gap:8px; margin-top:6px;"><button type="button" id="onb-skip" style="flex:0 0 auto; padding:13px 16px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:12px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">${i === steps.length - 1 ? 'Skip' : 'Skip step'}</button><button type="button" id="onb-next" style="flex:1; padding:13px; background:var(--accent-blue); color:#fff; border:none; border-radius:12px; font-weight:900; text-transform:uppercase; font-size:13px; cursor:pointer;">${i === steps.length - 1 ? 'Finish' : 'Save &amp; next'}</button></div><div style="text-align:center; margin-top:12px;"><a href="#" id="onb-later" style="font-size:11px; font-weight:800; color:var(--text-dim);">Do this later in Settings</a></div>`);
@@ -28025,7 +28070,7 @@ function lldOnbOpen(force) {
         .on('click.onb', '#onb-next', async function () {
             if (busy) return; const st = steps[i], err = m => $('#onb-err').text(m || ''); let ok = false; busy = true; err(''); $(this).text('Saving...');
             try {
-                if (st === 'name') { const a = ($('#onb-a').val() || '').trim(), b = ($('#onb-b').val() || '').trim(); if (!a || (two && !b)) { err('Please fill in ' + (two ? 'both boxes.' : 'a team name.')); return; } try { localStorage.setItem("franchise_location_" + lldMe(), two ? a : ''); } catch (e) { } await lldOnbSaveName(two ? a + ' ' + b : a); }
+                if (st === 'name') { const a = ($('#onb-a').val() || '').trim(), b = ($('#onb-b').val() || '').trim(); if (!a || (two && !b)) { err('Please fill in ' + (two ? 'both boxes.' : 'a team name.')); return; } const ffc = two && a === '__ffc'; try { localStorage.setItem("franchise_location_" + lldMe(), two && !ffc ? a : ''); } catch (e) { } await lldOnbSaveName(ffc ? lldLocJoin(cfg, b) : (two ? a + ' ' + b : a)); }
                 if (st === 'logo') { const u = ($('#onb-url').val() || '').trim(), f = $('#onb-file')[0] && $('#onb-file')[0].files[0]; if (!u && !f) { err('Paste an image link or choose a file, or skip this step.'); return; } if (f && f.size > 400000) { err('That file is over 400 kB.'); return; } if (u && !/^https:\/\//i.test(u)) { err('The link must start with https://'); return; } const url = await lldOnbSaveCustom(f ? { file: f } : { logo: u }); if (url) { $('#settings-team-logo').attr('src', url + '?t=' + Date.now()); $('#active-team-switcher-btn img').first().attr('src', url + '?t=' + Date.now()); } }
                 if (st === 'stadium') { const a = ($('#onb-a').val() || '').trim(); if (!a) { err('Please enter a stadium name, or skip this step.'); return; } await lldOnbSaveCustom({ stadium: a }); try { lldSet('lld_td_stad_' + lldLid() + '_' + String(lldMe()).padStart(4, '0'), a); } catch (e) { } }
                 ok = true;
