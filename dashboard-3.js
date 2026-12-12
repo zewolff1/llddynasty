@@ -21707,7 +21707,8 @@ function buildPairedRosterHtml(r1, r2, projMap, liveDetails, tc1, tc2) {
     return startersHtml + section('Bench', a.bench, b.bench, 'BN');
 }
 // ===== Matchup list (beta, franchises 0000 and 0001 only): Scores opens on every matchup at a glance; tap one to open it =====
-function lldMlAdmin() { try { return ['0000', '0001'].indexOf(String(myFid).padStart(4, '0')) >= 0; } catch (e) { return false; } }
+function lldMlAdmin() { return true; }
+function lldMlPanelOk() { try { return ['0000', '0001'].indexOf(String(myFid).padStart(4, '0')) >= 0; } catch (e) { return false; } }
 function lldMlActive() { return lldMlAdmin() && ((window._scoresViewMode || 'grid') === 'grid'); }
 const LLD_ML_DEF = { layout: 'cards', show: { names: 1, records: 0, proj: 0, bar: 0, me: 1, median: 1, nfl: 1 }, lg: 44, rad: 20, gap: 10 };
 function lldMlCfg() { let c = {}; try { c = JSON.parse(lldGet('lld_ml_cfg', '{}')) || {}; } catch (e) { } c = Object.assign({}, LLD_ML_DEF, c, { show: Object.assign({}, LLD_ML_DEF.show, c.show || {}) }); if (c.layout !== 'rows') c.layout = 'cards'; return c; }
@@ -21722,7 +21723,7 @@ function lldMlHtml(rows, c) {
     const bar = r => S.bar ? `<div class="ml-bar"><i style="width:${pc(r)}%;background:var(--accent-blue)"></i><i style="width:${100 - pc(r)}%;background:#fb7185"></i></div>` : '';
     const short = n => String(n).split(' ').slice(-2).join(' ');
     const tile = (r, i) => `<button type="button" class="ml-t${S.me && r.isMe ? ' me' : ''}" data-i="${i}"><div class="ml-pair">${lldMlLg(r.t1)}${lldMlLg(r.t2)}</div><div class="ml-sc">${score(r)}</div>${pjl(r)}${S.names ? `<div class="ml-nm"><b>${lldMlTeamName({ name: short(r.t1.name) })}</b> vs <b>${lldMlTeamName({ name: short(r.t2.name) })}</b></div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(r.t1.fid)} · ${lldMlRec(r.t2.fid)}</div>` : ''}${bar(r)}</button>`;
-    const side = (t, rev, r) => `<div class="ml-side${rev ? ' r' : ''}">${lldMlLg(t)}${(S.names || S.records) ? `<div style="min-width:0">${S.names ? `<div class="ml-nm">${lldMlTeamName(t)}</div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(t.fid)}</div>` : ''}</div>` : ''}</div>`;
+    const side = (t, rev, r) => `<div class="ml-side${rev ? ' r' : ''}">${lldMlLg(t)}</div>`;
     const row = (r, i) => `<button type="button" class="ml-row${S.me && r.isMe ? ' me' : ''}" data-i="${i}">${side(r.t1, 0, r)}<div class="ml-mid">${live(r) ? f1(r.t1.score) + ' - ' + f1(r.t2.score) : pc(r) + ' - ' + (100 - pc(r)) + '%'}${S.proj ? `<small>PROJ ${r.m1.toFixed(0)} - ${r.m2.toFixed(0)}</small>` : ''}</div>${side(r.t2, 1, r)}${bar(r)}</button>`;
     const cardTm = (t, m) => `<div class="ml-tm">${lldMlLg(t)}${S.names ? `<div class="ml-nm"><b>${lldMlTeamName(t)}</b></div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(t.fid)}</div>` : ''}</div>`;
     const card = (r, i) => `<button type="button" class="ml-c${S.me && r.isMe ? ' me' : ''}" data-i="${i}"><div class="ml-ch">${cardTm(r.t1, r.m1)}<div><div class="ml-vs">VS</div><div class="ml-sc" style="font-size:17px">${score(r)}</div>${pjl(r)}</div>${cardTm(r.t2, r.m2)}</div>${bar(r)}</button>`;
@@ -21740,7 +21741,7 @@ function lldMlPanel(c) {
 function lldMlPaint() {
     const rows = window._lldMlRows || [], c = lldMlCfg(), box = document.getElementById('lld-ml'); if (!box) return;
     box.style.setProperty('--ml-lg', c.lg + 'px'); box.style.setProperty('--ml-r', c.rad + 'px'); box.style.setProperty('--ml-gap', c.gap + 'px');
-    box.innerHTML = lldMlHtml(rows, c) + lldMlPanel(c);
+    box.innerHTML = lldMlHtml(rows, c) + (lldMlPanelOk() ? lldMlPanel(c) : '');
     try { const nl = $('#lld-scn .scn-rl').filter(function () { return /NFL/i.test(this.textContent); }); nl.add(nl.next('.scn-row')).toggle(!!c.show.nfl); } catch (e) { }
 }
 async function lldMlRender() {

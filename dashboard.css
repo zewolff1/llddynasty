@@ -6446,3 +6446,6 @@ img.team-popup-trigger, img[data-lld-fid], img[src*="franchise_logo"], img[src*=
 .ml-mr{display:flex;align-items:center;gap:10px}.ml-mr>span{flex:none;width:78px;font-size:calc(10px * var(--ts,1));font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}.ml-mr>div{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
 .ml-ml{width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--card-bg)}
 .ml-lg,.ml-ml{border-radius:0 !important;object-fit:contain !important;background:transparent !important}
+.ml-mh{flex-direction:column;align-items:center !important;gap:2px;text-align:center}
+.ml-mr{flex-direction:column;gap:6px;text-align:center}.ml-mr>span{width:auto}.ml-mr>div{justify-content:center}
+.ml-row{grid-template-columns:auto 1fr auto}.ml-side.r{justify-content:flex-end}
