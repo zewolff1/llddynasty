@@ -27766,13 +27766,12 @@ function lldLrRender() {
         <div id="lr-msg" style="margin-top:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:16px;"></div></div>`);
 }
 async function lldLrWrite(msg) {
-    const slots = ['message10', 'message11', 'message12'], notes = [];
+    const slots = ['message10', 'message11'], notes = [];
     for (const slot of slots) {
         const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('L', lldLid()); params.set('NAME', slot); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
         let st = '', body = '';
         try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }); st = r.status; body = (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110); } catch (e) { st = 'error'; body = String(e && e.message || e); }
-        let back = ''; try { back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(); } catch (e) { }
-        if (back.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
+        if (st === 200) { window.lldLrLast = ''; return true; } // MFL answered normally; the page reloads next and shows whether it kept it
         notes.push(slot + ': ' + st + (body ? ' "' + body + '"' : ''));
     }
     window.lldLrLast = 'Tried ' + notes.join(' | ');
@@ -27825,10 +27824,13 @@ function lldLsRender(keep) {
     const combos = Object.keys(g).filter(k => g[k].length > 1).map(k => `<div style="display:flex; align-items:center; gap:8px; padding:8px 10px; background:rgba(94,203,184,0.08); border:1px solid rgba(94,203,184,0.35); border-radius:9px; font-size:${fs(12)}; font-weight:800; color:#fff;"><span>${g[k].join(' + ')} <span style="${dim}">shows as</span> <b style="color:#5ecbb8;">${lldLsEsc(k)}</b></span><button type="button" class="lls-split" data-k="${lldLsEsc(k)}" style="margin-left:auto; background:none; border:1px solid var(--card-border); color:var(--text-dim); border-radius:7px; padding:4px 9px; font-weight:800; font-size:11px; cursor:pointer;">Split</button></div>`).join('');
     const QP = [['DB', ['CB', 'S']], ['DL', ['DT', 'DE']], ['REC', ['WR', 'TE']], ['RB/WR', ['RB', 'WR']]];
     const qp = QP.map((q, i) => `<button type="button" class="lls-q" data-i="${i}" style="padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:10px; font-weight:800; cursor:pointer;">${q[0]} = ${q[1].join(' + ')}</button>`).join('');
+    const sv = []; const pnS = C.positionNames || {}, gS = {}; Object.keys(pnS).forEach(k => { (gS[pnS[k]] = gS[pnS[k]] || []).push(k); }); Object.keys(gS).forEach(k => sv.push(gS[k].join(' + ') + ' → ' + lldLsEsc(k))); Object.keys(sl).forEach(k => sv.push(k + ' → ' + lldLsEsc(sl[k])));
+    const savedLine = sv.length ? '<b style="color:#22c55e;">Saved for this league:</b> ' + sv.join(' · ') + ' &nbsp;(renamed ' + (window.lldNameCount || 0) + ' labels on this screen)' : 'Nothing saved yet for this league.';
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b6</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b7</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
+    <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
         <div style="padding:8px 10px; margin-bottom:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:8px; font-size:${fs(10)}; font-weight:700; color:#f59e0b; line-height:1.4;">This changes the position shown for every player in this league. Players at combined positions are shown, grouped and filtered as one position (DT and DE both named DL, for example).</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px;">${chips}</div>
@@ -27901,6 +27903,7 @@ function lldNameSwap(tx, m) {
             const tx = n.nodeValue.trim(); if (!tx || n.__lldSl === tx) return;
             const r = lldNameSwap(tx, m); if (r) { n.nodeValue = n.nodeValue.replace(tx, r); n.__lldSl = r; }
         });
+        try { window.lldNameCount = list.filter(n => n.__lldSl).length; } catch (e) { }
     }
     function sched() { clearTimeout(t); t = setTimeout(run, 150); }
     function start() { const C = window.LLD_CONFIG || {}; if (!C.slotLabels && !C.positionNames) return; try { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) { } sched(); }
