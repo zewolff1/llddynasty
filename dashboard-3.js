@@ -4583,20 +4583,24 @@ $(document).off('click', '#lld-hm-save').on('click', '#lld-hm-save', async funct
         if (blob && blob.size > 390000) { const sm = document.createElement('canvas'); sm.width = 420; sm.height = Math.round(420 * cv.height / cv.width); sm.getContext('2d').drawImage(cv, 0, 0, sm.width, sm.height); blob = await new Promise(r => sm.toBlob(r, 'image/png')); }
         if (!blob || blob.size > 400000) throw new Error('Image is over 400kB');
         const file = new File([blob], 'helmet.png', { type: 'image/png' });
-        const pageRes = await fetch(`${MFL_ORIGIN}/${year}/csetup?L=${lid}&FRANCHISES=${myFid}&C=FCUSTOM`, { credentials: 'include' });
-        const pageDoc = new DOMParser().parseFromString(await pageRes.text(), 'text/html');
+        const pg = async () => new DOMParser().parseFromString(await (await fetch(`${MFL_ORIGIN}/${year}/csetup?L=${lid}&FRANCHISES=${myFid}&C=FCUSTOM&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(), 'text/html');
+        const pageDoc = await pg(), before = pageDoc.querySelector(`#FRANCHISE_ICON${myFid}`)?.value || '';
+        if (!pageDoc.querySelector('#UPLOAD_KEY')) throw new Error('MFL did not show its logo page for this team (not signed in?)');
         const fd = new FormData();
-        fd.append('form_name', 'customize'); fd.append('LEAGUE_ID', lid); fd.append('C', 'FCUSTOM'); fd.append('FRANCHISES', myFid);
+        fd.append('form_name', 'customize'); fd.append('LEAGUE_ID', lid); fd.append('L', lid); fd.append('C', 'FCUSTOM'); fd.append('FRANCHISES', myFid);
         fd.append('input_expires', pageDoc.querySelector('input[name="input_expires"]')?.value || '');
         fd.append('UPLOAD_KEY', pageDoc.querySelector('#UPLOAD_KEY')?.value || '');
         ['ABBREV', 'STADIUM', 'ICON', 'LOGO'].forEach(k => fd.append(`FRANCHISE_${k}${myFid}`, pageDoc.querySelector(`#FRANCHISE_${k}${myFid}`)?.value || ''));
+        fd.append(`NOTES${myFid}`, pageDoc.querySelector(`#NOTES${myFid}`)?.value || '');
         fd.append(`FRANCHISE_ICON_FILE${myFid}`, file); fd.append(`FRANCHISE_LOGO_FILE${myFid}`, file);
         fd.append('SUBMIT', 'Save Franchise Customization');
         const res = await fetch(`${MFL_ORIGIN}/${year}/csetup`, { method: 'POST', credentials: 'include', body: fd });
-        const resDoc = new DOMParser().parseFromString(await res.text(), 'text/html');
-        const u = resDoc.querySelector(`#FRANCHISE_ICON${myFid}`)?.value;
-        if (u) { $('#settings-team-logo').attr('src', u + '?t=' + Date.now()); $('#active-team-switcher-btn img').first().attr('src', u + '?t=' + Date.now()); }
-        $('#logo-url-editor').hide(); alert('Logo saved!');
+        const resTxt = await res.text(), resDoc = new DOMParser().parseFromString(resTxt, 'text/html');
+        let u = resDoc.querySelector(`#FRANCHISE_ICON${myFid}`)?.value || '';
+        if (!u || u === before) { await new Promise(r => setTimeout(r, 1200)); u = (await pg()).querySelector(`#FRANCHISE_ICON${myFid}`)?.value || ''; }
+        if (!res.ok || !u || u === before) throw new Error('MFL did not keep the picture (HTTP ' + res.status + ', ' + (blob.size / 1000).toFixed(0) + ' kB, logo before: ' + (before ? 'set' : 'empty') + ', after: ' + (u ? 'same' : 'empty') + '). MFL said: ' + resDoc.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 160));
+        $('#settings-team-logo').attr('src', u + (u.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now()); $('#active-team-switcher-btn img').first().attr('src', u + (u.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now());
+        $('#logo-url-editor').hide(); alert('Logo saved! It may take a moment to show everywhere.');
     } catch (e) { alert('Save failed: ' + e.message); }
     btn.text('Use this logo').prop('disabled', false);
 });
@@ -27911,7 +27915,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b20</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b21</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
