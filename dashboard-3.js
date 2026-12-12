@@ -27845,12 +27845,21 @@ function lldLocFfc(ob) { return !!ob.lp && ob.lp.f !== 0; }
 function lldLocSfx(ob) { return (ob.lp && ob.lp.s) || 'F.F.C.'; }
 function lldLocHas(ob) { return lldLocGroups(ob).length > 0 || lldLocFfc(ob); }
 function lldLocSelHtml(ob, cur, id, style, ph) {
-    const e = lldLsEsc, seen = {}; let h = '<select id="' + id + '" style="' + style + '"><option value="">' + e(ph) + '</option>';
-    if (lldLocFfc(ob)) h += '<option value="__ffc"' + (cur === '__ffc' ? ' selected' : '') + '>Name ' + e(lldLocSfx(ob)) + ' (no location)</option>';
-    lldLocGroups(ob).forEach(g => { const it = g.items.filter(x => !seen[x] && (seen[x] = 1)); if (it.length) h += '<optgroup label="' + e(g.n) + '">' + it.map(x => '<option value="' + e(x) + '"' + (x === cur ? ' selected' : '') + '>' + e(x) + '</option>').join('') + '</optgroup>'; });
-    if (cur && cur !== '__ffc' && !seen[cur]) h += '<option value="' + e(cur) + '" selected>' + e(cur) + '</option>';
-    return h + '</select>';
+    const e = lldLsEsc, seen = {}, tabs = [];
+    if (lldLocFfc(ob)) tabs.push({ n: 'No location', items: [['__ffc', 'Name ' + lldLocSfx(ob) + ' (no location)']] });
+    lldLocGroups(ob).forEach(g => { const it = g.items.filter(x => !seen[x] && (seen[x] = 1)); if (it.length) tabs.push({ n: g.n, items: it.map(x => [x, x]) }); });
+    if (cur && cur !== '__ffc' && !seen[cur]) tabs.push({ n: 'Current', items: [[cur, cur]] });
+    let ai = 0; tabs.forEach((t, i) => { if (t.items.some(x => x[0] === cur)) ai = i; });
+    const lbl = v => { for (const t of tabs) for (const x of t.items) if (x[0] === v) return x[1]; return ph; };
+    const ob2 = 'padding:8px 11px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; color:#fff; border:1px solid var(--card-border);';
+    return '<div class="lp-wrap" style="width:100%;"><input type="hidden" id="' + id + '" value="' + e(cur || '') + '" data-ph="' + e(ph) + '"><button type="button" class="lp-field" style="' + style + ' text-align:left; cursor:pointer; display:flex; justify-content:space-between; align-items:center;"><span class="lp-lbl">' + e(cur ? lbl(cur) : ph) + '</span><span style="opacity:.6;">&#9662;</span></button>'
+        + '<div class="lp-panel" style="display:none; margin-top:6px; border:1px solid var(--card-border); border-radius:10px; overflow:hidden; background:rgba(0,0,0,0.25);"><div style="display:flex; gap:4px; overflow-x:auto; padding:6px; border-bottom:1px solid var(--card-border);">'
+        + tabs.map((t, i) => '<button type="button" class="lp-tab" data-i="' + i + '" style="flex:none; white-space:nowrap; border:none; border-radius:999px; padding:7px 11px; font-size:12px; font-weight:800; cursor:pointer; background:' + (i === ai ? 'var(--accent-blue)' : 'transparent') + '; color:' + (i === ai ? '#fff' : 'var(--text-dim)') + ';">' + e(t.n) + '</button>').join('') + '</div>'
+        + tabs.map((t, i) => '<div class="lp-list" data-i="' + i + '" style="display:' + (i === ai ? 'flex' : 'none') + '; flex-wrap:wrap; gap:6px; padding:8px; max-height:210px; overflow-y:auto;">' + t.items.map(x => '<button type="button" class="lp-opt" data-v="' + e(x[0]) + '" data-l="' + e(x[1]) + '" style="' + ob2 + ' background:' + (x[0] === cur ? 'rgba(45,212,191,0.18)' : 'transparent') + '; ' + (x[0] === cur ? 'border-color:var(--accent-blue);' : '') + '">' + e(x[1]) + '</button>').join('') + '</div>').join('') + '</div></div>';
 }
+$(document).on('click', '.lp-field', function (e) { e.stopPropagation(); $(this).closest('.lp-wrap').find('.lp-panel').toggle(); });
+$(document).on('click', '.lp-tab', function (e) { e.stopPropagation(); const w = $(this).closest('.lp-wrap'), i = $(this).data('i'); w.find('.lp-tab').css({ background: 'transparent', color: 'var(--text-dim)' }); $(this).css({ background: 'var(--accent-blue)', color: '#fff' }); w.find('.lp-list').hide().filter('[data-i="' + i + '"]').css('display', 'flex'); });
+$(document).on('click', '.lp-opt', function (e) { e.stopPropagation(); const w = $(this).closest('.lp-wrap'); w.find('input[type=hidden]').val($(this).attr('data-v')); w.find('.lp-lbl').text($(this).attr('data-l')); w.find('.lp-opt').css({ background: 'transparent', 'border-color': 'var(--card-border)' }); $(this).css({ background: 'rgba(45,212,191,0.18)', 'border-color': 'var(--accent-blue)' }); w.find('.lp-panel').hide(); $('#edit-name-err').hide(); });
 function lldLocJoin(ob, nick) { const sfx = lldLocSfx(ob), re = new RegExp('\\s*' + sfx.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'i'); return (String(nick).replace(re, '').trim() + ' ' + sfx).trim(); }
 let lldLpSt = null, lldLpOpen = {};
 function lldLpRender() {
@@ -27902,7 +27911,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b18</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b19</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
