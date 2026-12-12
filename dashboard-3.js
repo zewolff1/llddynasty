@@ -27766,13 +27766,20 @@ function lldLrRender() {
         <div id="lr-msg" style="margin-top:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:16px;"></div></div>`);
 }
 async function lldLrWrite(msg) {
-    const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('NAME', 'message10'); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
-    await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
-    const back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text();
-    return back.indexOf('<!--LLDRULES:') >= 0 || /LLDRULES:/.test(back);
+    const slots = ['message10', 'message11', 'message12'], notes = [];
+    for (const slot of slots) {
+        const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('L', lldLid()); params.set('NAME', slot); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
+        let st = '', body = '';
+        try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }); st = r.status; body = (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110); } catch (e) { st = 'error'; body = String(e && e.message || e); }
+        let back = ''; try { back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(); } catch (e) { }
+        if (back.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
+        notes.push(slot + ': ' + st + (body ? ' "' + body + '"' : ''));
+    }
+    window.lldLrLast = 'Tried ' + notes.join(' | ');
+    return false;
 }
 function lldLrDone(ok, text) {
-    $('#lr-msg').css('color', ok ? '#22c55e' : '#ef4444').text(text);
+    $('#lr-msg').css('color', ok ? '#22c55e' : '#ef4444').text(text + (!ok && window.lldLrLast ? ' [' + window.lldLrLast + ']' : ''));
     if (ok) { try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } setTimeout(() => location.reload(), 900); }
 }
 $(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async function () {
@@ -27820,7 +27827,7 @@ function lldLsRender(keep) {
     const qp = QP.map((q, i) => `<button type="button" class="lls-q" data-i="${i}" style="padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:10px; font-weight:800; cursor:pointer;">${q[0]} = ${q[1].join(' + ')}</button>`).join('');
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b4</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b5</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
         <div style="padding:8px 10px; margin-bottom:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:8px; font-size:${fs(10)}; font-weight:700; color:#f59e0b; line-height:1.4;">This changes the position shown for every player in this league. Players at combined positions are shown, grouped and filtered as one position (DT and DE both named DL, for example).</div>
@@ -27842,20 +27849,20 @@ async function lldLsSave(patch) {
     try {
         const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lldLid()) });
         const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
-        if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.'); return; }
+        if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.' + (window.lldLrLast ? ' [' + window.lldLrLast + ']' : '')); return; }
         try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
         $m.css('color', '#22c55e').text('Saved for this league. Reloading...'); setTimeout(() => location.reload(), 800);
     } catch (e) { $m.css('color', '#ef4444').text('Could not save: ' + (e && e.message || e)); }
 }
 function lldLsOb(ch) { return { onboarding: Object.assign({ on: true, steps: ['name', 'logo', 'stadium'], nameStyle: 'single' }, (window.LLD_CONFIG || {}).onboarding || {}, ch) }; }
-$(document).on('click', '#lld-setup-block .lls-pos', function () { const p = String($(this).data('p')), i = lldLsSel.indexOf(p), keep = $('#lls-pname').val(); if (i >= 0) lldLsSel.splice(i, 1); else lldLsSel.push(p); lldLsMsg = ''; lldLsRender(true); $('#lls-pname').val(keep); });
-$(document).on('click', '#lld-setup-block .lls-q', function () { const QP = [['DB', ['CB', 'S']], ['DL', ['DT', 'DE']], ['REC', ['WR', 'TE']], ['RB/WR', ['RB', 'WR']]], q = QP[+$(this).data('i')]; lldLsSel = q[1].slice(); lldLsMsg = ''; lldLsRender(true); $('#lls-pname').val(q[0]); });
-$(document).on('click', '#lld-setup-block .lls-split', function () { const k = String($(this).data('k')); LLD_LS_POS.forEach(p => { if (lldLsNm(p) === k) delete lldLsNames[p]; }); lldLsMsg = ''; lldLsRender(true); });
-$(document).on('click', '#lls-apply', function () {
+$(document).on('click', '#lld-setup-block .lls-pos', function (e) { e.stopPropagation(); const p = String($(this).data('p')), i = lldLsSel.indexOf(p), keep = $('#lls-pname').val(); if (i >= 0) lldLsSel.splice(i, 1); else lldLsSel.push(p); lldLsMsg = ''; setTimeout(() => { lldLsRender(true); $('#lls-pname').val(keep); }, 0); });
+$(document).on('click', '#lld-setup-block .lls-q', function (e) { e.stopPropagation(); const QP = [['DB', ['CB', 'S']], ['DL', ['DT', 'DE']], ['REC', ['WR', 'TE']], ['RB/WR', ['RB', 'WR']]], q = QP[+$(this).data('i')]; lldLsSel = q[1].slice(); lldLsMsg = ''; setTimeout(() => { lldLsRender(true); $('#lls-pname').val(q[0]); }, 0); });
+$(document).on('click', '#lld-setup-block .lls-split', function (e) { e.stopPropagation(); const k = String($(this).data('k')); LLD_LS_POS.forEach(p => { if (lldLsNm(p) === k) delete lldLsNames[p]; }); lldLsMsg = ''; setTimeout(() => lldLsRender(true), 0); });
+$(document).on('click', '#lls-apply', function (e) { e.stopPropagation();
     const v = String($('#lls-pname').val() || '').trim().toUpperCase().replace(/[^A-Z0-9\/]/g, ''); if (!v || !lldLsSel.length) return;
     const all = LLD_LS_POS.filter(p => lldLsNm(p) === v && lldLsSel.indexOf(p) < 0).concat(lldLsSel);
-    if (!lldLsOk(all)) { lldLsMsg = v + ' already names ' + all.filter(p => lldLsSel.indexOf(p) < 0).join(' + ') + ', which can\'t be combined with ' + lldLsSel.join(' + ') + '. Pick another name.'; lldLsRender(true); return; }
-    lldLsSel.forEach(p => { if (v === p) delete lldLsNames[p]; else lldLsNames[p] = v; }); lldLsSel = []; lldLsMsg = 'Applied. Tap Save position names to keep it.'; lldLsRender(true);
+    if (!lldLsOk(all)) { lldLsMsg = v + ' already names ' + all.filter(p => lldLsSel.indexOf(p) < 0).join(' + ') + ', which can\'t be combined with ' + lldLsSel.join(' + ') + '. Pick another name.'; setTimeout(() => lldLsRender(true), 0); return; }
+    lldLsSel.forEach(p => { if (v === p) delete lldLsNames[p]; else lldLsNames[p] = v; }); lldLsSel = []; lldLsMsg = 'Applied. Tap Save position names to keep it.'; setTimeout(() => lldLsRender(true), 0);
 });
 $(document).on('click', '#lls-save-pos', function () { const m = {}; LLD_LS_POS.forEach(p => { if (lldLsNames && lldLsNames[p] && lldLsNames[p] !== p) m[p] = lldLsNames[p]; }); lldLsSave({ positionNames: Object.keys(m).length ? m : null }); });
 $(document).on('click', '#lls-save-slots', function () {
