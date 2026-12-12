@@ -6398,3 +6398,10 @@ body.gth-trying #gth-chars .gth-crs{display:none}
 
 /* Account menu: a long league list scrolls inside the menu */
 #lld-acct-m { max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+
+/* ===== Team logos are shown as they are, not cropped into circles ===== */
+#settings-team-logo, #team-popup-logo, #active-team-switcher-btn img, .inline-team-logo, .team-next-logo,
+img.team-popup-trigger, img[data-lld-fid], img[src*="franchise_logo"], img[src*="franchise_icon"],
+.lld-bug .b-logo, .lld-led .l-logo, .lld-arena .a-logo {
+    border-radius: 0 !important; object-fit: contain !important; border: none !important; background: transparent !important; box-shadow: none !important;
+}
