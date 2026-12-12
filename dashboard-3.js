@@ -27456,7 +27456,7 @@ setInterval(lldMyBlockTab, 1000); $(lldMyBlockTab);
 (function () {
     const PG = {
         theme: 'Theme', text: 'Text & layout', logos: 'Logos', scores: 'Scores & ticker',
-        team: 'My team', notif: 'Notifications', comm: 'Commissioner tools', sleeper: 'Sleeper', labs: 'Labs'
+        team: 'My team', notif: 'Notifications', comm: 'Commissioner tools', lgrules: 'League rules', sleeper: 'Sleeper', labs: 'Labs'
     };
     function split() {
         const d = document.getElementById('tab-display'); if (!d || d.dataset.sh2) return; d.dataset.sh2 = '1';
@@ -27498,6 +27498,7 @@ setInterval(lldMyBlockTab, 1000); $(lldMyBlockTab);
             ['My team', 'Team info & name style', 'Owner, email, location, team name, font and colors', '', 'team'],
         ];
         if ((window.lldAdmin && window.lldAdmin()) || ((window.LLD && window.LLD.adminFids) || []).indexOf(String(window._lldMyFid || '')) >= 0) R.push(['League', 'Commissioner tools', 'MFL setup and admin links (open on MFL’s site)', '', 'comm']);
+        try { if (typeof lldLrCan === 'function' && lldLrCan()) R.push(['League', 'League rules', 'Lineup slots, cap, tabs and new-owner setup for this league', '', 'lgrules']); } catch (e) { }
         if (sl) R.push(['League', 'Sleeper', 'Your Sleeper leagues', '', 'sleeper']);
         if (window.LLD_STANDALONE && !(window.LLD_APP && window.LLD_APP.other)) R.splice(R.findIndex(r => r[4] === 'team') + 1, 0, ['My team', 'Notifications', 'Pick which alerts this phone gets', '', 'notif']);
         if (window.LLD_STANDALONE && typeof window.lldInstallShow === 'function') R.push(['My team', 'Home Screen icon', 'Change the app icon, then add the app again', '', 'icon']);
@@ -27617,7 +27618,7 @@ setInterval(lldMyBlockTab, 1000); $(lldMyBlockTab);
         $('.lld-b-btn[data-k="wml"][data-v="' + this.dataset.v + '"]').first().trigger('click');
     });
     function page(k) {
-        const tab = { theme: 'tab-display', text: 'tab-display', logos: 'tab-display', scores: 'tab-display', labs: 'tab-display', team: 'tab-team-set', notif: 'tab-notif', comm: 'tab-mflmenu', sleeper: 'tab-sleeper' }[k];
+        const tab = { theme: 'tab-display', text: 'tab-display', logos: 'tab-display', scores: 'tab-display', labs: 'tab-display', team: 'tab-team-set', notif: 'tab-notif', comm: 'tab-mflmenu', lgrules: 'tab-lgrules', sleeper: 'tab-sleeper' }[k];
         $('#sh2-home').hide();
         if (tab !== 'tab-notif') $('.settings-tab-btn[data-target="' + tab + '"]').show().trigger('click'); // runs the original tab code (renders MFL menu, fonts, logo buttons, row tuner)
         $('#team-settings-modal .settings-tab-content').hide();
