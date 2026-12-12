@@ -27780,7 +27780,7 @@ function lldRbText(o) {
         const pn = o.positionNames || {}, g = {}; Object.keys(pn).forEach(k => { (g[pn[k]] = g[pn[k]] || []).push(k); });
         const pt = Object.keys(g).map(k => g[k].join(' + ') + ' now shows as ' + k); if (pt.length) L.push('Position names: ' + pt.join('; ') + '.');
         const sl = o.slotLabels || {}, st = Object.keys(sl).map(k => k + ' is called ' + sl[k]); if (st.length) L.push('Flex slot names: ' + st.join('; ') + '.');
-        const ob = o.onboarding; if (ob) L.push('New-owner setup: ' + (ob.nameStyle === 'two' ? 'team name asked as two boxes (' + (ob.l1 || 'Location') + ' and ' + (ob.l2 || 'Name') + ')' : 'team name asked as one box') + '.');
+        const ob = o.onboarding; if (ob) L.push('New-owner setup: ' + (ob.nameStyle === 'two' ? 'team name asked as two boxes (' + (ob.l1 || 'Location') + ' and ' + (ob.l2 || 'Name') + ')' : 'team name asked as one box') + '.' + (Array.isArray(ob.locs) && ob.locs.length ? ' ' + ob.locs.length + ' set locations to pick from.' : ''));
         if (o.lineupRules) L.push('Starting lineup rules were set for this league.'); if (o.mainTabs) L.push('Visible tabs: ' + o.mainTabs.map(t => String(t).replace('tab-', '')).join(', ') + '.'); if (o.salaryCap) L.push('Salary cap: $' + o.salaryCap + 'm.');
         if (L.length === 1) L.push('All custom settings were cleared.');
     } catch (e) { }
@@ -27859,7 +27859,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b13</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b14</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
@@ -27871,10 +27871,12 @@ function lldLsRender(keep) {
         ${combos ? `<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">${combos}</div>` : ''}
         ${sbtn('lls-save-pos', 'Save position names')}</div>
     <div style="${box}">${ttl('Flex slot names')}${sub('Only changes the label on lineups. Leave a box empty to keep the standard name.')}<div style="display:flex; flex-direction:column; gap:8px;">${slots}</div>${sbtn('lls-save-slots', 'Save slot names')}</div>
-    <div style="${box}">${ttl('New-owner team name')}${sub('How owners are asked to name their team the first time they sign in.')}
+    <div style="${box}">${ttl('Team names')}${sub('How owners enter a team name: the first time they sign in and every time they edit it.')}
         <div style="display:flex; gap:6px;">${btn('lls-one', 'One name box', !two)}${btn('lls-two', 'Location + name', two)}</div>
-        <div style="${two ? '' : 'opacity:.45;'} margin-top:8px;"><div style="font-size:${fs(10)}; ${dim} margin-bottom:4px;">Names of the two boxes</div><div style="display:flex; gap:6px;">${inp('lls-l1', ob.l1 || '', 'Location')}${inp('lls-l2', ob.l2 || '', 'Name')}</div></div>
-        ${sbtn('lls-save-names', 'Save box names')}</div>
+        <div style="${two ? '' : 'opacity:.45;'} margin-top:8px;"><div style="font-size:${fs(10)}; ${dim} margin-bottom:4px;">Names of the two boxes</div><div style="display:flex; gap:6px;">${inp('lls-l1', ob.l1 || '', 'Location')}${inp('lls-l2', ob.l2 || '', 'Name')}</div>
+        <div style="font-size:${fs(10)}; ${dim} margin:10px 0 4px;">Locations owners can pick from (one per line). Leave empty to let them type their own.</div>
+        <textarea id="lls-locs" rows="5" placeholder="New Jersey&#10;Boston&#10;Chicago" style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800; font-size:16px; resize:vertical;">${lldLsEsc((Array.isArray(ob.locs) ? ob.locs : []).join('\n'))}</textarea></div>
+        ${sbtn('lls-save-names', 'Save box names and locations')}</div>
     <div id="lls-msg" style="font-size:${fs(11)}; font-weight:700; ${dim} min-height:14px;"></div></div>`);
 }
 async function lldLsSave(patch) {
@@ -27882,7 +27884,7 @@ async function lldLsSave(patch) {
     try {
         const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lldLid()) });
         Object.keys(out).forEach(k => { if (out[k] === null || out[k] === undefined) delete out[k]; });
-        if (out.onboarding) { const ob = out.onboarding, d = {}; if (ob.nameStyle && ob.nameStyle !== 'single') d.nameStyle = ob.nameStyle; if (ob.l1 && ob.l1 !== 'Location') d.l1 = ob.l1; if (ob.l2 && ob.l2 !== 'Name') d.l2 = ob.l2; if (ob.on === false) d.on = false; if (Array.isArray(ob.steps) && ob.steps.join() !== 'name,logo,stadium') d.steps = ob.steps; if (Object.keys(d).length) out.onboarding = d; else delete out.onboarding; }
+        if (out.onboarding) { const ob = out.onboarding, d = {}; if (ob.nameStyle && ob.nameStyle !== 'single') d.nameStyle = ob.nameStyle; if (ob.l1 && ob.l1 !== 'Location') d.l1 = ob.l1; if (ob.l2 && ob.l2 !== 'Name') d.l2 = ob.l2; if (Array.isArray(ob.locs) && ob.locs.length) d.locs = ob.locs; if (ob.on === false) d.on = false; if (Array.isArray(ob.steps) && ob.steps.join() !== 'name,logo,stadium') d.steps = ob.steps; if (Object.keys(d).length) out.onboarding = d; else delete out.onboarding; }
         const payload = '<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->'; window.lldLrLen = payload.length;
         const ok = await lldLrWrite(payload);
         if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.' + (window.lldLrLast ? ' [' + window.lldLrLast + ' | length ' + (window.lldLrLen || '?') + ']' : '')); return; }
@@ -27908,7 +27910,7 @@ $(document).on('click', '#lls-save-slots', function () {
 $(document).on('click', '#lls-rm-lr', () => lldLsSave({ lineupRules: null }));
 $(document).on('click', '#lls-one', () => lldLsSave(lldLsOb({ nameStyle: 'single' })));
 $(document).on('click', '#lls-two', () => lldLsSave(lldLsOb({ nameStyle: 'two' })));
-$(document).on('click', '#lls-save-names', () => lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name' })));
+$(document).on('click', '#lls-save-names', () => { const seen = {}, locs = String($('#lls-locs').val() || '').split(/\n/).map(x => x.trim().slice(0, 30)).filter(x => x && !seen[x.toLowerCase()] && (seen[x.toLowerCase()] = 1)).slice(0, 80); lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name', locs })); });
 // Show the commissioner's names everywhere a plain position or flex label is drawn. Display only: MFL, scoring and lineup checks still use the real positions.
 function lldNameMap() {
     const C = window.LLD_CONFIG || {}, pn = C.positionNames || {}, m = {};
@@ -27941,6 +27943,36 @@ function lldNameSwap(tx, m) {
     function start() { const C = window.LLD_CONFIG || {}; if (!C.slotLabels && !C.positionNames) return; try { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) { } sched(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 500)); else setTimeout(start, 500);
 })();
+
+// ===== Editing a team name later follows the same one-box / two-box choice (and the set locations) as the first sign-in =====
+function lldNameFormApply() {
+    try {
+        const ob = (window.LLD_CONFIG || {}).onboarding || {}; if (!ob.nameStyle) return;
+        const two = ob.nameStyle === 'two', locs = (Array.isArray(ob.locs) ? ob.locs : []).filter(Boolean), l1 = ob.l1 || 'Location', l2 = ob.l2 || 'Name', me = lldMe();
+        const st = 'background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:6px; padding:6px 10px; color:#fff; font-size:calc(12px * var(--ts,1)); font-weight:800; width:100%; box-sizing:border-box;';
+        const full = String($('#settings-team-name').text() || lldFrm()[me] || '').trim();
+        let saved = ''; try { saved = localStorage.getItem('franchise_location_' + me) || ''; } catch (e) { } saved = saved || ((window._teamLocs || {})[me] || '');
+        let loc = '', nick = full;
+        if (two) { loc = saved || locs.filter(l => full.toLowerCase().indexOf(l.toLowerCase() + ' ') === 0)[0] || ''; if (loc && full.toLowerCase().indexOf(loc.toLowerCase()) === 0) nick = full.slice(loc.length).trim(); }
+        let el;
+        if (!two) el = $('<input id="edit-location" type="text" style="display:none;">').val('');
+        else if (locs.length) { el = $('<select id="edit-location"></select>').attr('style', st); el.append($('<option value="">').text('Pick ' + l1.toLowerCase())); locs.forEach(x => el.append($('<option>').attr('value', x).text(x))); if (loc && locs.indexOf(loc) < 0) el.append($('<option>').attr('value', loc).text(loc)); el.val(loc); }
+        else el = $('<input id="edit-location" type="text">').attr({ style: st, placeholder: l1, maxlength: 30 }).val(loc);
+        $('#edit-location').replaceWith(el);
+        $('#edit-teamname').attr('placeholder', two ? l2 : 'Team name').val(two ? nick : full);
+        if (!$('#edit-name-err').length) $('#edit-teamname').after('<div id="edit-name-err" style="color:#ef4444; font-size:11px; font-weight:700; display:none;"></div>');
+        $('#edit-name-err').hide();
+    } catch (e) { }
+}
+$(document).on('click', '#edit-team-name-btn', () => { setTimeout(lldNameFormApply, 40); });
+$(document).on('click', '#edit-team-name-save', function (e) {
+    try {
+        const ob = (window.LLD_CONFIG || {}).onboarding || {}; if (ob.nameStyle !== 'two') return;
+        const locs = (Array.isArray(ob.locs) ? ob.locs : []).filter(Boolean);
+        if (locs.length && !String($('#edit-location').val() || '').trim()) { $('#edit-name-err').text('Pick a ' + String(ob.l1 || 'location').toLowerCase() + ' first.').show(); e.stopImmediatePropagation(); return; }
+        if (!String($('#edit-teamname').val() || '').trim()) { $('#edit-name-err').text('Enter a ' + String(ob.l2 || 'name').toLowerCase() + ' first.').show(); e.stopImmediatePropagation(); }
+    } catch (x) { }
+});
 
 // ===== FIRST-LOGIN SETUP: a new owner is walked through team name, logo and stadium. Which steps, and how the name is asked, is set by the commissioner in League Rules. =====
 function lldOnbCfg() { const o = (window.LLD_CONFIG && window.LLD_CONFIG.onboarding) || null; return o && o.on ? o : null; }
@@ -27979,7 +28011,7 @@ function lldOnbOpen(force) {
     const draw = () => {
         const st = steps[i], titles = { name: 'Name your team', logo: 'Pick a logo', stadium: 'Name your stadium' };
         let body = '';
-        if (st === 'name') body = two ? `<label style="${lab}">${lldOnbEsc(l1)}</label><input id="onb-a" style="${inp}" maxlength="30" autocomplete="off"><label style="${lab}">${lldOnbEsc(l2)}</label><input id="onb-b" style="${inp}" maxlength="30" autocomplete="off">` : `<label style="${lab}">Team name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
+        if (st === 'name') body = two ? `<label style="${lab}">${lldOnbEsc(l1)}</label>${(Array.isArray(cfg.locs) && cfg.locs.length) ? '<select id="onb-a" style="' + inp + '"><option value="">Pick one…</option>' + cfg.locs.map(x => '<option value="' + lldOnbEsc(x) + '">' + lldOnbEsc(x) + '</option>').join('') + '</select>' : `<input id="onb-a" style="${inp}" maxlength="30" autocomplete="off">`}<label style="${lab}">${lldOnbEsc(l2)}</label><input id="onb-b" style="${inp}" maxlength="30" autocomplete="off">` : `<label style="${lab}">Team name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
         if (st === 'logo') body = `<div style="text-align:center;"><img id="onb-prev" alt="" style="width:84px; height:84px; border-radius:50%; object-fit:cover; background:rgba(255,255,255,0.06); display:none; margin:6px auto 0;"></div><label style="${lab}">Image link (https://...)</label><input id="onb-url" style="${inp}" placeholder="https://i.imgur.com/yourlogo.png" autocomplete="off"><label style="${lab}">Or upload a file (under 400 kB)</label><input id="onb-file" type="file" accept="image/*" style="${inp}"><button type="button" id="onb-helmet" style="width:100%; margin-top:10px; padding:11px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:10px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">No logo? Make a helmet</button>`;
         if (st === 'stadium') body = `<label style="${lab}">Stadium name</label><input id="onb-a" style="${inp}" maxlength="60" autocomplete="off">`;
         $('#lld-onb .onb-card').html(`<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:1px; color:var(--text-dim);"><span>Welcome &middot; step ${i + 1} of ${steps.length}</span><span>${lldOnbEsc(lldFrm()[lldMe()] || '')}</span></div><div style="font-size:21px; font-weight:900; color:#fff; margin-top:8px;">${titles[st]}</div>${body}<div id="onb-err" style="min-height:18px; margin-top:8px; font-size:12px; font-weight:700; color:#ef4444;"></div><div style="display:flex; gap:8px; margin-top:6px;"><button type="button" id="onb-skip" style="flex:0 0 auto; padding:13px 16px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:12px; font-weight:900; text-transform:uppercase; font-size:12px; cursor:pointer;">${i === steps.length - 1 ? 'Skip' : 'Skip step'}</button><button type="button" id="onb-next" style="flex:1; padding:13px; background:var(--accent-blue); color:#fff; border:none; border-radius:12px; font-weight:900; text-transform:uppercase; font-size:13px; cursor:pointer;">${i === steps.length - 1 ? 'Finish' : 'Save &amp; next'}</button></div><div style="text-align:center; margin-top:12px;"><a href="#" id="onb-later" style="font-size:11px; font-weight:800; color:var(--text-dim);">Do this later in Settings</a></div>`);
