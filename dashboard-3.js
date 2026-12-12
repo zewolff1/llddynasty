@@ -10971,8 +10971,7 @@ $('body').append(`
             </div>
 
             <div style="position:relative; width:56px; height:56px; background:#222; border-radius:50%; border:2px solid rgba(255,255,255,0.1); display:flex; align-items:center; justify-content:center; box-shadow:0 4px 15px rgba(0,0,0,0.5);">
-                <img id="settings-team-logo" src="" style="width:100%; height:100%; object-fit:contain; cursor:pointer;" onclick="$('#logo-url-editor').toggle();">
-                <button id="edit-logo-btn" onclick="$('#logo-url-editor').toggle()" style="position:absolute; bottom:-2px; right:-2px; width:18px; height:18px; border-radius:50%; background:var(--accent-blue); border:none; cursor:pointer; font-size:calc(9px * var(--ts,1)); z-index:10;">✏️</button>
+                <img id="settings-team-logo" src="" style="width:100%; height:100%; object-fit:contain; cursor:pointer;">
             </div>
 
             <div style="display:flex; align-items:center; gap:8px; margin-top:6px;">
@@ -28166,7 +28165,7 @@ function lldNameFormApply() {
         $('#edit-name-err').hide();
     } catch (e) { }
 }
-$(document).on('click', '#edit-team-name-btn', () => { setTimeout(lldNameFormApply, 40); });
+document.addEventListener('click', function (e) { const t = e.target && e.target.closest && e.target.closest('#edit-team-name-btn, #settings-team-logo'); if (!t) return; e.stopImmediatePropagation(); e.preventDefault(); lldOnbOpen(true); }, true);
 $(document).on('click', '#edit-team-name-save', function (e) {
     try {
         const ob = (window.LLD_CONFIG || {}).onboarding || {}; if (ob.nameStyle !== 'two') return;
