@@ -11203,7 +11203,7 @@ $(document).on('click', '#toggle-resign-btn', async function() {
         const params = new URLSearchParams();
         params.set('LEAGUE_ID', lid);
         params.set('NAME', 'message8');
-        params.set('MSG', `<!--RESIGNSTATE:${newState}-->`);
+        params.set('MSG', `<!--RESIGNSTATE:${newState}-->` + (typeof lldRulesSuffix === 'function' ? lldRulesSuffix() : ''));
         params.set('LABEL', '');
         params.set('IN_HEADER', 'Yes');
         params.set('IN_FOOTER', 'Yes');
@@ -27765,16 +27765,16 @@ function lldLrRender() {
         <div style="display:flex; gap:8px; margin-top:20px;"><button type="button" id="lr-save" style="flex:1; padding:12px; background:var(--accent-blue); color:#fff; border:none; border-radius:10px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">Save to this league</button><button type="button" id="lr-reset" style="flex:0 0 auto; padding:12px 14px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:10px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">Reset</button></div>
         <div id="lr-msg" style="margin-top:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:16px;"></div></div>`);
 }
+// MFL keeps message slots 7, 8 and 9 for us; slot 10 was accepted but never stored. The rules share slot 8 with the re-sign state, so a re-sign toggle must write them back too (see lldRulesSuffix).
+function lldRulesSuffix() { try { const r = window.LLD_SAVED_RULES; return r && Object.keys(r).length > 1 ? '<!--LLDRULES:' + JSON.stringify(r).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->' : ''; } catch (e) { return ''; } }
 async function lldLrWrite(msg) {
-    const slots = ['message10', 'message11'], notes = [];
-    for (const slot of slots) {
-        const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('L', lldLid()); params.set('NAME', slot); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
-        let st = '', body = '';
-        try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }); st = r.status; body = (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110); } catch (e) { st = 'error'; body = String(e && e.message || e); }
-        if (st === 200) { window.lldLrLast = ''; return true; } // MFL answered normally; the page reloads next and shows whether it kept it
-        notes.push(slot + ': ' + st + (body ? ' "' + body + '"' : ''));
-    }
-    window.lldLrLast = 'Tried ' + notes.join(' | ');
+    const rs = (() => { try { return localStorage.getItem('resign_open_' + lldLid()) !== 'false'; } catch (e) { return true; } })();
+    const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('NAME', 'message8'); params.set('MSG', '<!--RESIGNSTATE:' + rs + '-->' + msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
+    let st = '', body = '';
+    try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }); st = r.status; body = (await r.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90); } catch (e) { st = 'error'; body = String(e && e.message || e); }
+    let back = ''; try { back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(); } catch (e) { }
+    if (back.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
+    window.lldLrLast = 'message8: ' + st + (body ? ' "' + body + '"' : '') + ' | home page ' + (back ? back.length + ' chars, no rules found' : 'could not be read');
     return false;
 }
 function lldLrDone(ok, text) {
@@ -27828,7 +27828,7 @@ function lldLsRender(keep) {
     const savedLine = sv.length ? '<b style="color:#22c55e;">Saved for this league:</b> ' + sv.join(' · ') + ' &nbsp;(renamed ' + (window.lldNameCount || 0) + ' labels on this screen)' : 'Nothing saved yet for this league.';
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b7</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b8</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
