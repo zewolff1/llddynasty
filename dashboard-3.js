@@ -25260,6 +25260,7 @@ const panel = $(`
     // Fetch notifications
     const items = [];
 
+    if (window._lldOnbNeeds) items.push({ icon: '✏️', color: '#00cdb8', title: 'Finish your team setup', desc: 'Name, logo and stadium. This stays here until it is done.', action: () => { $('#notif-panel').remove(); lldOnbOpen(true); } });
     try {
         // Check pending trades
         const tradeRes = await fetch(`${MFL_ORIGIN}/${year}/export?TYPE=pendingTrades&L=${lid}&JSON=1`, { credentials: 'include' });
@@ -27984,7 +27985,7 @@ const LLD_LS_POS = ['QB', 'RB', 'WR', 'TE', 'DT', 'DE', 'LB', 'CB', 'S'], LLD_LS
 const LLD_LP = [["US states", ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming", "Washington D.C.", "D.C."]], ["Pro team cities", ["Arizona", "Atlanta", "Baltimore", "Boston", "Buffalo", "Calgary", "Carolina", "Charlotte", "Chicago", "Cincinnati", "Cleveland", "Columbus", "Dallas", "Denver", "Detroit", "Edmonton", "Green Bay", "Houston", "Indianapolis", "Jacksonville", "Kansas City", "Las Vegas", "Los Angeles", "Memphis", "Miami", "Milwaukee", "Minnesota", "Montreal", "Nashville", "New Orleans", "New York", "Oakland", "Ottawa", "Orlando", "Philadelphia", "Phoenix", "Pittsburgh", "Portland", "Sacramento", "Salt Lake", "San Antonio", "San Diego", "San Francisco", "Seattle", "St. Louis", "Tampa Bay", "Toronto", "Utah", "Vancouver", "Washington", "Winnipeg"]], ["Regions", ["New England", "Mid-Atlantic", "Pacific", "Midwest", "Great Lakes", "Southeast", "Southwest", "Mountain", "Gulf Coast", "Plains", "Northwest", "Appalachian", "Tri-State"]], ["State nicknames", ["Golden State", "Garden State", "Empire State", "Sunshine State", "Lone Star", "Peach State", "Bay State", "Buckeye State", "Keystone State", "Granite State", "Hoosier State", "Show-Me State", "Volunteer State", "Evergreen State", "Aloha State", "Silver State", "Beehive State", "Old Line State", "Ocean State", "Green Mountain State", "Last Frontier", "Magnolia State", "Pelican State", "Sooner State", "Badger State", "North Star State", "Natural State", "Centennial State", "Cornhusker State", "Tar Heel State"]], ["NYC boroughs", ["Manhattan", "Brooklyn", "Queens", "The Bronx", "Staten Island"]], ["US territories", ["Puerto Rico", "Guam", "U.S. Virgin Islands", "American Samoa", "Northern Mariana Islands"]], ["Short state names", ["Jersey", "Hampshire", "Mexico", "Carolina", "Dakota"]]];
 function lldLocGroups(ob) {
     const out = [], custom = (Array.isArray(ob.locs) ? ob.locs : []).filter(Boolean); if (custom.length) out.push({ n: 'Your locations', items: custom });
-    const lp = ob.lp; if (lp) { const on = Array.isArray(lp.on) ? lp.on : [0, 1], hid = Array.isArray(lp.x) ? lp.x : []; LLD_LP.forEach((g, k) => { if (on.indexOf(k) < 0) return; const it = g[1].filter(x => hid.indexOf(x) < 0); if (it.length) out.push({ n: g[0], items: it }); }); }
+    const lp = ob.lp || {}; { const on = Array.isArray(lp.on) ? lp.on : [0, 1], hid = Array.isArray(lp.x) ? lp.x : []; LLD_LP.forEach((g, k) => { if (on.indexOf(k) < 0) return; const it = g[1].filter(x => hid.indexOf(x) < 0); if (it.length) out.push({ n: g[0], items: it }); }); }
     return out;
 }
 function lldLocFfc(ob) { return !!ob.lp && ob.lp.f !== 0; }
@@ -28202,7 +28203,7 @@ async function lldOnbSaveCustom(ch) {
     return ch.logo || null;
 }
 function lldOnbOpen(force) {
-    const cfg = lldOnbCfg() || (force ? { on: true, steps: ['name', 'logo', 'stadium'], nameStyle: 'single' } : null); if (!cfg || document.getElementById('lld-onb')) return;
+    const cfg = lldOnbCfg() || (force ? Object.assign({ steps: ['name', 'logo', 'stadium'], nameStyle: 'single' }, (window.LLD_CONFIG && window.LLD_CONFIG.onboarding) || {}, { on: true }) : null); if (!cfg || document.getElementById('lld-onb')) return;
     const steps = (cfg.steps && cfg.steps.length ? cfg.steps : ['name', 'logo', 'stadium']).filter(k => ['name', 'logo', 'stadium'].indexOf(k) >= 0), two = cfg.nameStyle === 'two', l1 = cfg.l1 || 'Location', l2 = cfg.l2 || 'Nickname';
     if (!steps.length) return;
     const key = `lld_onb_${lldLid()}_${lldMe()}`; let i = 0, busy = false;
@@ -28241,11 +28242,13 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
     try {
         await LLD_READY; await new Promise(r => setTimeout(r, 2500));
         const cfg = lldOnbCfg(); if (!cfg || typeof lldMe() === 'undefined' || !lldMe() || lldMe() === '0000' || /^[a-z]/i.test(String(lldMe()))) return;
-        const key = `lld_onb_${lldLid()}_${lldMe()}`; if (localStorage.getItem(key)) return;
+        const key = `lld_onb_${lldLid()}_${lldMe()}`;
         const steps = cfg.steps || ['name', 'logo', 'stadium'], f = await lldOnbPage('FRANCHISE'), c = await lldOnbPage('FCUSTOM');
         const nm = (f.querySelector(`#FRANCHISE_NAME${lldMe()}`)?.value || '').trim(), hasName = f.querySelector(`#FRANCHISE_NAME${lldMe()}`) !== null, hasCustom = c.querySelector(`#FRANCHISE_STADIUM${lldMe()}`) !== null;
         if (!hasName && !hasCustom) return; // MFL pages not readable: do not nag
         const needs = (steps.indexOf('name') >= 0 && hasName && (!nm || /^(franchise|team)\s*\d+$/i.test(nm))) || (steps.indexOf('logo') >= 0 && hasCustom && !(c.querySelector(`#FRANCHISE_ICON${lldMe()}`)?.value || '').trim()) || (steps.indexOf('stadium') >= 0 && hasCustom && !(c.querySelector(`#FRANCHISE_STADIUM${lldMe()}`)?.value || '').trim());
+        window._lldOnbNeeds = !!needs; if (needs) { try { $('#notif-badge').show(); } catch (e) { } }
+        if (localStorage.getItem(key)) return;
         if (needs) lldOnbOpen(false); else localStorage.setItem(key, '1');
     } catch (e) { }
 })();
