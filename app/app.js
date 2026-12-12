@@ -210,6 +210,25 @@
   function trackMsg(body) {            // the dashboard just saved a message slot: keep the app's copy in step
     try { var o = msgParse(new URLSearchParams(body).get('MSG') || ''); Object.keys(o).forEach(function (k) { msgs.v[k] = o[k]; }); msgs.t = Date.now(); msgSave(); msgPaint(); } catch (e) { }
   }
+  /* League settings the commissioner saved from Settings live in a hidden message board thread: owners can post there, home page messages need a commissioner login. Only the commissioner's posts count. */
+  function boardRules() {
+    var base = 'https://' + C.host + '/' + msgYear() + '/export?L=' + C.leagueId + '&JSON=1&TYPE=', trust = ['0000', '0001'].concat(((msgs.cfg && msgs.cfg.adminFids) || []).map(function (f) { return String(f).padStart(4, '0'); }));
+    function arr(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
+    function dec(t) { var m = /LLDRULES1:([A-Za-z0-9_\-]+)/.exec(String(t || '')); if (!m) return null; try { var b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return decodeURIComponent(escape(atob(b))); } catch (e) { return null; } }
+    return window.fetch(base + 'messageBoard').then(function (r) { return r.json(); }).then(function (j) {
+      var mb = j && (j.messageBoard || j.messageboard || j), th = arr(mb && (mb.thread || mb.threads || mb.topic)).filter(function (t) { return (t.subject || t.title || t.topic) === '[LLD-DATA] League Rules'; });
+      if (!th.length) return;
+      return window.fetch(base + 'messageBoardThread&THREAD=' + encodeURIComponent(th[0].id || th[0].threadId || th[0].thread)).then(function (r) { return r.json(); }).then(function (j2) {
+        var t2 = j2 && (j2.messageBoardThread || j2.thread || j2.messageBoard || j2), best = null;
+        arr(t2 && (t2.post || t2.posts || t2.message)).forEach(function (p) {
+          var f = String(p.franchise || p.franchise_id || p.author || p.poster || '').padStart(4, '0'), ts = Number(p.timestamp || p.postTime || p.time || 0), d = dec(p.body || p.message || p.text || p.content);
+          if (d != null && trust.indexOf(f) >= 0 && (!best || ts >= best.ts)) best = { ts: ts, d: d };
+        });
+        if (best) { msgs.v.LLDRULES = best.d === '{}' ? '' : best.d; msgs.t = Date.now(); msgSave(); msgPaint(); }
+      });
+    }).catch(function () { });
+  }
+  window.lldAppSetRules = function (j) { msgs.v.LLDRULES = j || ''; msgs.t = Date.now(); msgSave(); msgPaint(); };
   function parse2(v) { var m = String(v || '').match(/<!--LLDRULES:([\s\S]*?)-->/); return m && m[1] ? m[1] : ''; }
   function loadMsgs() {
     msgLoad(); msgPaint();
@@ -220,11 +239,7 @@
       var o = msgParse(html);
       Object.keys(o).forEach(function (k) { msgs.v[k] = o[k]; });
       msgs.cfg = cfgParse(html); msgs.t = Date.now(); msgSave(); msgPaint();
-      if (!o.LLDRULES) return window.fetch('https://' + C.host + '/' + msgYear() + '/csetup?L=' + C.leagueId + '&C=HMPGMSG&SEQNO=8').then(function (r) { return r.ok ? r.text() : ''; }).then(function (h2) {
-        // the home page may not print every message; the commissioner setup page for slot 8 always shows it
-        var d = new DOMParser().parseFromString(h2 || '', 'text/html'), t = d.querySelector('textarea[name="MSG"]'), p = parse2(t ? t.value : '');
-        if (p) { msgs.v.LLDRULES = p; msgs.t = Date.now(); msgSave(); msgPaint(); }
-      }).catch(function () { });
+      return boardRules();
     }).catch(function () { });
     return Promise.race([go, sleep(wait)]);
   }

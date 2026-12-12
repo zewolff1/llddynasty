@@ -11203,7 +11203,7 @@ $(document).on('click', '#toggle-resign-btn', async function() {
         const params = new URLSearchParams();
         params.set('LEAGUE_ID', lid);
         params.set('NAME', 'message8');
-        params.set('MSG', `<!--RESIGNSTATE:${newState}-->` + (typeof lldRulesSuffix === 'function' ? lldRulesSuffix() : ''));
+        params.set('MSG', `<!--RESIGNSTATE:${newState}-->`);
         params.set('LABEL', '');
         params.set('IN_HEADER', 'Yes');
         params.set('IN_FOOTER', 'Yes');
@@ -27765,25 +27765,37 @@ function lldLrRender() {
         <div style="display:flex; gap:8px; margin-top:20px;"><button type="button" id="lr-save" style="flex:1; padding:12px; background:var(--accent-blue); color:#fff; border:none; border-radius:10px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">Save to this league</button><button type="button" id="lr-reset" style="flex:0 0 auto; padding:12px 14px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:10px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">Reset</button></div>
         <div id="lr-msg" style="margin-top:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:16px;"></div></div>`);
 }
-// MFL keeps message slots 7, 8 and 9 for us; slot 10 was accepted but never stored. The rules share slot 8 with the re-sign state, so a re-sign toggle must write them back too (see lldRulesSuffix).
-function lldRulesSuffix() { try { const r = window.LLD_SAVED_RULES; return r && Object.keys(r).length > 1 ? '<!--LLDRULES:' + JSON.stringify(r).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->' : ''; } catch (e) { return ''; } }
+// League settings are kept as posts in a hidden message board thread. Owners can post there from the app (home page messages need the commissioner's own MFL login), and only the commissioner's posts are trusted when reading.
+const LLD_RB_SUBJ = '[LLD-DATA] League Rules';
+function lldRbEnc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function lldRbDec(t) { const m = /LLDRULES1:([A-Za-z0-9_\-]+)/.exec(String(t || '')); if (!m) return null; try { let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (e) { return null; } }
+function lldRbArr(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
+function lldRbTrusted() { return ['0000', '0001'].concat(((window.LLD && LLD.adminFids) || []).map(f => String(f).padStart(4, '0'))); }
+async function lldRbJson(extra) { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?${extra}&L=${lldLid()}&JSON=1&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' }), t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error('MFL answered with something that is not data: ' + t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)); } }
+async function lldRbThreads() { const j = await lldRbJson('TYPE=messageBoard'), mb = j && (j.messageBoard || j.messageboard || j); return lldRbArr(mb && (mb.thread || mb.threads || mb.topic)).map(t => ({ id: t.id || t.threadId || t.thread || t.topic_id, subject: t.subject || t.title || t.topic || '' })).filter(t => t.id && t.subject === LLD_RB_SUBJ); }
+async function lldRbPosts(id) { const j = await lldRbJson('TYPE=messageBoardThread&THREAD=' + encodeURIComponent(id)), th = j && (j.messageBoardThread || j.thread || j.messageBoard || j); return lldRbArr(th && (th.post || th.posts || th.message)).map(p => ({ fid: String(p.franchise || p.franchise_id || p.author || p.poster || '').padStart(4, '0'), ms: Number(p.timestamp || p.postTime || p.time || 0), text: p.body || p.message || p.text || p.content || '' })); }
 async function lldLrWrite(msg) {
-    const rs = (() => { try { return localStorage.getItem('resign_open_' + lldLid()) !== 'false'; } catch (e) { return true; } })();
-    const params = new URLSearchParams(); params.set('LEAGUE_ID', lldLid()); params.set('NAME', 'message8'); params.set('MSG', '<!--RESIGNSTATE:' + rs + '-->' + msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
-    let st = '', body = '';
-    try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }); st = r.status; body = (await r.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400); } catch (e) { st = 'error'; body = String(e && e.message || e); }
-    // Check what MFL really stored by opening the same message slot on the commissioner setup page (the page the dashboard already reads its other settings from)
-    let stored = '', back = '';
-    let csn = ''; try { const cr = await fetch(`${MFL_ORIGIN}/${lldYr()}/csetup?L=${lldLid()}&C=HMPGMSG&SEQNO=8&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' }), ct = await cr.text(); csn = cr.status + ' ' + ct.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().replace(/^.*?My Account\s*/i, '').slice(0, 170); const d = new DOMParser().parseFromString(ct, 'text/html'); stored = (d.querySelector('textarea[name="MSG"]') || {}).value; if (stored == null) stored = null; } catch (e) { stored = null; csn = 'error ' + (e && e.message || e); }
-    if (stored && stored.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
-    try { back = await (await fetch(`${MFL_ORIGIN}/${lldYr()}/home/${lldLid()}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text(); } catch (e) { }
-    if (back.indexOf('LLDRULES:') >= 0) { window.lldLrLast = ''; return true; }
-    window.lldLrLast = 'save reply: ' + st + (body ? ' "' + body.replace(/^.*?My Account\s*/i, '').slice(0, 170) + '"' : '') + ' | setup page slot 8: ' + (stored === null ? 'no message box found; page said "' + csn + '"' : stored === '' ? 'empty' : 'holds "' + stored.slice(0, 60) + '"') + ' | home page: ' + (back ? back.length + ' chars' : 'unreadable');
-    return false;
+    const jm = /LLDRULES:([\s\S]*?)-->/.exec(msg || ''), obj = jm && jm[1] ? JSON.parse(jm[1]) : {}, tok = 'LLDRULES1:' + lldRbEnc(obj);
+    let detail = '';
+    try {
+        const th = await lldRbThreads(), params = new URLSearchParams(); params.set('TYPE', 'messageBoard'); params.set('L', lldLid());
+        if (th.length) params.set('THREAD', th[0].id); else params.set('SUBJECT', LLD_RB_SUBJ);
+        params.set('BODY', tok);
+        const res = await fetch(`${MFL_ORIGIN}/${lldYr()}/import`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }), txt = await res.text(), em = txt.match(/<error[^>]*>([\s\S]*?)<\/error>/i);
+        if (em) { window.lldLrLast = 'MFL refused the post: ' + em[1].trim().slice(0, 160); return false; }
+        if (!res.ok) { window.lldLrLast = 'MFL answered HTTP ' + res.status; return false; }
+        detail = 'posted (' + (th.length ? 'reply' : 'new thread') + ')';
+        await new Promise(r => setTimeout(r, 900));
+        const th2 = await lldRbThreads(); let found = false;
+        for (const t of th2) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
+        if (found) { window.lldLrLast = ''; window.lldLrSavedJson = Object.keys(obj).length ? JSON.stringify(obj) : ''; return true; }
+        window.lldLrLast = detail + ', but the board does not show it back as the latest post from you (' + th2.length + ' rules thread' + (th2.length === 1 ? '' : 's') + ' found)';
+        return false;
+    } catch (e) { window.lldLrLast = (detail ? detail + '; ' : '') + String(e && e.message || e); return false; }
 }
 function lldLrDone(ok, text) {
     $('#lr-msg').css('color', ok ? '#22c55e' : '#ef4444').text(text + (!ok && window.lldLrLast ? ' [' + window.lldLrLast + ']' : ''));
-    if (ok) { try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } setTimeout(() => location.reload(), 900); }
+    if (ok) { try { if (window.lldAppSetRules) window.lldAppSetRules(window.lldLrSavedJson || ''); else Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } setTimeout(() => location.reload(), 900); }
 }
 $(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async function () {
     const btn = $(this).prop('disabled', true).text('Saving...');
@@ -27832,7 +27844,7 @@ function lldLsRender(keep) {
     const savedLine = sv.length ? '<b style="color:#22c55e;">Saved for this league:</b> ' + sv.join(' · ') + ' &nbsp;(renamed ' + (window.lldNameCount || 0) + ' labels on this screen)' : 'Nothing saved yet for this league.';
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b11</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b12</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
@@ -27859,7 +27871,7 @@ async function lldLsSave(patch) {
         const payload = '<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->'; window.lldLrLen = payload.length;
         const ok = await lldLrWrite(payload);
         if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.' + (window.lldLrLast ? ' [' + window.lldLrLast + ' | length ' + (window.lldLrLen || '?') + ']' : '')); return; }
-        try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+        try { if (window.lldAppSetRules) window.lldAppSetRules(window.lldLrSavedJson || ''); else Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
         $m.css('color', '#22c55e').text('Saved for this league. Reloading...'); setTimeout(() => location.reload(), 800);
     } catch (e) { $m.css('color', '#ef4444').text('Could not save: ' + (e && e.message || e)); }
 }
