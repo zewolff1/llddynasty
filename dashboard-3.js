@@ -27774,8 +27774,21 @@ function lldRbTrusted() { return ['0000', '0001'].concat(((window.LLD && LLD.adm
 async function lldRbJson(extra) { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?${extra}&L=${lldLid()}&JSON=1&rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' }), t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error('MFL answered with something that is not data: ' + t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)); } }
 async function lldRbThreads() { const j = await lldRbJson('TYPE=messageBoard'), mb = j && (j.messageBoard || j.messageboard || j); return lldRbArr(mb && (mb.thread || mb.threads || mb.topic)).map(t => ({ id: t.id || t.threadId || t.thread || t.topic_id, subject: t.subject || t.title || t.topic || '' })).filter(t => t.id && t.subject === LLD_RB_SUBJ); }
 async function lldRbPosts(id) { const j = await lldRbJson('TYPE=messageBoardThread&THREAD=' + encodeURIComponent(id)), th = j && (j.messageBoardThread || j.thread || j.messageBoard || j); return lldRbArr(th && (th.post || th.posts || th.message)).map(p => ({ fid: String(p.franchise || p.franchise_id || p.author || p.poster || '').padStart(4, '0'), ms: Number(p.timestamp || p.postTime || p.time || 0), text: p.body || p.message || p.text || p.content || '' })); }
+function lldRbText(o) {
+    const L = ['League setup was updated by the commissioner.'];
+    try {
+        const pn = o.positionNames || {}, g = {}; Object.keys(pn).forEach(k => { (g[pn[k]] = g[pn[k]] || []).push(k); });
+        const pt = Object.keys(g).map(k => g[k].join(' + ') + ' now shows as ' + k); if (pt.length) L.push('Position names: ' + pt.join('; ') + '.');
+        const sl = o.slotLabels || {}, st = Object.keys(sl).map(k => k + ' is called ' + sl[k]); if (st.length) L.push('Flex slot names: ' + st.join('; ') + '.');
+        const ob = o.onboarding; if (ob) L.push('New-owner setup: ' + (ob.nameStyle === 'two' ? 'team name asked as two boxes (' + (ob.l1 || 'Location') + ' and ' + (ob.l2 || 'Name') + ')' : 'team name asked as one box') + '.');
+        if (o.lineupRules) L.push('Starting lineup rules were set for this league.'); if (o.mainTabs) L.push('Visible tabs: ' + o.mainTabs.map(t => String(t).replace('tab-', '')).join(', ') + '.'); if (o.salaryCap) L.push('Salary cap: $' + o.salaryCap + 'm.');
+        if (L.length === 1) L.push('All custom settings were cleared.');
+    } catch (e) { }
+    L.push('The dashboard reads the code line below. Please do not edit or reply to this post.');
+    return L.join('<br>') + '<br>';
+}
 async function lldLrWrite(msg) {
-    const jm = /LLDRULES:([\s\S]*?)-->/.exec(msg || ''), obj = jm && jm[1] ? JSON.parse(jm[1]) : {}, tok = 'LLDRULES1:' + lldRbEnc(obj);
+    const jm = /LLDRULES:([\s\S]*?)-->/.exec(msg || ''), obj = jm && jm[1] ? JSON.parse(jm[1]) : {}, tok = lldRbText(obj) + 'LLDRULES1:' + lldRbEnc(obj);
     let detail = '';
     try {
         const th = await lldRbThreads(), params = new URLSearchParams(); params.set('TYPE', 'messageBoard'); params.set('L', lldLid());
@@ -27841,10 +27854,12 @@ function lldLsRender(keep) {
     const QP = [['DB', ['CB', 'S']], ['DL', ['DT', 'DE']], ['REC', ['WR', 'TE']], ['RB/WR', ['RB', 'WR']]];
     const qp = QP.map((q, i) => `<button type="button" class="lls-q" data-i="${i}" style="padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:10px; font-weight:800; cursor:pointer;">${q[0]} = ${q[1].join(' + ')}</button>`).join('');
     const sv = []; const pnS = C.positionNames || {}, gS = {}; Object.keys(pnS).forEach(k => { (gS[pnS[k]] = gS[pnS[k]] || []).push(k); }); Object.keys(gS).forEach(k => sv.push(gS[k].join(' + ') + ' → ' + lldLsEsc(k))); Object.keys(sl).forEach(k => sv.push(k + ' → ' + lldLsEsc(sl[k])));
-    const savedLine = sv.length ? '<b style="color:#22c55e;">Saved for this league:</b> ' + sv.join(' · ') + ' &nbsp;(renamed ' + (window.lldNameCount || 0) + ' labels on this screen)' : 'Nothing saved yet for this league.';
+    const lrx = (window.LLD_SAVED_RULES && window.LLD_SAVED_RULES.lineupRules) ? '<div style="margin-top:6px; padding:8px 10px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:8px; color:#f59e0b; font-weight:700;">Starting lineup rules from the old League rules screen are saved and are replacing MFL\'s own lineup settings on the Team tab. <button type="button" id="lls-rm-lr" style="margin-left:6px; padding:4px 10px; border-radius:7px; border:none; background:#f59e0b; color:#000; font-weight:900; font-size:11px; cursor:pointer;">Remove them</button></div>' : '';
+    const savedLine0 = sv.length ? '<b style="color:#22c55e;">Saved for this league:</b> ' + sv.join(' · ') + ' &nbsp;(renamed ' + (window.lldNameCount || 0) + ' labels on this screen)' : 'Nothing saved yet for this league.';
+    const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b12</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b13</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
@@ -27890,6 +27905,7 @@ $(document).on('click', '#lls-save-slots', function () {
     const m = {}; ['FLEX', 'SFLEX', 'IDP'].forEach(k => { const v = String($('#lls-' + k).val() || '').trim(); if (v && v !== k) m[k] = v; });
     lldLsSave({ slotLabels: Object.keys(m).length ? m : null });
 });
+$(document).on('click', '#lls-rm-lr', () => lldLsSave({ lineupRules: null }));
 $(document).on('click', '#lls-one', () => lldLsSave(lldLsOb({ nameStyle: 'single' })));
 $(document).on('click', '#lls-two', () => lldLsSave(lldLsOb({ nameStyle: 'two' })));
 $(document).on('click', '#lls-save-names', () => lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name' })));
