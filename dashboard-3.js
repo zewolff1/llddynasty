@@ -28255,7 +28255,16 @@ async function lldOnbSaveCustom(ch) {
     else { body = new URLSearchParams(rows).toString(); headers = { 'Content-Type': 'application/x-www-form-urlencoded' }; }
     const res = await fetch(`${MFL_ORIGIN}/${lldYr()}/csetup`, { method: 'POST', credentials: 'include', headers, body });
     if (!res.ok) throw new Error('MFL did not accept the change');
-    if (ch.file) { const rd = new DOMParser().parseFromString(await res.text(), 'text/html'); return rd.querySelector(`#FRANCHISE_ICON${lldMe()}`)?.value || null; }
+    if (ch.logo !== undefined || ch.file) {
+        const before = g('FRANCHISE_ICON'); let after = '';
+        try { const rd = await lldOnbPage('FCUSTOM'); after = (rd.querySelector(`#FRANCHISE_ICON${lldMe()}`)?.value || '').trim(); } catch (e) { after = null; }
+        if (after !== null) {
+            const norm = x => String(x || '').replace(/^https?:\/\//i, '').replace(/\?.*$/, '');
+            const kept = ch.file ? (after && after !== before) : (after && norm(after) === norm(ch.logo));
+            if (!kept) throw new Error('MFL did not keep the logo (it now has: ' + (after || 'nothing') + '). MFL only saves it when you are signed in as the team owner, not as the commissioner.');
+        }
+        return ch.file ? (after || null) : (ch.logo || null);
+    }
     return ch.logo || null;
 }
 function lldOnbOpen(force) {
