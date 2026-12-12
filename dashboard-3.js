@@ -3780,6 +3780,59 @@ function lldGthRulesHtml() {
     return `<div style="padding:4px 0 80px;"><div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:12px; padding-bottom:4px;">${Object.keys(T).map(k => `<button type="button" class="lld-hdr-btn gth-rt ${k === cur ? 'on' : ''}" data-k="${k}" style="flex:none; white-space:nowrap;">${T[k][0]}</button>`).join('')}</div>${T[cur][1]}</div>`;
 }
 $(document).on('click', '.gth-rt', function () { window._gthRulesTab = this.dataset.k; $('#rules-content-container').html(lldGthRulesHtml()); lldGthTutInit(); });
+// ===== Rules page: pull what MFL knows (roster, lineup, scoring, schedule) instead of typed-in text =====
+const LLD_RL = { data: null, busy: null };
+function lldRlT(x) { return x && typeof x === 'object' ? (x.$t != null ? String(x.$t) : '') : (x == null ? '' : String(x)); }
+function lldRlA(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
+function lldRlEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function lldRlLoad() {
+    if (LLD_RL.data) return LLD_RL.data;
+    if (LLD_RL.busy) return LLD_RL.busy;
+    const u = t => `${MFL_ORIGIN}/${lldYr()}/export?TYPE=${t}&L=${lldLid()}&JSON=1`;
+    LLD_RL.busy = (async () => {
+        const [lg, ru, al] = await Promise.all([lldTickJson(u('league')).catch(() => null), lldTickJson(u('rules')).catch(() => null), lldTickJson(u('allRules')).catch(() => null)]);
+        const L = (lg && lg.league) || null; if (!L) return null;
+        const labels = {}; lldRlA(al && al.allRules && al.allRules.rule).forEach(r => { const k = lldRlT(r.abbreviation) || lldRlT(r.event); if (k) labels[k] = lldRlT(r.description) || lldRlT(r.detailedDescription) || k; });
+        const groups = lldRlA(ru && ru.rules && ru.rules.positionRules).map(g => ({ pos: lldRlT(g.positions).split('|').filter(Boolean), rules: lldRlA(g.rule).map(r => ({ ev: lldRlT(r.event), pts: lldRlT(r.points), rng: lldRlT(r.range) })) })).filter(g => g.rules.length);
+        return (LLD_RL.data = { L, labels, groups });
+    })();
+    const d = await LLD_RL.busy; LLD_RL.busy = null; return d;
+}
+function lldRlCard(title, body) { return `<div class="rl-live" style="background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:8px; padding:12px;"><div style="font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; margin-bottom:8px;">${lldRlEsc(title)}</div>${body}</div>`; }
+function lldRlRow(a, b, last) { return `<div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0;${last ? '' : ' border-bottom:1px solid rgba(255,255,255,0.05);'}"><span style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${a}</span><span style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#fff; text-align:right;">${b}</span></div>`; }
+function lldRlPts(p) { const per = p.charAt(0) === '*', v = per ? p.slice(1) : p, n = parseFloat(v); const s = isNaN(n) ? lldRlEsc(v) : String(+n.toFixed(4)); return per ? s + ' pts each' : s + (Math.abs(n) === 1 ? ' pt' : ' pts'); }
+function lldRlRange(r) { if (!r || /^(-?\d+)?-?999\d*$/.test(r) || r === '0-999' || r === '-999-999' || r === '0-9999') return ''; return ' (' + lldRlEsc(r.replace(/^(-?\d+)-(-?\d+)$/, '$1 to $2')) + ')'; }
+function lldRlCards(D) {
+    const L = D.L, n = x => parseInt(x, 10), out = {}, num = x => { const v = n(x); return isNaN(v) ? null : v; };
+    const rs = num(L.rosterSize), ir = num(L.injuredReserve) || 0, tx = num(L.taxiSquad) || 0, cap = parseFloat(L.salaryCapAmount);
+    let rows = ''; if (rs) rows += lldRlRow('Active roster', rs + ' players'); if (ir) rows += lldRlRow('Injured reserve', ir + ' spots'); if (tx) rows += lldRlRow('Taxi squad', tx + ' spots'); if (cap > 0) rows += lldRlRow('Salary cap', '$' + cap.toLocaleString()); rows += lldRlRow('Teams', lldRlA(L.franchises && L.franchises.franchise).length || num((L.franchises || {}).count) || '');
+    out.roster = lldRlCard('Roster', rows);
+    const pos = lldRlA(L.starters && L.starters.position); if (pos.length) out.lineup = lldRlCard('Starting Lineup', pos.map((p, i) => { const m = String(p.limit || '').match(/^(\d+)(?:-(\d+))?$/), a = m ? +m[1] : null, b = m ? (m[2] != null ? +m[2] : a) : null, d = a == null ? '' : (a === b ? a + (a === 1 ? ' starter' : ' starters') : a + ' to ' + b + ' starters'); return lldRlRow(`<b style="color:#fff;">${lldRlEsc(p.name)}</b>`, d, i === pos.length - 1); }).join('') + (num(L.starters.count) ? lldRlRow('Total starters', num(L.starters.count)) : ''));
+    out.scoring = D.groups.map(g => { const nm = g.pos.join(', ') || 'All'; return lldRlCard('Scoring · ' + nm, g.rules.map((r, i) => lldRlRow(lldRlEsc(D.labels[r.ev] || r.ev) + lldRlRange(r.rng), lldRlPts(r.pts), i === g.rules.length - 1)).join('')); }).join('');
+    const reg = num(L.lastRegularSeasonWeek), po = num(L.playoffTeams), end = num(L.endWeek); let f = '';
+    if (reg) f += lldRlRow('Regular season', 'Weeks ' + (num(L.startWeek) || 1) + ' to ' + reg);
+    if (po) f += lldRlRow('Playoff teams', po);
+    if (reg && end && end > reg) f += lldRlRow('Playoffs', 'Weeks ' + (reg + 1) + ' to ' + end);
+    if (f) out.format = lldRlCard('Schedule', f);
+    return out;
+}
+async function lldRulesLive() {
+    const box = document.getElementById('rules-tab-content') || document.getElementById('rules-content-container'); if (!box || box.querySelector('.rl-live') || box.dataset.rlBusy === '1') return;
+    const heads = Array.from(box.querySelectorAll('div')).filter(d => d.children.length === 0 && /^(Roster Size|Starting Lineup|Offense Scoring|IDP Scoring|League Format|Playoffs|Tiebreaker|Taxi Squad|IR)$/i.test(d.textContent.trim()));
+    if (!heads.some(h => /^Roster Size$/i.test(h.textContent.trim()))) return;
+    box.dataset.rlBusy = '1';
+    let D = null; try { D = await lldRlLoad(); } catch (e) { }
+    let C = null; try { if (D) C = lldRlCards(D); } catch (e) { console.warn('rules live', e); }
+    box.dataset.rlBusy = '';
+    if (!C || !heads.every(h => h.isConnected)) return;
+    const card = h => { let c = h; while (c && c.parentElement && c.parentElement !== box && !(c.getAttribute('style') || '').includes('border-radius:8px')) c = c.parentElement; return c; };
+    const lld = String(lldLid()) === '63085', by = {}; heads.forEach(h => by[h.textContent.trim().toLowerCase()] = card(h));
+    const put = (k, html) => { const c = by[k]; if (c && html) c.insertAdjacentHTML('beforebegin', html); };
+    put('roster size', C.roster); put('starting lineup', C.lineup); put('offense scoring', C.scoring); put('league format', C.format);
+    ['roster size', 'starting lineup', 'offense scoring', 'idp scoring', 'league format', 'playoffs'].forEach(k => { if (by[k] && (C.scoring || (k !== 'offense scoring' && k !== 'idp scoring'))) { if (k === 'starting lineup' && !C.lineup) return; if (k === 'league format' && !C.format) return; if (k === 'playoffs' && !C.format) return; by[k].remove(); } });
+    ['taxi squad', 'ir', 'tiebreaker'].forEach(k => { if (by[k] && !lld) by[k].remove(); });
+}
+new MutationObserver(() => { try { lldRulesLive(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
 function loadRulesContent() {
     const container = $('#rules-content-container');
     if (lldGthOn()) { container.html(lldGthRulesHtml()); lldGthTutInit(); return; }
