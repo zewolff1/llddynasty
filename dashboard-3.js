@@ -5440,7 +5440,8 @@ function renderMflMenu() {
         const a = [...document.querySelectorAll('.myfantasyleague_menu a, #hsubmenu a, .main_tabmenu a')].find(x => /^(commissioner )?setup$/i.test((x.textContent || '').trim()) && x.href && !/^javascript:/i.test(x.getAttribute('href')));
         if (a) href = a.href;
     } catch (e) {}
-    el.innerHTML = `<a class="mflm-setup-btn" href="${href}">Open MFL Setup <i>›</i></a>${window.LLD_STANDALONE ? '' : '<button type="button" class="mflm-setup-btn mflm-menu-btn" id="lld-open-mfl-menu">Open MFL Menu <i>▾</i></button>'}`;
+    let lrBtn = ''; try { if (typeof lldLrCan === 'function' && lldLrCan()) lrBtn = '<button type="button" class="mflm-setup-btn" id="lld-open-lgrules" style="margin-bottom:10px; width:100%;">League rules <i>›</i></button>'; } catch (e) { }
+    el.innerHTML = lrBtn + `<a class="mflm-setup-btn" href="${href}">Open MFL Setup <i>›</i></a>${window.LLD_STANDALONE ? '' : '<button type="button" class="mflm-setup-btn mflm-menu-btn" id="lld-open-mfl-menu">Open MFL Menu <i>▾</i></button>'}`;
 }
 // Opens MFL's own top menu (the real elements, so its dropdowns keep working) in a panel over the dashboard
 // beta (0000 / 0001): the MFL menu as its own screen: sections as tiles, tap one to see its links
@@ -27710,6 +27711,8 @@ $(document).on('click', '#stt [data-axf]', function () { const st = window._lldS
 
 
 // ===== LEAGUE RULES (commissioner screen in Settings). Saves to message10 on THIS league's MFL home page; every save carries this league's id, so it can only ever apply here. =====
+function lldLrOpenPage() { $('#sh2-home').hide(); $('.settings-tab-btn[data-target="tab-lgrules"]').show().trigger('click'); $('#team-settings-modal .settings-tab-content').hide(); $('#tab-lgrules').show(); $('#sh2-title').text('League rules'); $('#sh2-bar').css('display', 'flex'); $('.settings-content-area').scrollTop(0); }
+$(document).off('click.lro', '#lld-open-lgrules').on('click.lro', '#lld-open-lgrules', lldLrOpenPage);
 function lldLrCan() { try { const f = String(window._lldMyFid || (typeof myFid !== 'undefined' ? myFid : '') || '').padStart(4, '0'); return !!((window.lldAdmin && window.lldAdmin()) || ((window.LLD && window.LLD.adminFids) || []).indexOf(f) >= 0 || f === '0000' || f === '0001'); } catch (e) { return false; } }
 const LLD_LR_TABS = [['tab-team', 'Team'], ['tab-players', 'Players'], ['tab-league', 'League'], ['tab-draft', 'Draft'], ['tab-scoreboard', 'Scores'], ['tab-rules', 'Rules']];
 function lldLrStep(k, v, mn, mx, st) { return `<span class="lr-st" data-k="${k}" data-min="${mn}" data-max="${mx}" data-step="${st || 1}" style="display:inline-flex; align-items:center; gap:2px; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px;"><button type="button" class="lr-m" style="width:34px; height:32px; background:none; border:none; color:#fff; font-size:18px; font-weight:900; cursor:pointer;">&minus;</button><b style="min-width:34px; text-align:center; color:#fff; font-size:calc(13px * var(--ts,1)); font-variant-numeric:tabular-nums;">${v}</b><button type="button" class="lr-p" style="width:34px; height:32px; background:none; border:none; color:#fff; font-size:18px; font-weight:900; cursor:pointer;">+</button></span>`; }
