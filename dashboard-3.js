@@ -37,7 +37,7 @@ const LLD_TUNE = [
     ['Right side numbers', [['pjn', 'Projection number', 9, 26, 13, 'px'], ['pjl', 'PROJ label', 6, 20, 8, 'px'], ['rkr', 'Rank (LB#18)', 6, 20, 9, 'px'], ['rka', 'Average (8.0 AVG)', 6, 20, 9, 'px']]]
 ];
 // ===== League Rules saved by the commissioner (message10 on THIS league's MFL home page). Used only if it was saved for this very league. =====
-(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding'].forEach(k => { if (r[k] !== undefined) c[k] = r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels'].forEach(k => { if (r[k] !== undefined) c[k] = r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
 // ===== LLD CONFIG (per-league values come from window.LLD_CONFIG, set by loader.js) =====
 const LLD = Object.assign({
     leagueId: '',
@@ -5440,8 +5440,7 @@ function renderMflMenu() {
         const a = [...document.querySelectorAll('.myfantasyleague_menu a, #hsubmenu a, .main_tabmenu a')].find(x => /^(commissioner )?setup$/i.test((x.textContent || '').trim()) && x.href && !/^javascript:/i.test(x.getAttribute('href')));
         if (a) href = a.href;
     } catch (e) {}
-    let lrBtn = ''; try { if (typeof lldLrCan === 'function' && lldLrCan()) lrBtn = '<button type="button" class="mflm-setup-btn" id="lld-open-lgrules" style="margin-bottom:10px; width:100%;">League rules <i>›</i></button>'; } catch (e) { }
-    el.innerHTML = lrBtn + `<a class="mflm-setup-btn" href="${href}">Open MFL Setup <i>›</i></a>${window.LLD_STANDALONE ? '' : '<button type="button" class="mflm-setup-btn mflm-menu-btn" id="lld-open-mfl-menu">Open MFL Menu <i>▾</i></button>'}`;
+    el.innerHTML = `<a class="mflm-setup-btn" href="${href}">Open MFL Setup <i>›</i></a>${window.LLD_STANDALONE ? '' : '<button type="button" class="mflm-setup-btn mflm-menu-btn" id="lld-open-mfl-menu">Open MFL Menu <i>▾</i></button>'}`;
 }
 // Opens MFL's own top menu (the real elements, so its dropdowns keep working) in a panel over the dashboard
 // beta (0000 / 0001): the MFL menu as its own screen: sections as tiles, tap one to see its links
@@ -5609,6 +5608,7 @@ $(document).on('click touchend', '.open-settings-btn', function() {
     // League controls (re-signing on/off, offseason/in-season) for the commissioner
     const _isCommish = LLD.adminFids.includes(myFid) || myFid === '0000' || myFid === '0001';
     $('#league-controls-block').toggle(_isCommish && (lldCfgBool('resignOpen') === null || lldCfgBool('faMode') === null));
+    try { $('#lld-setup-block').toggle(_isCommish); if (_isCommish) lldLsRender(); } catch (e) { }
     $('#toggle-resign-btn').parent().toggle(lldCfgBool('resignOpen') === null); // set in the config instead of by button
     $('#toggle-fa-mode-btn').parent().toggle(lldCfgBool('faMode') === null);
     try { const _gt = lldGthOn() && lldAdmin(); $('#gth-test-block').toggle(_gt); if (_gt) { $('#gth-test-block .lld-b-btn').removeClass('on'); $('#gth-test-block .lld-b-btn[data-v="' + lldBv('gtp') + '"]').addClass('on'); } } catch (e) { }
@@ -11079,6 +11079,7 @@ $('body').append(`
         <button id="toggle-fa-mode-btn" style="padding:8px 16px; border-radius:8px; font-size:calc(11px * var(--ts,1)); font-weight:900; cursor:pointer; border:none; background:#22c55e; color:#000; text-transform:uppercase;">Offseason</button>
     </div>
 </div>
+<div id="lld-setup-block" style="display:none; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--card-border);"></div>
 <div id="gth-test-block" style="display:none; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--card-border);">
     <div style="font-size:calc(9px * var(--ts,1)); font-weight:900; color:var(--text-dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">Gotham test mode</div>
     <div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); margin-bottom:10px;">Fills in made-up projections and scores when MFL has none, so you can test the points math. Nothing is saved to MFL.</div>
@@ -27790,6 +27791,62 @@ $(document).off('click.lrr', '#lr-reset').on('click.lrr', '#lr-reset', async fun
     try { await lldLrWrite('<!--LLDRULES:-->'); lldLrDone(true, 'Reset to the defaults. Reloading...'); } catch (e) { lldLrDone(false, 'Could not reset: ' + (e && e.message || e)); }
 });
 
+
+// ===== COMMISSIONER TOOLS: simple per-league buttons (slot names, team-name style). Saved to this league only, like the League Rules screen. =====
+function lldLsEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function lldLsRender() {
+    const C = window.LLD_CONFIG || {}, sl = C.slotLabels || {}, ob = C.onboarding || {}, two = ob.nameStyle === 'two';
+    const dim = 'color:var(--text-dim);', box = 'padding:10px 12px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:8px;';
+    const ttl = t => `<div style="font-size:calc(12px * var(--ts,1)); font-weight:900; color:#fff;">${t}</div>`, sub = t => `<div style="font-size:calc(10px * var(--ts,1)); ${dim} margin:2px 0 8px;">${t}</div>`;
+    const inp = (id, v, ph) => `<input id="${id}" value="${lldLsEsc(v)}" placeholder="${ph}" maxlength="14" style="flex:1; min-width:0; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 10px; color:#fff; font-weight:800;">`;
+    const btn = (id, t, on) => `<button type="button" id="${id}" style="flex:1; padding:9px 8px; border-radius:8px; border:1px solid ${on ? 'transparent' : 'var(--card-border)'}; background:${on ? '#22c55e' : 'rgba(255,255,255,0.05)'}; color:${on ? '#000' : 'var(--text-dim)'}; font-size:calc(11px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">${t}</button>`;
+    const sbtn = (id, t) => `<button type="button" id="${id}" style="margin-top:8px; width:100%; padding:10px; border-radius:8px; border:none; background:var(--accent-blue); color:#fff; font-size:calc(11px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">${t}</button>`;
+    $('#lld-setup-block').html(`<div style="font-size:calc(9px * var(--ts,1)); font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only)</span></div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+    <div style="${box}">${ttl('Position slot names')}${sub('What the flex slots are called on lineups. Leave a box empty to keep the standard name.')}
+        <div style="display:flex; gap:6px;">${inp('lls-flex', sl.FLEX || '', 'FLEX')}${inp('lls-sflex', sl.SFLEX || '', 'SFLEX')}${inp('lls-idp', sl.IDP || '', 'IDP')}</div>
+        ${sbtn('lls-save-slots', 'Save slot names')}</div>
+    <div style="${box}">${ttl('New-owner team name')}${sub('How owners are asked to name their team the first time they sign in.')}
+        <div style="display:flex; gap:6px;">${btn('lls-one', 'One name box', !two)}${btn('lls-two', 'Location + name', two)}</div>
+        <div style="${two ? '' : 'opacity:.45;'} margin-top:8px;"><div style="font-size:calc(10px * var(--ts,1)); ${dim} margin-bottom:4px;">Names of the two boxes</div>
+        <div style="display:flex; gap:6px;">${inp('lls-l1', ob.l1 || '', 'Location')}${inp('lls-l2', ob.l2 || '', 'Name')}</div></div>
+        ${sbtn('lls-save-names', 'Save box names')}</div>
+    <div id="lls-msg" style="font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:14px;"></div></div>`);
+}
+async function lldLsSave(patch) {
+    const $m = $('#lls-msg').css('color', '#f59e0b').text('Saving...');
+    try {
+        const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lid) });
+        const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
+        if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.'); return; }
+        try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+        $m.css('color', '#22c55e').text('Saved for this league. Reloading...'); setTimeout(() => location.reload(), 800);
+    } catch (e) { $m.css('color', '#ef4444').text('Could not save: ' + (e && e.message || e)); }
+}
+function lldLsOb(ch) { return { onboarding: Object.assign({ on: true, steps: ['name', 'logo', 'stadium'], nameStyle: 'single' }, (window.LLD_CONFIG || {}).onboarding || {}, ch) }; }
+$(document).on('click', '#lls-save-slots', function () {
+    const m = {}; [['FLEX', '#lls-flex'], ['SFLEX', '#lls-sflex'], ['IDP', '#lls-idp']].forEach(x => { const v = $(x[1]).val().trim(); if (v && v !== x[0]) m[x[0]] = v; });
+    lldLsSave({ slotLabels: Object.keys(m).length ? m : null });
+});
+$(document).on('click', '#lls-one', () => lldLsSave(lldLsOb({ nameStyle: 'single' })));
+$(document).on('click', '#lls-two', () => lldLsSave(lldLsOb({ nameStyle: 'two' })));
+$(document).on('click', '#lls-save-names', () => lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name' })));
+// Show the commissioner's slot names everywhere a plain FLEX / SFLEX / IDP label is drawn (display only; lineup logic is untouched)
+(function () {
+    let t = null;
+    function run() {
+        const m = (window.LLD_CONFIG || {}).slotLabels; if (!m || !document.body) return;
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), list = []; while (w.nextNode()) list.push(w.currentNode);
+        list.forEach(n => {
+            const par = n.parentNode; if (!par || /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/.test(par.tagName) || (par.closest && par.closest('#lld-setup-block,#tab-lgrules'))) return;
+            const tx = n.nodeValue.trim(); if (!tx || n.__lldSl === tx) return;
+            if (Object.prototype.hasOwnProperty.call(m, tx) && m[tx] && m[tx] !== tx) { n.nodeValue = n.nodeValue.replace(tx, m[tx]); n.__lldSl = m[tx]; }
+        });
+    }
+    function sched() { clearTimeout(t); t = setTimeout(run, 150); }
+    function start() { if (!(window.LLD_CONFIG || {}).slotLabels) return; try { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) { } sched(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 500)); else setTimeout(start, 500);
+})();
 
 // ===== FIRST-LOGIN SETUP: a new owner is walked through team name, logo and stadium. Which steps, and how the name is asked, is set by the commissioner in League Rules. =====
 function lldOnbCfg() { const o = (window.LLD_CONFIG && window.LLD_CONFIG.onboarding) || null; return o && o.on ? o : null; }
