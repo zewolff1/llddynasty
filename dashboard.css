@@ -6435,3 +6435,9 @@ img.team-popup-trigger, img[data-lld-fid], img[src*="franchise_logo"], img[src*=
 .ml-note{font-size:10px;color:var(--text-dim);margin-top:10px;line-height:1.4}
 .scn-allb{flex:0 0 auto;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:62px;border-radius:12px;border:1px solid var(--card-border);background:#1d2130;color:#fff;font:inherit;font-weight:900;font-size:calc(11px * var(--ts,1));cursor:pointer;margin-right:6px}
 .scn-allb small{font-size:calc(8px * var(--ts,1));color:var(--text-dim);font-weight:700}
+.ml-vw{display:flex;gap:6px;margin-top:6px}.ml-vw button{flex:1;padding:9px 4px;border-radius:12px;border:1px solid var(--card-border);background:transparent;color:var(--text-dim);font-weight:800;font-size:calc(12px * var(--ts,1));cursor:pointer}.ml-vw .on{border-color:var(--accent-blue);color:var(--accent-blue);background:rgba(59,130,246,.12)}
+.ml-row .ml-bar{grid-column:1/-1;margin-top:2px}
+.ml-pj{text-align:center}
+.ml-sbw{cursor:pointer;border-radius:var(--ml-r);border:2px solid transparent}.ml-sbw.me{border-color:var(--accent-blue)}
+.ml-sbw .live-score-prev,.ml-sbw .live-score-next,.ml-sbw .scores-preview-btn,.ml-sbw .bug-nav{display:none !important}
+.ml-sbw .lld-sbwrap{margin:0}

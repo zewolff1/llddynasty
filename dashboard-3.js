@@ -21718,21 +21718,23 @@ function lldMlRec(f) { const hdr = (window._teamHdr && window._teamHdr.cur) || {
 function lldMlHtml(rows, c) {
     const S = c.show, pc = r => Math.round(r.p1 * 100), live = r => r.t1.score || r.t2.score, f1 = n => (+n).toFixed(1);
     const score = r => live(r) ? `<span class="${r.t1.score > r.t2.score ? 'w' : ''}">${f1(r.t1.score)}</span><em>-</em><span class="${r.t2.score > r.t1.score ? 'w' : ''}">${f1(r.t2.score)}</span>` : `<span class="d">${pc(r)}%<em>·</em>${100 - pc(r)}%</span>`;
+    const pjl = r => S.proj ? `<div class="ml-pj">proj ${f1(r.m1)} - ${f1(r.m2)}</div>` : '';
     const bar = r => S.bar ? `<div class="ml-bar"><i style="width:${pc(r)}%;background:var(--accent-blue)"></i><i style="width:${100 - pc(r)}%;background:#fb7185"></i></div>` : '';
     const short = n => String(n).split(' ').slice(-2).join(' ');
-    const tile = (r, i) => `<button type="button" class="ml-t${S.me && r.isMe ? ' me' : ''}" data-i="${i}"><div class="ml-pair">${lldMlLg(r.t1)}${lldMlLg(r.t2)}</div><div class="ml-sc">${score(r)}</div>${S.names ? `<div class="ml-nm"><b>${lldMlTeamName({ name: short(r.t1.name) })}</b> vs <b>${lldMlTeamName({ name: short(r.t2.name) })}</b></div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(r.t1.fid)} · ${lldMlRec(r.t2.fid)}</div>` : ''}${S.proj ? `<div class="ml-pj">proj ${f1(r.m1)} – ${f1(r.m2)}</div>` : ''}${bar(r)}</button>`;
+    const tile = (r, i) => `<button type="button" class="ml-t${S.me && r.isMe ? ' me' : ''}" data-i="${i}"><div class="ml-pair">${lldMlLg(r.t1)}${lldMlLg(r.t2)}</div><div class="ml-sc">${score(r)}</div>${pjl(r)}${S.names ? `<div class="ml-nm"><b>${lldMlTeamName({ name: short(r.t1.name) })}</b> vs <b>${lldMlTeamName({ name: short(r.t2.name) })}</b></div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(r.t1.fid)} · ${lldMlRec(r.t2.fid)}</div>` : ''}${bar(r)}</button>`;
     const side = (t, rev, r) => `<div class="ml-side${rev ? ' r' : ''}">${lldMlLg(t)}${(S.names || S.records) ? `<div style="min-width:0">${S.names ? `<div class="ml-nm">${lldMlTeamName(t)}</div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(t.fid)}</div>` : ''}</div>` : ''}</div>`;
-    const row = (r, i) => `<button type="button" class="ml-row${S.me && r.isMe ? ' me' : ''}" data-i="${i}">${side(r.t1, 0, r)}<div class="ml-mid">${live(r) ? f1(r.t1.score) + ' - ' + f1(r.t2.score) : pc(r) + ' - ' + (100 - pc(r)) + '%'}${S.proj ? `<small>PROJ ${r.m1.toFixed(0)} - ${r.m2.toFixed(0)}</small>` : ''}</div>${side(r.t2, 1, r)}</button>`;
-    const cardTm = (t, m) => `<div class="ml-tm">${lldMlLg(t)}${S.names ? `<div class="ml-nm"><b>${lldMlTeamName(t)}</b></div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(t.fid)}</div>` : ''}${S.proj ? `<div class="ml-pj">proj ${f1(m)}</div>` : ''}</div>`;
-    const card = (r, i) => `<button type="button" class="ml-c${S.me && r.isMe ? ' me' : ''}" data-i="${i}"><div class="ml-ch">${cardTm(r.t1, r.m1)}<div><div class="ml-vs">VS</div><div class="ml-sc" style="font-size:17px">${score(r)}</div></div>${cardTm(r.t2, r.m2)}</div>${bar(r)}</button>`;
-    const fn = c.layout === 'cards' ? card : c.layout === 'rows' ? row : tile;
-    let h = `<div class="ml-lab"><span>Matchups</span><span>${rows.length} games</span></div>`;
+    const row = (r, i) => `<button type="button" class="ml-row${S.me && r.isMe ? ' me' : ''}" data-i="${i}">${side(r.t1, 0, r)}<div class="ml-mid">${live(r) ? f1(r.t1.score) + ' - ' + f1(r.t2.score) : pc(r) + ' - ' + (100 - pc(r)) + '%'}${S.proj ? `<small>PROJ ${r.m1.toFixed(0)} - ${r.m2.toFixed(0)}</small>` : ''}</div>${side(r.t2, 1, r)}${bar(r)}</button>`;
+    const cardTm = (t, m) => `<div class="ml-tm">${lldMlLg(t)}${S.names ? `<div class="ml-nm"><b>${lldMlTeamName(t)}</b></div>` : ''}${S.records ? `<div class="ml-rec">${lldMlRec(t.fid)}</div>` : ''}</div>`;
+    const card = (r, i) => `<button type="button" class="ml-c${S.me && r.isMe ? ' me' : ''}" data-i="${i}"><div class="ml-ch">${cardTm(r.t1, r.m1)}<div><div class="ml-vs">VS</div><div class="ml-sc" style="font-size:17px">${score(r)}</div>${pjl(r)}</div>${cardTm(r.t2, r.m2)}</div>${bar(r)}</button>`;
+    const board = (r, i) => { let h = ''; try { const wp = { p1: r.p1, p2: 1 - r.p1 }, tc = scoreTeamColors(r.t1.fid, r.t2.fid), y = t => t.yetToPlay > 0 ? `${t.yetToPlay} yet to play` : 'Done', cc = (a, b) => a > b ? '#22c55e' : a < b ? '#ef4444' : '#fff'; h = buildScoreHeaderHtml3({ t1: r.t1, t2: r.t2, c1: cc(r.t1.score, r.t2.score), c2: cc(r.t2.score, r.t1.score), yts1: y(r.t1), yts2: y(r.t2), t1Proj: r.m1, t2Proj: r.m2, wp, leagueMedian: 0, tc1: tc[0], tc2: tc[1] }); } catch (e) { h = tile(r, i); } return `<div class="ml-sbw${S.me && r.isMe ? ' me' : ''}" data-i="${i}">${h}</div>`; };
+    const fn = c.layout === 'board' ? board : c.layout === 'cards' ? card : c.layout === 'rows' ? row : tile;
+    let h = `<div class="ml-vw">${[['tiles', 'Tiles'], ['cards', 'Cards'], ['rows', 'Rows'], ['board', 'Scoreboard']].map(l => `<button type="button" data-l="${l[0]}" class="${c.layout === l[0] ? 'on' : ''}">${l[1]}</button>`).join('')}</div><div class="ml-lab"><span>Matchups</span><span>${rows.length} games</span></div>`;
     if (S.median) h += `<button type="button" class="ml-med" id="ml-median"><span class="ml-m">M</span><span><b>${lldScnWeekOver() ? 'Recap' : 'Median'}</b><i>${lldScnWeekOver() ? 'Weekly' : 'League'}</i></span></button>`;
     h += `<div class="ml-grid ${c.layout === 'tiles' ? 'g2' : 'g1'}">${rows.map(fn).join('')}</div>`;
     return h;
 }
 function lldMlPanel(c) {
-    const L = [['tiles', 'Tiles'], ['cards', 'Cards'], ['rows', 'Rows']], SH = [['names', 'Names'], ['records', 'Records'], ['proj', 'Projections'], ['bar', 'Win bar'], ['me', 'Highlight mine'], ['median', 'Median'], ['nfl', 'NFL games']];
+    const L = [['tiles', 'Tiles'], ['cards', 'Cards'], ['rows', 'Rows'], ['board', 'Board']], SH = [['names', 'Names'], ['records', 'Records'], ['proj', 'Projections'], ['bar', 'Win bar'], ['me', 'Highlight mine'], ['median', 'Median'], ['nfl', 'NFL games']];
     return `<div class="ml-panel"><details id="ml-det" ${window._lldMlOpen ? 'open' : ''}><summary>Adjust this page</summary><div class="ml-pl">Layout</div><div class="ml-seg">${L.map(l => `<button type="button" data-l="${l[0]}" class="${c.layout === l[0] ? 'on' : ''}">${l[1]}</button>`).join('')}</div><div class="ml-tg">${SH.map(s => `<button type="button" data-s="${s[0]}" class="${c.show[s[0]] ? 'on' : ''}">${s[1]}</button>`).join('')}</div><div class="ml-sl"><span>Logo size</span><input type="range" data-k="lg" min="30" max="64" value="${c.lg}"></div><div class="ml-sl"><span>Corners</span><input type="range" data-k="rad" min="8" max="28" value="${c.rad}"></div><div class="ml-sl"><span>Spacing</span><input type="range" data-k="gap" min="4" max="18" value="${c.gap}"></div><div class="ml-note">Only you (0000 and 0001) can see this page and these controls. Settings are saved on this device.</div></details></div>`;
 }
 function lldMlPaint() {
@@ -21749,11 +21751,11 @@ async function lldMlRender() {
     window._lldMlRows = matchups.map(m => { let w = { p1: 0.5, mean1: 0, mean2: 0 }; try { w = computeWinProb(m.t1, m.t2, pm); } catch (e) { } return { t1: m.t1, t2: m.t2, isMe: m.isMe, p1: w.p1, m1: w.mean1 || 0, m2: w.mean2 || 0 }; });
     lldMlPaint();
 }
-$(document).on('click', '#lld-ml .ml-t, #lld-ml .ml-row, #lld-ml .ml-c', function () { lldScnShowMatchup(+this.dataset.i); });
+$(document).on('click', '#lld-ml .ml-t, #lld-ml .ml-row, #lld-ml .ml-c, #lld-ml .ml-sbw', function () { lldScnShowMatchup(+this.dataset.i); });
 $(document).on('click', '#ml-median', function () { lldScnShowMedian(); });
 $(document).on('click', '.ml-back, #scn-all', async function () { window._scoresViewMode = 'grid'; await renderLiveScoreCard(); });
 $(document).on('toggle', '#ml-det', function () { window._lldMlOpen = this.open; });
-$(document).on('click', '#lld-ml .ml-seg [data-l]', function (e) { e.stopPropagation(); const c = lldMlCfg(); c.layout = this.dataset.l; lldMlSave(c); lldMlPaint(); });
+$(document).on('click', '#lld-ml .ml-seg [data-l], #lld-ml .ml-vw [data-l]', function (e) { e.stopPropagation(); const c = lldMlCfg(); c.layout = this.dataset.l; lldMlSave(c); lldMlPaint(); });
 $(document).on('click', '#lld-ml .ml-tg [data-s]', function (e) { e.stopPropagation(); const c = lldMlCfg(); c.show[this.dataset.s] = c.show[this.dataset.s] ? 0 : 1; lldMlSave(c); lldMlPaint(); });
 $(document).on('input', '#lld-ml .ml-sl input', function () { const c = lldMlCfg(); c[this.dataset.k] = +this.value; lldMlSave(c); const b = document.getElementById('lld-ml'); b.style.setProperty('--ml-' + this.dataset.k, this.value + (this.dataset.k === 'lg' || this.dataset.k === 'rad' || this.dataset.k === 'gap' ? 'px' : '')); });
 async function renderLiveScoreCard() {    const container = $('#scores-content-container');    const matchups = window._liveScoreMatchups || [];
