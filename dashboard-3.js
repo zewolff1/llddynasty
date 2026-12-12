@@ -37,7 +37,7 @@ const LLD_TUNE = [
     ['Right side numbers', [['pjn', 'Projection number', 9, 26, 13, 'px'], ['pjl', 'PROJ label', 6, 20, 8, 'px'], ['rkr', 'Rank (LB#18)', 6, 20, 9, 'px'], ['rka', 'Average (8.0 AVG)', 6, 20, 9, 'px']]]
 ];
 // ===== League Rules saved by the commissioner (message10 on THIS league's MFL home page). Used only if it was saved for this very league. =====
-(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames'].forEach(k => { if (r[k] !== undefined) c[k] = r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
 // ===== LLD CONFIG (per-league values come from window.LLD_CONFIG, set by loader.js) =====
 const LLD = Object.assign({
     leagueId: '',
@@ -27827,7 +27827,7 @@ function lldLsRender(keep) {
     const qp = QP.map((q, i) => `<button type="button" class="lls-q" data-i="${i}" style="padding:4px 9px; border-radius:999px; border:1px solid var(--card-border); background:rgba(0,0,0,0.25); color:#fff; font-size:10px; font-weight:800; cursor:pointer;">${q[0]} = ${q[1].join(' + ')}</button>`).join('');
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b5</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b6</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
         <div style="padding:8px 10px; margin-bottom:8px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:8px; font-size:${fs(10)}; font-weight:700; color:#f59e0b; line-height:1.4;">This changes the position shown for every player in this league. Players at combined positions are shown, grouped and filtered as one position (DT and DE both named DL, for example).</div>
@@ -27848,8 +27848,11 @@ async function lldLsSave(patch) {
     const $m = $('#lls-msg').css('color', '#f59e0b').text('Saving...');
     try {
         const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lldLid()) });
-        const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
-        if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.' + (window.lldLrLast ? ' [' + window.lldLrLast + ']' : '')); return; }
+        Object.keys(out).forEach(k => { if (out[k] === null || out[k] === undefined) delete out[k]; });
+        if (out.onboarding) { const ob = out.onboarding, d = {}; if (ob.nameStyle && ob.nameStyle !== 'single') d.nameStyle = ob.nameStyle; if (ob.l1 && ob.l1 !== 'Location') d.l1 = ob.l1; if (ob.l2 && ob.l2 !== 'Name') d.l2 = ob.l2; if (ob.on === false) d.on = false; if (Array.isArray(ob.steps) && ob.steps.join() !== 'name,logo,stadium') d.steps = ob.steps; if (Object.keys(d).length) out.onboarding = d; else delete out.onboarding; }
+        const payload = '<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->'; window.lldLrLen = payload.length;
+        const ok = await lldLrWrite(payload);
+        if (!ok) { $m.css('color', '#ef4444').text('MFL did not keep the change. Make sure you are signed in as the commissioner, then try again.' + (window.lldLrLast ? ' [' + window.lldLrLast + ' | length ' + (window.lldLrLen || '?') + ']' : '')); return; }
         try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { }
         $m.css('color', '#22c55e').text('Saved for this league. Reloading...'); setTimeout(() => location.reload(), 800);
     } catch (e) { $m.css('color', '#ef4444').text('Could not save: ' + (e && e.message || e)); }
