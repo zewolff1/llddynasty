@@ -36,6 +36,8 @@ const LLD_TUNE = [
     ['Player row', [['hs', 'Headshot size', 24, 70, 30, 'px'], ['nm', 'Name size', 10, 22, 15, 'px'], ['tn', 'Small logo by name', 0, 36, 16, 'px'], ['pad', 'Row height (padding)', 2, 22, 8, 'px'], ['edge', 'Colored left edge', 0, 8, 3, 'px']]],
     ['Right side numbers', [['pjn', 'Projection number', 9, 26, 13, 'px'], ['pjl', 'PROJ label', 6, 20, 8, 'px'], ['rkr', 'Rank (LB#18)', 6, 20, 9, 'px'], ['rka', 'Average (8.0 AVG)', 6, 20, 9, 'px']]]
 ];
+// ===== League Rules saved by the commissioner (message10 on THIS league's MFL home page). Used only if it was saved for this very league. =====
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap'].forEach(k => { if (r[k] !== undefined) c[k] = r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
 // ===== LLD CONFIG (per-league values come from window.LLD_CONFIG, set by loader.js) =====
 const LLD = Object.assign({
     leagueId: '',
@@ -5305,7 +5307,7 @@ function lldSyncCommishBtn() {
     if (!window._commishToggleUrl && !appCommish) { b.hide(); return; }
     b.show().text(myFid === '0000' ? '\uD83D\uDC64 Owner' : '\uD83D\uDC51 Commish');
 }
-$(document).on('click touchend', '.open-settings-btn', function () { lldSyncCommishBtn(); setTimeout(lldSyncCommishBtn, 400); try { $('.settings-tab-btn[data-target="tab-sleeper"]').toggle(typeof lldSltOn === 'function' && lldSltOn()); } catch (e) { } });
+$(document).on('click touchend', '.open-settings-btn', function () { lldSyncCommishBtn(); setTimeout(lldSyncCommishBtn, 400); try { $('.settings-tab-btn[data-target="tab-sleeper"]').toggle(typeof lldSltOn === 'function' && lldSltOn()); } catch (e) { } try { $('.settings-tab-btn[data-target="tab-lgrules"]').toggle(lldLrCan()); } catch (e) { } });
 $(document).on('click', '#settings-commish-toggle', function() {
     if (myFid !== '0000' && myFid !== '0001' && !window._commishToggleUrl) return; // not a commissioner login: nothing to switch to
     if (window.LLD_STANDALONE && typeof window.lldAppBecome === 'function') { $(this).text('Switching\u2026'); window.lldAppBecome(myFid === '0000' ? '0001' : '0000'); return; } // standalone app: no MFL page to click, so the app asks MFL itself
@@ -5347,6 +5349,7 @@ $(document).on('click', '.settings-tab-btn', function() {
     $('.settings-tab-content').hide();
     $('#' + $(this).data('target')).show();
     if ($(this).data('target') === 'tab-mflmenu') renderMflMenu();
+    if ($(this).data('target') === 'tab-lgrules') { try { lldLrRender(); } catch (x) { console.warn(x); } }
     if ($(this).data('target') === 'tab-sleeper') { try { lldSltSetRender(); } catch (e) { } }
     if ($(this).data('target') === 'tab-team-set') {
         renderFontGrid(currentFontCategory);
@@ -10941,10 +10944,13 @@ $('body').append(`
             <button class="settings-tab-btn" data-target="tab-team-set">Team Settings</button>
             <button class="settings-tab-btn" data-target="tab-mflmenu">MFL Setup</button>
             <button class="settings-tab-btn" data-target="tab-sleeper" style="display:none;">Sleeper</button>
+            <button class="settings-tab-btn" data-target="tab-lgrules" style="display:none;">League Rules</button>
         </div>
 
         <!-- CONTENT -->
         <div class="settings-content-area">
+
+            <div id="tab-lgrules" class="settings-tab-content" style="display:none;"></div>
 
             <!-- TEAM SETTINGS TAB -->
             <div id="tab-team-set" class="settings-tab-content" style="display:none;">
@@ -25572,7 +25578,7 @@ async function lldTeamPlaceholder() {
     const dim = 'color:var(--text-dim);', card = 'background:rgba(255,255,255,0.04); border:1px solid var(--card-border); border-radius:14px;';
     const lg = (typeof getFranchiseLogoUrl === 'function') ? getFranchiseLogoUrl(String(fid).padStart(4, '0')) : '';
     // contract league: nobody has a salary yet, so the whole cap is open
-    let cap = parseFloat(L.salaryCapAmount); if (cap >= 1e6) cap /= 1e6; const isCap = LLD.usesSalaries !== false && cap > 0;
+    let cap = parseFloat(L.salaryCapAmount); if (cap >= 1e6) cap /= 1e6; if (window.LLD_SAVED_RULES && +window.LLD_SAVED_RULES.salaryCap > 0) cap = +window.LLD_SAVED_RULES.salaryCap; const isCap = LLD.usesSalaries !== false && cap > 0;
     const capHtml = isCap ? `<div style="display:flex; gap:10px; margin:0 12px 12px;"><div style="flex:1; padding:12px 14px; ${card}"><div style="display:flex; justify-content:space-between; align-items:baseline;"><span style="font-size:calc(9px * var(--ts,1)); font-weight:900; ${dim} text-transform:uppercase; letter-spacing:.5px;">Cap used</span><span style="font-size:calc(12px * var(--ts,1)); font-weight:900; color:#22c55e;">$0m / $${+cap.toFixed(1)}m</span></div><div style="height:6px; margin-top:8px; border-radius:3px; background:rgba(255,255,255,0.08);"></div><div style="margin-top:8px; font-size:calc(10px * var(--ts,1)); font-weight:800; ${dim}">$${+cap.toFixed(1)}m available</div></div></div>` : '';
     // empty lineup: one open slot per required starter, then bench
     const st = L.starters || {}; let pos = st.position || []; if (!Array.isArray(pos)) pos = [pos];
@@ -25584,11 +25590,22 @@ async function lldTeamPlaceholder() {
     // a full lineup: IDP total if the league sets one, the rest offense; the gap above the minimums is flex
     const idpN = Math.max(grp.idp.min, idpTot || 0), othN = grp.oth.max, offN = Math.max(grp.off.min, (tot.max || 0) - idpN - othN);
     const flexOf = (g, n) => Math.max(0, Math.min(n, g.max) - g.min);
-    const offSlots = grp.off.fixed.concat(Array(flexOf(grp.off, offN)).fill('FLEX'));
-    const idpSlots = grp.idp.fixed.concat(Array(flexOf(grp.idp, idpN)).fill('IDP'));
-    const othSlots = grp.oth.fixed;
+    const qbFlex = pos.some(p => p.name === 'QB' && rg(p.limit).max > rg(p.limit).min);
+    let offSlots = grp.off.fixed.concat(Array(flexOf(grp.off, offN)).fill('FLEX')); if (qbFlex && offSlots.indexOf('FLEX') >= 0) offSlots[offSlots.indexOf('FLEX')] = 'SFLEX';
+    let idpSlots = grp.idp.fixed.concat(Array(flexOf(grp.idp, idpN)).fill('IDP'));
+    let othSlots = grp.oth.fixed;
     const nStart = offSlots.length + idpSlots.length + othSlots.length;
-    const rs = parseInt(L.rosterSize, 10), benchN = rs > nStart ? Math.min(rs - nStart, 30) : 1;
+    let rs = parseInt(L.rosterSize, 10); let benchN = rs > nStart ? Math.min(rs - nStart, 30) : 1;
+    const SR = window.LLD_SAVED_RULES && window.LLD_SAVED_RULES.lineupRules;
+    if (SR && SR.positions) { // the commissioner's own League Rules decide the slots
+        const P = SR.positions, G = SR.groups || {}, offK = ['QB', 'RB', 'WR', 'TE'], idpK = ['DE', 'DT', 'LB', 'CB', 'S'];
+        const fx = ks => ks.reduce((a, k) => a.concat(P[k] ? Array(P[k].min || 0).fill(k) : []), []), mx = ks => ks.reduce((n, k) => n + (P[k] ? (P[k].max || 0) : 0), 0);
+        const offT = (G.OFFENSE_MAX && G.OFFENSE_MAX.max) || mx(offK), idpT = (G.IDP_MAX && G.IDP_MAX.max) || mx(idpK);
+        offSlots = fx(offK); const nf = Math.max(0, Math.min(offT, mx(offK)) - offSlots.length), sf = P.QB && P.QB.max > P.QB.min; for (let k = 0; k < nf; k++) offSlots.push(sf && k === 0 ? 'SFLEX' : 'FLEX');
+        idpSlots = fx(idpK); const ni = Math.max(0, Math.min(idpT, mx(idpK)) - idpSlots.length); for (let k = 0; k < ni; k++) idpSlots.push('IDP');
+        othSlots = fx(Object.keys(P).filter(k => offK.indexOf(k) < 0 && idpK.indexOf(k) < 0));
+        const ns = offSlots.length + idpSlots.length + othSlots.length; rs = SR.rosterLimit || rs; benchN = rs > ns ? Math.min(rs - ns, 30) : 1;
+    }
     const slots = offSlots;
     const row = (label) => `<div style="display:flex; align-items:center; gap:12px; padding:12px 14px; border-top:1px solid var(--card-border);"><span style="min-width:42px; text-align:center; padding:4px 8px; border-radius:8px; background:rgba(255,255,255,0.06); font-size:calc(10px * var(--ts,1)); font-weight:900; ${dim}">${esc(label)}</span><span style="font-size:calc(12px * var(--ts,1)); font-weight:700; ${dim} opacity:.7;">Empty</span></div>`;
     const sec = (title, rows) => `<div style="margin:0 12px 12px; ${card} overflow:hidden;"><div style="padding:10px 14px; font-size:calc(10px * var(--ts,1)); font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px;">${title}</div>${rows}</div>`;
@@ -27687,3 +27704,74 @@ window.lldLogoRaw = lldLogoRaw;
 
 
 $(document).on('click', '#stt [data-axf]', function () { const st = window._lldSt; st.axf = this.dataset.axf === '1'; lldSet('lld_st_axf', st.axf ? '1' : '0'); lldStDraw(); });
+
+
+// ===== LEAGUE RULES (commissioner screen in Settings). Saves to message10 on THIS league's MFL home page; every save carries this league's id, so it can only ever apply here. =====
+function lldLrCan() { try { return LLD.adminFids.includes(myFid) || myFid === '0000' || myFid === '0001'; } catch (e) { return false; } }
+const LLD_LR_TABS = [['tab-team', 'Team'], ['tab-players', 'Players'], ['tab-league', 'League'], ['tab-draft', 'Draft'], ['tab-scoreboard', 'Scores'], ['tab-rules', 'Rules']];
+function lldLrStep(k, v, mn, mx, st) { return `<span class="lr-st" data-k="${k}" data-min="${mn}" data-max="${mx}" data-step="${st || 1}" style="display:inline-flex; align-items:center; gap:2px; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px;"><button type="button" class="lr-m" style="width:34px; height:32px; background:none; border:none; color:#fff; font-size:18px; font-weight:900; cursor:pointer;">&minus;</button><b style="min-width:34px; text-align:center; color:#fff; font-size:calc(13px * var(--ts,1)); font-variant-numeric:tabular-nums;">${v}</b><button type="button" class="lr-p" style="width:34px; height:32px; background:none; border:none; color:#fff; font-size:18px; font-weight:900; cursor:pointer;">+</button></span>`; }
+function lldLrVal(k) { return parseFloat($(`#tab-lgrules .lr-st[data-k="${k}"] b`).text()) || 0; }
+$(document).off('click.lr', '#tab-lgrules .lr-m, #tab-lgrules .lr-p').on('click.lr', '#tab-lgrules .lr-m, #tab-lgrules .lr-p', function () {
+    const w = $(this).closest('.lr-st'), b = w.find('b'), st = parseFloat(w.data('step')) || 1, mn = parseFloat(w.data('min')), mx = parseFloat(w.data('max'));
+    let v = (parseFloat(b.text()) || 0) + ($(this).hasClass('lr-p') ? st : -st); v = Math.max(mn, Math.min(mx, v)); b.text(+v.toFixed(2));
+});
+function lldLrRender() {
+    const R = JSON.parse(JSON.stringify(LLD.lineupRules || LLD_DEFAULT_RULES)), G = R.groups || {}, P = R.positions || {};
+    const dim = 'color:var(--text-dim);', lab = 'font-size:calc(10px * var(--ts,1)); font-weight:900; text-transform:uppercase; letter-spacing:.5px; ' + dim;
+    const row = (t, inner, sub) => `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--card-border);"><div style="min-width:0;"><div style="font-size:calc(12px * var(--ts,1)); font-weight:800; color:#fff;">${t}</div>${sub ? `<div style="font-size:calc(10px * var(--ts,1)); ${dim}">${sub}</div>` : ''}</div>${inner}</div>`;
+    const head = t => `<div style="${lab} margin:18px 0 4px;">${t}</div>`;
+    const posKeys = Array.from(new Set(['QB', 'RB', 'WR', 'TE', 'DE', 'DT', 'LB', 'CB', 'S'].concat(Object.keys(P))));
+    const tabsOn = Array.isArray(LLD.mainTabs) && LLD.mainTabs.length ? LLD.mainTabs : LLD_LR_TABS.map(t => t[0]);
+    const chk = (cls, key, on, text) => `<label style="display:inline-flex; align-items:center; gap:6px; margin:4px 12px 4px 0; font-size:calc(12px * var(--ts,1)); font-weight:800; color:#fff;"><input type="checkbox" class="${cls}" data-k="${key}" ${on ? 'checked' : ''}>${text}</label>`;
+    const flexOf = g => Array.isArray(G[g]) ? G[g] : (g === 'SFLEX' ? ['QB', 'RB', 'WR', 'TE'] : ['RB', 'WR', 'TE']);
+    $('#tab-lgrules').html(`<div style="padding:4px 2px 20px;">
+        <div style="padding:10px 12px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; color:#f59e0b;">Changes here apply only to <b>${$('<i>').text((LLD.leagueName || document.title || '')).html() || 'this league'}</b> (league ${lid}). Other leagues are not touched.</div>
+        ${head('Starting lineup')}
+        ${row('Total starters', 'min ' + lldLrStep('tot_min', (R.total || {}).min || 0, 0, 40) + ' max ' + lldLrStep('tot_max', (R.total || {}).max || 0, 0, 40))}
+        ${row('Offense starters (QB+RB+WR+TE) at most', lldLrStep('off_max', (G.OFFENSE_MAX || {}).max || 0, 0, 30))}
+        ${row('IDP starters at most', lldLrStep('idp_max', (G.IDP_MAX || {}).max || 0, 0, 30))}
+        ${row('Roster size', lldLrStep('roster', R.rosterLimit || 0, 0, 80))}
+        ${head('Starters per position (0 = not used)')}
+        ${posKeys.map(k => row(k, 'min ' + lldLrStep('p_' + k + '_min', (P[k] || {}).min || 0, 0, 10) + ' max ' + lldLrStep('p_' + k + '_max', (P[k] || {}).max || 0, 0, 10))).join('')}
+        ${head('Flex slots')}
+        <div style="${dim} font-size:calc(10px * var(--ts,1)); margin-bottom:4px;">Positions that can fill a FLEX</div>${['QB', 'RB', 'WR', 'TE'].map(k => chk('lr-fx', k, flexOf('FLEX').indexOf(k) >= 0, k)).join('')}
+        <div style="${dim} font-size:calc(10px * var(--ts,1)); margin:8px 0 4px;">Positions that can fill a SFLEX</div>${['QB', 'RB', 'WR', 'TE'].map(k => chk('lr-sf', k, flexOf('SFLEX').indexOf(k) >= 0, k)).join('')}
+        ${head('Salary cap')}
+        ${row('Cap ($ millions, 0 = no cap shown)', lldLrStep('cap', Math.round(+(LLD.salaryCap || 0)) === 200 && !(window.LLD_SAVED_RULES || {}).salaryCap && !(window.LLD_CONFIG || {}).salaryCap ? 0 : +(LLD.salaryCap || 0), 0, 5000, 5))}
+        ${head('Tabs')}
+        ${LLD_LR_TABS.map(t => chk('lr-tab', t[0], tabsOn.indexOf(t[0]) >= 0, t[1])).join('')}
+        ${head('Before the draft')}
+        ${chk('lr-flag', 'leagueView', LLD.leagueView === 'teams', 'League tab shows only the list of teams')}<br>${chk('lr-flag', 'teamView', LLD.teamView === 'placeholder', 'Team tab shows an empty roster')}
+        <div style="display:flex; gap:8px; margin-top:20px;"><button type="button" id="lr-save" style="flex:1; padding:12px; background:var(--accent-blue); color:#fff; border:none; border-radius:10px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">Save to this league</button><button type="button" id="lr-reset" style="flex:0 0 auto; padding:12px 14px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:10px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer;">Reset</button></div>
+        <div id="lr-msg" style="margin-top:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; ${dim} min-height:16px;"></div></div>`);
+}
+async function lldLrWrite(msg) {
+    const params = new URLSearchParams(); params.set('LEAGUE_ID', lid); params.set('NAME', 'message10'); params.set('MSG', msg); params.set('LABEL', ''); params.set('IN_HEADER', 'Yes'); params.set('IN_FOOTER', 'Yes');
+    await fetch(`${MFL_ORIGIN}/${year}/message`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() });
+    const back = await (await fetch(`${MFL_ORIGIN}/${year}/home/${lid}?rnd=${Date.now()}`, { credentials: 'include', cache: 'no-store' })).text();
+    return back.indexOf('<!--LLDRULES:') >= 0 || /LLDRULES:/.test(back);
+}
+function lldLrDone(ok, text) {
+    $('#lr-msg').css('color', ok ? '#22c55e' : '#ef4444').text(text);
+    if (ok) { try { Object.keys(localStorage).filter(k => k.indexOf('lld_app_msgs_v1') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } setTimeout(() => location.reload(), 900); }
+}
+$(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async function () {
+    const btn = $(this).prop('disabled', true).text('Saving...');
+    try {
+        const R = JSON.parse(JSON.stringify(LLD.lineupRules || LLD_DEFAULT_RULES)); R.groups = R.groups || {}; const oldP = R.positions || {}; R.positions = {};
+        $('#tab-lgrules .lr-st[data-k^="p_"][data-k$="_min"]').each(function () { const k = $(this).data('k').slice(2, -4), mn = lldLrVal('p_' + k + '_min'), mx = Math.max(mn, lldLrVal('p_' + k + '_max')); if (mx > 0) R.positions[k] = Object.assign({ min: mn, max: mx }, oldP[k] && oldP[k].group ? { group: oldP[k].group } : {}); });
+        R.total = { min: lldLrVal('tot_min'), max: Math.max(lldLrVal('tot_min'), lldLrVal('tot_max')) }; R.rosterLimit = lldLrVal('roster') || R.rosterLimit;
+        const og = R.groups.OFFENSE_MAX || { pos: ['QB', 'RB', 'WR', 'TE'] }, ig = R.groups.IDP_MAX || { pos: ['DE', 'DT', 'LB', 'CB', 'S'] }; og.max = lldLrVal('off_max'); ig.max = lldLrVal('idp_max'); R.groups.OFFENSE_MAX = og; R.groups.IDP_MAX = ig;
+        R.groups.FLEX = $('#tab-lgrules .lr-fx:checked').map(function () { return $(this).data('k'); }).get(); R.groups.SFLEX = $('#tab-lgrules .lr-sf:checked').map(function () { return $(this).data('k'); }).get();
+        const tabs = LLD_LR_TABS.map(t => t[0]).filter(id => $(`#tab-lgrules .lr-tab[data-k="${id}"]`).is(':checked'));
+        const out = { leagueId: String(lid), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, savedAt: new Date().toISOString().slice(0, 10) };
+        const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
+        lldLrDone(ok, ok ? 'Saved for this league. Reloading...' : 'MFL did not keep the change. Make sure you are signed in as the commissioner (Switch to Commish), then try again.');
+    } catch (e) { lldLrDone(false, 'Could not save: ' + (e && e.message || e)); }
+    btn.prop('disabled', false).text('Save to this league');
+});
+$(document).off('click.lrr', '#lr-reset').on('click.lrr', '#lr-reset', async function () {
+    if (!window._lrConfirm) { window._lrConfirm = true; $(this).text('Tap again to reset'); setTimeout(() => { window._lrConfirm = false; $('#lr-reset').text('Reset'); }, 4000); return; }
+    window._lrConfirm = false;
+    try { await lldLrWrite('<!--LLDRULES:-->'); lldLrDone(true, 'Reset to the defaults. Reloading...'); } catch (e) { lldLrDone(false, 'Could not reset: ' + (e && e.message || e)); }
+});

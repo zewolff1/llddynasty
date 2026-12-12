@@ -164,7 +164,7 @@
      On the MFL site those messages are part of the page, so the dashboard reads them off the page. The app's page is
      its own shell, so the app reads them from MFL's home page here and puts them in a hidden box the dashboard already looks at.
      The last values are kept on the phone so launch never waits on this. */
-  var MSG_KEY = 'lld_app_msgs_v1', MSG_NAMES = ['FAMODE', 'RESIGNSTATE', 'TEAMSTYLES'], msgs = { v: {}, t: 0 };
+  var MSG_KEY = 'lld_app_msgs_v1', MSG_NAMES = ['FAMODE', 'RESIGNSTATE', 'TEAMSTYLES', 'LLDRULES'], msgs = { v: {}, t: 0 };
   try { var m0 = JSON.parse(localStorage.getItem(MSG_KEY) || 'null'); if (m0 && m0.v) msgs = m0; } catch (e) { }
   function msgYear() { return String(window.LLD_YEAR || C.year); }
   function msgKey() { return MSG_KEY + (C.other ? '_' + C.leagueId : '') + '_' + msgYear(); }
@@ -180,6 +180,7 @@
     if ((m = s.match(/<!--FAMODE:(true|false)-->/))) o.FAMODE = m[1];
     if ((m = s.match(/<!--RESIGNSTATE:(true|false)-->/))) o.RESIGNSTATE = m[1];
     if ((m = s.match(/<!--TEAMSTYLES:([\s\S]*?)-->/))) o.TEAMSTYLES = m[1];
+    if ((m = s.match(/<!--LLDRULES:([\s\S]*?)-->/))) o.LLDRULES = m[1];
     return o;
   }
   /* The re-sign window and Free Agency Mode can be set in the league config in the MFL footer (resignOpen / faMode).
