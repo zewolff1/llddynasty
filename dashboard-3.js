@@ -4571,22 +4571,75 @@ function lldTcRender(cols) {
 }
 $(document).off('click', '.tc-btn').on('click', '.tc-btn', function (e) { e.stopPropagation(); const f = $(this).closest('.tc-sw').data('for'), c = $(this).data('c'); $(f).val(c).trigger('input'); });
 function lldHelmetCols() { return $('.lld-hm-c').map(function () { return this.value; }).get(); }
-function lldHelmetDraw() { if (LLDH.st === 2) lldHelmetPaint($('#lld-hm-cv')[0], lldHelmetCols()); }
+function lldHelmetDraw() { if (LLDH.st === 2) { const cv = $('#lld-hm-cv')[0]; lldHelmetPaint(cv, lldHelmetCols()); lldHelmetLetter(cv); } }
+// ---- Letter on the helmet, and a monogram (letters + shape) logo maker. All drawn by code. ----
+const LLD_LOGO_FONTS = [['Anton', 'Anton'], ['Bebas Neue', 'Bebas'], ['Alfa Slab One', 'Slab'], ['Russo One', 'Russo'], ['Graduate', 'Collegiate'], ['Black Ops One', 'Stencil'], ['Staatliches', 'Staatliches'], ['Oswald', 'Oswald']];
+function lldLogoFonts(cb) {
+    if (!document.querySelector('link[data-lld-logofonts]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('data-lld-logofonts', '1'); l.href = 'https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Alfa+Slab+One&family=Russo+One&family=Graduate&family=Black+Ops+One&family=Staatliches&family=Oswald:wght@700&display=swap'; document.head.appendChild(l); }
+    try { Promise.all(LLD_LOGO_FONTS.map(f => document.fonts.load('200px "' + f[0] + '"', 'CAB'))).then(cb, cb); } catch (e) { cb(); }
+}
+function lldHelmetLetter(cv) {
+    const t = String($('#lld-hm-t').val() || '').toUpperCase().slice(0, 2); if (!t) return;
+    const x = cv.getContext('2d'), f = $('#lld-hm-f').val() || 'Anton', sz = ({ S: 120, M: 170, L: 220 }[$('#lld-hm-sz').val()] || 170) * (t.length > 1 ? 0.72 : 1) * (cv.width / 512);
+    x.font = sz + 'px "' + f + '", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const m = x.measureText(t), asc = m.actualBoundingBoxAscent || sz * 0.72, desc = m.actualBoundingBoxDescent || 0, k = cv.width / 512;
+    x.save(); x.translate(170 * k, 185 * k + (asc - desc) / 2); x.rotate(-0.06); x.lineJoin = 'round'; x.lineWidth = Math.max(5, sz * 0.07); x.strokeStyle = 'rgba(0,0,0,.35)'; x.strokeText(t, 0, 0); x.fillStyle = $('#lld-hm-lc').val() || '#f2b705'; x.globalAlpha = 0.97; x.fillText(t, 0, 0); x.restore();
+}
+function lldMonoCols() { return [$('#lld-mono-c1').val(), $('#lld-mono-c2').val(), $('#lld-mono-c3').val()]; }
+function lldMonoPath(x, k, c, r) {
+    x.beginPath();
+    if (k === 'circle') x.arc(c, c, r, 0, 7);
+    else if (k === 'square') { const q = r * 0.18, a = c - r, b = c + r; x.moveTo(a + q, a); x.arcTo(b, a, b, b, q); x.arcTo(b, b, a, b, q); x.arcTo(a, b, a, a, q); x.arcTo(a, a, b, a, q); }
+    else if (k === 'hex') { for (let i = 0; i < 6; i++) { const an = Math.PI / 3 * i - Math.PI / 2; x[i ? 'lineTo' : 'moveTo'](c + r * Math.cos(an), c + r * Math.sin(an)); } }
+    else if (k === 'diamond') { x.moveTo(c, c - r); x.lineTo(c + r, c); x.lineTo(c, c + r); x.lineTo(c - r, c); }
+    else if (k === 'star') { for (let j = 0; j < 16; j++) { const rr = j % 2 ? r * 0.86 : r, a2 = Math.PI / 8 * j; x[j ? 'lineTo' : 'moveTo'](c + rr * Math.cos(a2), c + rr * Math.sin(a2)); } }
+    else if (k === 'shield') { const w = r * 0.92; x.moveTo(c - w, c - r * 0.9); x.lineTo(c + w, c - r * 0.9); x.lineTo(c + w, c + r * 0.1); x.quadraticCurveTo(c + w, c + r * 0.62, c, c + r); x.quadraticCurveTo(c - w, c + r * 0.62, c - w, c + r * 0.1); }
+    x.closePath();
+}
+function lldMonoDraw(cv) {
+    cv = cv || $('#lld-mono-cv')[0]; if (!cv) return; const N = 512, c = 256; cv.width = N; cv.height = N; const x = cv.getContext('2d'), [c1, c2, c3] = lldMonoCols(), t = String($('#lld-mono-t').val() || '').toUpperCase().slice(0, 3), sh = $('#lld-mono-sh').val() || 'shield', font = $('#lld-mono-f').val() || 'Anton', ex = k => $('#lld-mono-ex-' + k).is(':checked'), R = 232;
+    if (sh !== 'none') {
+        lldMonoPath(x, sh, c, R); x.fillStyle = c1; x.fill();
+        if (ex('stripe')) { x.save(); lldMonoPath(x, sh, c, R); x.clip(); x.fillStyle = c3; x.fillRect(c - R, 0, R * 0.28, N); x.fillRect(c + R - R * 0.28, 0, R * 0.28, N); x.restore(); }
+        lldMonoPath(x, sh, c, R); x.lineWidth = 18; x.strokeStyle = c3; x.lineJoin = 'round'; x.stroke();
+        if (ex('ring')) { lldMonoPath(x, sh, c, R * 0.82); x.lineWidth = 6; x.strokeStyle = c2; x.globalAlpha = 0.9; x.stroke(); x.globalAlpha = 1; }
+    }
+    const n = t.length || 1; let fs = sh === 'none' ? (n === 1 ? 420 : n === 2 ? 300 : 220) : (n === 1 ? 300 : n === 2 ? 210 : 150);
+    x.font = fs + 'px "' + font + '", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    let m = x.measureText(t); const w0 = m.width, max = sh === 'none' ? 480 : R * 1.35; if (w0 > max) { fs = fs * max / w0; x.font = fs + 'px "' + font + '", Impact, sans-serif'; }
+    m = x.measureText(t); const w = m.width, asc = m.actualBoundingBoxAscent || fs * 0.72, desc = m.actualBoundingBoxDescent || 0, cy = c + (sh === 'shield' ? -8 : 0) + (ex('bar') ? -14 : 0) + (asc - desc) / 2;
+    if (ex('shadow')) { x.fillStyle = 'rgba(0,0,0,.45)'; x.fillText(t, c + fs * 0.03, cy + fs * 0.035); }
+    x.lineJoin = 'round'; x.lineWidth = Math.max(6, fs * 0.05); x.strokeStyle = sh === 'none' ? c3 : c1; x.strokeText(t, c, cy); x.fillStyle = c2; x.fillText(t, c, cy);
+    if (ex('bar') && t) { const bw = Math.min(w, R * 1.1) * 0.7, by = cy + desc + Math.max(14, fs * 0.07); x.fillStyle = c3; x.fillRect(c - bw / 2, by, bw, Math.max(10, fs * 0.045)); }
+}
+function lldMonoTeamSw() {
+    const st = (window._teamStyles && window._teamStyles[String(myFid === '0000' ? fid : myFid).padStart(4, '0')]) || {}, cols = Array.isArray(st.teamColors) ? st.teamColors : [];
+    $('.lld-mono-sw').html(cols.map(c => '<button type="button" class="lld-mono-swb" data-c="' + c + '" style="width:24px; height:24px; border-radius:50%; border:2px solid rgba(255,255,255,0.35); background:' + c + '; cursor:pointer; padding:0;"></button>').join(' '));
+}
+$(document).off('click', '#lld-mono-open').on('click', '#lld-mono-open', function () {
+    $('#lld-mono-panel').toggle(); if (!$('#lld-mono-panel').is(':visible')) return; $('#lld-hm-panel').hide(); lldMonoTeamSw();
+    lldLogoFonts(() => lldMonoDraw()); lldMonoDraw();
+});
+$(document).off('click', '.lld-mono-swb').on('click', '.lld-mono-swb', function () { const t = $(this).closest('.lld-mono-sw').data('t'); $(t).val($(this).data('c')); lldMonoDraw(); });
+$(document).off('input change', '#lld-mono-panel input, #lld-mono-panel select').on('input change', '#lld-mono-panel input, #lld-mono-panel select', () => lldMonoDraw());
+$(document).off('input change', '#lld-hm-t, #lld-hm-f, #lld-hm-sz, #lld-hm-lc').on('input change', '#lld-hm-t, #lld-hm-f, #lld-hm-sz, #lld-hm-lc', () => lldHelmetDraw());
+
 $(document).off('click', '#lld-hm-open').on('click', '#lld-hm-open', function () {
     $('#lld-hm-panel').toggle();
     if (!$('#lld-hm-panel').is(':visible')) return;
+    $('#lld-mono-panel').hide(); lldLogoFonts(() => lldHelmetDraw());
     lldHelmetLoad(function (ok) {
         if (!ok) { alert('Could not load the helmet picture.'); return; }
         lldHelmetColors(Math.random).forEach(function (c, i) { $('.lld-hm-c').eq(i).val(c); });
         lldHelmetDraw();
     });
 });
-$(document).off('click', '#lld-hm-rnd').on('click', '#lld-hm-rnd', function () { lldHelmetColors(Math.random).forEach(function (c, i) { $('.lld-hm-c').eq(i).val(c); }); lldHelmetDraw(); });
+$(document).off('click', '#lld-hm-rnd').on('click', '#lld-hm-rnd', function () { lldHelmetColors(Math.random).forEach(function (c, i) { $('.lld-hm-c').eq(i).val(c); }); $('#lld-hm-lc').val($('.lld-hm-c').eq(1).val()); lldHelmetDraw(); });
 $(document).off('input', '.lld-hm-c').on('input', '.lld-hm-c', lldHelmetDraw);
-$(document).off('click', '#lld-hm-save').on('click', '#lld-hm-save', async function () {
-    const btn = $(this); if (LLDH.st !== 2) return; btn.text('Saving...').prop('disabled', true);
+$(document).off('click', '#lld-hm-save, #lld-mono-save').on('click', '#lld-hm-save, #lld-mono-save', async function () {
+    const btn = $(this), mono = this.id === 'lld-mono-save'; if (!mono && LLDH.st !== 2) return; btn.text('Saving...').prop('disabled', true);
     try {
-        const cv = document.createElement('canvas'); lldHelmetPaint(cv, lldHelmetCols());
+        const cv = document.createElement('canvas'); if (mono) lldMonoDraw(cv); else { lldHelmetPaint(cv, lldHelmetCols()); lldHelmetLetter(cv); }
         let blob = await new Promise(r => cv.toBlob(r, 'image/png'));
         if (blob && blob.size > 390000) { const sm = document.createElement('canvas'); sm.width = 420; sm.height = Math.round(420 * cv.height / cv.width); sm.getContext('2d').drawImage(cv, 0, 0, sm.width, sm.height); blob = await new Promise(r => sm.toBlob(r, 'image/png')); }
         if (!blob || blob.size > 400000) throw new Error('Image is over 400kB');
@@ -4609,7 +4662,7 @@ $(document).off('click', '#lld-hm-save').on('click', '#lld-hm-save', async funct
         if (!res.ok || !u || u === before) throw new Error('MFL did not keep the picture (HTTP ' + res.status + ', ' + (blob.size / 1000).toFixed(0) + ' kB, logo before: ' + (before ? 'set' : 'empty') + ', after: ' + (u ? 'same' : 'empty') + '). MFL said: ' + resDoc.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 160));
         $('#settings-team-logo').attr('src', u + (u.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now()); $('#active-team-switcher-btn img').first().attr('src', u + (u.indexOf('?') < 0 ? '?t=' : '&t=') + Date.now());
         try {
-            const tf = String(myFid === '0000' ? fid : myFid).padStart(4, '0'), cols = lldHelmetCols(), prev = (window._teamStyles && window._teamStyles[tf]) || JSON.parse(localStorage.getItem('franchise_style_' + tf) || '{}'), st2 = Object.assign({}, prev, { teamColors: cols });
+            const tf = String(myFid === '0000' ? fid : myFid).padStart(4, '0'), cols = mono ? lldMonoCols() : lldHelmetCols(), prev = (window._teamStyles && window._teamStyles[tf]) || JSON.parse(localStorage.getItem('franchise_style_' + tf) || '{}'), st2 = Object.assign({}, prev, { teamColors: cols });
             if (!window._teamStyles) window._teamStyles = {}; window._teamStyles[tf] = st2; localStorage.setItem('franchise_style_' + tf, JSON.stringify(st2));
             await saveTeamStyleToMFL(st2, tf); try { await saveAllTeamStylesToHomepage(); } catch (e2) { }
             lldTcRender(cols);
@@ -10944,12 +10997,34 @@ $('body').append(`
                     <button onclick="$('#logo-url-editor').hide()" style="flex:1; padding:8px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:6px; font-size:calc(10px * var(--ts,1)); font-weight:900; cursor:pointer; text-transform:uppercase;">Cancel</button>
                 </div>
                 <button id="lld-hm-open" type="button" style="width:100%; margin-top:8px; padding:8px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:6px; font-size:calc(10px * var(--ts,1)); font-weight:900; cursor:pointer; text-transform:uppercase;">No logo? Make a helmet</button>
+                <button id="lld-mono-open" type="button" style="width:100%; margin-top:8px; padding:8px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:6px; font-size:calc(10px * var(--ts,1)); font-weight:900; cursor:pointer; text-transform:uppercase;">Or make a letter logo</button>
+                <div id="lld-mono-panel" style="display:none; margin-top:10px;">
+                    <canvas id="lld-mono-cv" width="512" height="512" style="width:60%; height:auto; display:block; margin:0 auto; border-radius:8px; background:rgba(255,255,255,0.04);"></canvas>
+                    <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase; display:block; margin-top:8px;">Letters (1 to 3)<input id="lld-mono-t" value="C" maxlength="3" autocomplete="off" style="width:100%; box-sizing:border-box; border:1px solid var(--card-border); border-radius:6px; background:rgba(255,255,255,0.05); color:#fff; padding:6px; font-size:16px; font-weight:900; text-transform:uppercase; text-align:center; letter-spacing:2px;"></label>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
+                        <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Shape<select id="lld-mono-sh" style="width:100%; border:1px solid var(--card-border); border-radius:6px; background:rgba(255,255,255,0.05); color:#fff; padding:6px;"><option value="shield">Shield</option><option value="circle">Circle</option><option value="square">Rounded</option><option value="hex">Hexagon</option><option value="diamond">Diamond</option><option value="star">Badge</option><option value="none">Letters only</option></select></label>
+                        <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Letter style<select id="lld-mono-f" style="width:100%; border:1px solid var(--card-border); border-radius:6px; background:rgba(255,255,255,0.05); color:#fff; padding:6px;"><option value="Anton">Anton</option><option value="Bebas Neue">Bebas</option><option value="Alfa Slab One">Slab</option><option value="Russo One">Russo</option><option value="Graduate">Collegiate</option><option value="Black Ops One">Stencil</option><option value="Staatliches">Staatliches</option><option value="Oswald">Oswald</option></select></label>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:calc(11px * var(--ts,1)); font-weight:800; color:#fff;">
+                        <label><input type="checkbox" id="lld-mono-ex-ring" checked> Inner ring</label><label><input type="checkbox" id="lld-mono-ex-stripe"> Side stripes</label><label><input type="checkbox" id="lld-mono-ex-shadow" checked> Letter shadow</label><label><input type="checkbox" id="lld-mono-ex-bar"> Underline bar</label>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px; margin-top:8px;"><span style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase; min-width:54px;">Shape</span><input type="color" id="lld-mono-c1" value="#0b2a5b" style="width:44px; height:32px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"><span class="lld-mono-sw" data-t="#lld-mono-c1"></span></div>
+                    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;"><span style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase; min-width:54px;">Letters</span><input type="color" id="lld-mono-c2" value="#ffffff" style="width:44px; height:32px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"><span class="lld-mono-sw" data-t="#lld-mono-c2"></span></div>
+                    <div style="display:flex; align-items:center; gap:8px; margin-top:6px;"><span style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase; min-width:54px;">Outline</span><input type="color" id="lld-mono-c3" value="#c8102e" style="width:44px; height:32px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"><span class="lld-mono-sw" data-t="#lld-mono-c3"></span></div>
+                    <button id="lld-mono-save" type="button" style="width:100%; margin-top:10px; padding:8px; background:var(--accent-blue); color:#fff; border:none; border-radius:6px; font-size:calc(10px * var(--ts,1)); font-weight:900; cursor:pointer; text-transform:uppercase;">Use this logo</button>
+                </div>
                 <div id="lld-hm-panel" style="display:none; margin-top:10px;">
                     <canvas id="lld-hm-cv" style="width:100%; height:auto; display:block; border-radius:8px; background:rgba(255,255,255,0.04);"></canvas>
                     <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px;">
                         <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Helmet<input type="color" class="lld-hm-c" data-i="0" style="width:100%; height:34px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"></label>
                         <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Stripe<input type="color" class="lld-hm-c" data-i="1" style="width:100%; height:34px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"></label>
                         <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Facemask<input type="color" class="lld-hm-c" data-i="2" style="width:100%; height:34px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"></label>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
+                        <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Letter on helmet<input id="lld-hm-t" maxlength="2" autocomplete="off" placeholder="none" style="width:100%; box-sizing:border-box; border:1px solid var(--card-border); border-radius:6px; background:rgba(255,255,255,0.05); color:#fff; padding:6px; font-size:16px; font-weight:900; text-transform:uppercase; text-align:center;"></label>
+                        <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Letter color<input type="color" id="lld-hm-lc" value="#f2b705" style="width:100%; height:34px; border:1px solid var(--card-border); border-radius:6px; background:none; padding:1px;"></label>
+                        <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Letter style<select id="lld-hm-f" style="width:100%; border:1px solid var(--card-border); border-radius:6px; background:rgba(255,255,255,0.05); color:#fff; padding:6px;"><option value="Anton">Anton</option><option value="Bebas Neue">Bebas</option><option value="Alfa Slab One">Slab</option><option value="Russo One">Russo</option><option value="Graduate">Collegiate</option><option value="Black Ops One">Stencil</option><option value="Staatliches">Staatliches</option><option value="Oswald">Oswald</option></select></label>
+                        <label style="font-size:calc(9px * var(--ts,1)); color:var(--text-dim); font-weight:900; text-transform:uppercase;">Letter size<select id="lld-hm-sz" style="width:100%; border:1px solid var(--card-border); border-radius:6px; background:rgba(255,255,255,0.05); color:#fff; padding:6px;"><option value="S">Small</option><option value="M" selected>Medium</option><option value="L">Large</option></select></label>
                     </div>
                     <div style="display:flex; gap:6px; margin-top:8px;">
                         <button id="lld-hm-rnd" type="button" style="flex:1; padding:8px; background:rgba(255,255,255,0.05); color:var(--text-dim); border:1px solid var(--card-border); border-radius:6px; font-size:calc(10px * var(--ts,1)); font-weight:900; cursor:pointer; text-transform:uppercase;">Randomize</button>
@@ -27931,7 +28006,7 @@ function lldLsRender(keep) {
     const savedLine = savedLine0 + lrx;
     const slotInfo = { FLEX: 'Flex', SFLEX: 'Superflex', IDP: 'Defensive flex' };
     const slots = ['FLEX', 'SFLEX', 'IDP'].map(k => `<div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px;"><div style="display:flex; gap:10px; align-items:center;"><div style="flex:0 0 70px; font-size:10px; font-weight:900; ${dim}">${k}<br><span style="font-weight:600;">${slotInfo[k]}</span></div>${inp('lls-' + k, sl[k] || '', k, 12)}</div><div style="font-size:10px; ${dim} font-weight:700;">Can hold: ${lldLsUniq(LLD_LS_HOLDS[k].map(lldLsNm)).join(' · ')}</div></div>`).join('');
-    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b22</span></div>
+    $('#lld-setup-block').html(`<div style="font-size:${fs(9)}; font-weight:900; ${dim} text-transform:uppercase; letter-spacing:1px; margin-bottom:8px;">League Setup <span style="text-transform:none; letter-spacing:0;">(this league only) · build 12-12 b23</span></div>
     <div style="display:flex; flex-direction:column; gap:8px;">
     <div style="font-size:${fs(10)}; ${dim} line-height:1.5;">${savedLine}</div>
     <div style="${box}">${ttl('Position names')}${sub('Tap a position to rename it, or tap two or more that belong together to combine them under one name. Only related positions can be combined: RB, WR, TE &nbsp;·&nbsp; DT, DE &nbsp;·&nbsp; CB, S.')}
