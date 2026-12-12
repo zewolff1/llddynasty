@@ -30,7 +30,7 @@
     lgList().forEach(function (x) { var inf = {}; try { inf = JSON.parse(localStorage.getItem(LGINFO + x.id) || '{}'); } catch (e) { } out.push({ id: String(x.id), name: x.name || inf.name || ('League ' + x.id), active: cur === String(x.id) }); });
     return out.length > 1 ? out : [];
   };
-  window.lldAppSwitch = function (id) { try { localStorage.removeItem(LGINFO + String(id)); localStorage.removeItem(LGALL); } catch (e) { } try { if (String(id) === HOME.id) localStorage.removeItem(LGKEY); else localStorage.setItem(LGKEY, String(id)); } catch (e) { } location.reload(); };
+  window.lldAppSwitch = function (id) { try { localStorage.removeItem(LGINFO + String(id)); localStorage.removeItem(LGALL); localStorage.removeItem('lld_app_become_' + String(id)); } catch (e) { } try { if (String(id) === HOME.id) localStorage.removeItem(LGKEY); else localStorage.setItem(LGKEY, String(id)); } catch (e) { } location.reload(); };
   function lgLoadAll() {
     var c = lgCache(); if (c.list && Date.now() - (c.at || 0) < 1800000) return Promise.resolve(c.list);
     return fetch(C.worker + '/mflapi/' + C.year + '/export?TYPE=myleagues&YEAR=' + C.year + '&JSON=1', { headers: { 'X-MFL-Cookie': session.cookie } })
@@ -49,7 +49,8 @@
       id = lgPick(); if (!id) return;
       var m = list.find(function (x) { return String(x.id) === id; });
       if (!m) { C.lgErr = 'MFL’s list for this sign-in has no league ' + id + (list.length ? ' (it lists ' + list.map(function (x) { return x.id; }).join(', ') + ')' : ' (the list came back empty)') + '. Sign out and in with the MFL login that owns it.'; try { localStorage.removeItem(LGKEY); } catch (e) { } return; }
-      C.leagueId = id; C.other = true; C.host = m.host || HOME.host; FID = m.fid || FID; C.leagueName = m.name || '';
+      var bc = ''; try { bc = localStorage.getItem('lld_app_become_' + id) || ''; } catch (e) { }
+      C.leagueId = id; C.other = true; C.host = m.host || HOME.host; FID = bc || m.fid || FID; C.leagueName = m.name || '';
     });
   }
   /* other leagues only: a small tap-to-close note showing which league the dashboard is really using and what MFL sent back for it */
@@ -72,7 +73,7 @@
   /* commissioner <-> owner switch (MFL's own BECOME link), used by the Settings button */
   window.lldAppBecome = function (target) {
     var u = 'https://' + C.host + '/' + C.year + '/home/' + C.leagueId + '?BECOME=' + target;
-    fetch(u).catch(function () { }).then(function () { if (C.other) { try { var q = JSON.parse(localStorage.getItem(LGINFO + C.leagueId) || '{}'); q.fid = target; localStorage.setItem(LGINFO + C.leagueId, JSON.stringify(q)); } catch (e) { } } else if (session) { session.fid = target; save(session); } location.reload(); });
+    fetch(u).catch(function () { }).then(function () { if (C.other) { try { localStorage.setItem('lld_app_become_' + C.leagueId, target); var q = JSON.parse(localStorage.getItem(LGINFO + C.leagueId) || '{}'); q.fid = target; localStorage.setItem(LGINFO + C.leagueId, JSON.stringify(q)); } catch (e) { } } else if (session) { session.fid = target; save(session); } location.reload(); });
   };
   window.lldAppLogout = function () { try { localStorage.removeItem(KEY); } catch (e) { } location.reload(); };
 
