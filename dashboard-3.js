@@ -22454,16 +22454,83 @@ async function renderProjectedDraft(container) {
 }
 // =================== END DRAFT TAB: PROJECTED ORDER ===================
 
+// ===== Auction draft screen: used when the league's MFL settings say it drafts by auction =====
+const LLD_AUC = { L: null, tab: 'room', open: [], sold: [], on: null };
+function lldAucKeys(L) { return Object.keys(L || {}).filter(k => /auction|bid|proxy|salary|draft/i.test(k) && L[k] != null && typeof L[k] !== 'object'); }
+async function lldAucDetect() {
+    if (LLD_AUC.on !== null) return LLD_AUC.on;
+    try {
+        const r = await lldTickJson(`${MFL_ORIGIN}/${year}/export?TYPE=league&L=${lid}&JSON=1`); const L = r && r.league; LLD_AUC.L = L || {};
+        const kinds = lldAucKeys(L).map(k => k + '=' + L[k]).join(' ');
+        LLD_AUC.loose = /auction(Start|Kind|Type)/i.test(kinds); LLD_AUC.on = /draftKind=auction|draft_?type=auction/i.test(kinds) || /auction/i.test(String(L.draftKind || L.draftType || '')) || (window.LLD_CONFIG && window.LLD_CONFIG.draftMode === 'auction') || lldGet('lld_auc', '') === '1';
+    } catch (e) { LLD_AUC.on = false; }
+    return LLD_AUC.on;
+}
+function lldAucRows(doc) {
+    const out = [];
+    doc.querySelectorAll('table.report tr.oddtablerow, table.report tr.eventablerow').forEach(row => {
+        const pl = row.querySelector('td a[class*="position_"]'); if (!pl) return;
+        const pid = (pl.getAttribute('href').match(/\d+/g) || []).pop(); const { name, pos } = parseMFLName(pl.textContent);
+        const fm = (row.querySelector('a[class*="franchise_"]')?.getAttribute('class') || '').match(/franchise_(\d+)/); const fid = fm ? fm[1].padStart(4, '0') : '';
+        const bid = row.querySelector('td.salary')?.textContent.trim() || ''; const num = parseFloat(bid.replace(/[^0-9.]/g, '')) || 0;
+        const left = row.querySelector('td span')?.textContent.trim() || ''; const cm = row.nextElementSibling && row.nextElementSibling.querySelector('i');
+        out.push({ pid, name, pos, fid, bid, num, left, urgent: !!row.querySelector('td span.warning'), cmt: cm ? cm.textContent.trim() : '' });
+    });
+    return out;
+}
+function lldAucHtml() {
+    const A = LLD_AUC, L = A.L || {}, e = lldRlEsc, fm = n => '$' + (Math.round(n * 100) / 100).toLocaleString();
+    const start = parseFloat(L.auctionStartAmount) || 0, spent = {}; A.sold.forEach(s => { spent[s.fid] = (spent[s.fid] || 0) + s.num; });
+    const fids = Object.keys(leagueFranchises || {}).filter(f => f !== '0000'), cnt = {}; A.sold.forEach(s => { cnt[s.fid] = (cnt[s.fid] || 0) + 1; });
+    const mineSpent = spent[myFid] || 0, mineLeft = start ? start - mineSpent : null, rs = parseInt(L.rosterSize, 10) || 0;
+    const tabs = [['room', 'Room'], ['teams', 'Teams'], ['results', 'Results'], ['rules', 'Rules']];
+    let h = `<div style="padding:4px 0 20px;"><div style="display:flex; gap:6px; margin-bottom:12px;">${tabs.map(t => `<button type="button" class="auc-tab" data-t="${t[0]}" style="flex:1; padding:10px 4px; border-radius:12px; border:1px solid ${A.tab === t[0] ? 'var(--accent-blue)' : 'var(--card-border)'}; background:${A.tab === t[0] ? 'rgba(0,205,184,.1)' : 'transparent'}; color:${A.tab === t[0] ? 'var(--accent-blue)' : 'var(--text-dim)'}; font-weight:800; font-size:calc(12px * var(--ts,1));">${t[1]}</button>`).join('')}</div>`;
+    const card = (inner) => `<div style="background:var(--card-bg); border:1px solid var(--card-border); border-radius:18px; padding:14px; margin-bottom:12px;">${inner}</div>`, lab = t => `<div style="font-size:calc(10px * var(--ts,1)); letter-spacing:2px; text-transform:uppercase; color:var(--text-dim); font-weight:900; margin-bottom:6px;">${t}</div>`;
+    const row = (l, r, sub) => `<div style="display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,.06);"><div style="flex:1; min-width:0;"><div style="font-size:calc(14px * var(--ts,1)); font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${l}</div>${sub ? `<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${sub}</div>` : ''}</div><div style="font-weight:900; font-variant-numeric:tabular-nums; text-align:right;">${r}</div></div>`;
+    if (A.tab === 'room') {
+        h += card(`<div style="display:flex; text-align:center; gap:8px;">${[[mineLeft == null ? '--' : fm(mineLeft), 'Funds left'], [String(cnt[myFid] || 0) + (rs ? ' / ' + rs : ''), 'Players won'], [String(A.open.filter(o => o.fid === myFid).length), 'Winning now']].map(x => `<div style="flex:1;"><div style="font-size:calc(20px * var(--ts,1)); font-weight:900;">${x[0]}</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); letter-spacing:1px; text-transform:uppercase;">${x[1]}</div></div>`).join('')}</div>`);
+        if (!A.open.length) h += card('<div style="text-align:center; color:var(--text-dim); padding:10px;">No players are up for bid right now.</div>');
+        A.open.forEach((o, i) => { h += card(`<div style="display:flex; gap:12px; align-items:center;"><img src="https://www.mflscripts.com/playerImages_80x107/mfl_${o.pid}.png" onerror="this.style.display='none'" style="width:48px; height:64px; object-fit:cover; object-position:top; border-radius:8px;"><div style="flex:1; min-width:0;"><div style="font-size:calc(17px * var(--ts,1)); font-weight:900;">${e(o.name)}</div><div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${e(o.pos)} · high bid ${e(o.bid)} by ${e(leagueFranchises[o.fid] || o.fid)}${o.fid === myFid ? ' (you)' : ''}</div><div style="font-size:calc(13px * var(--ts,1)); font-weight:900; margin-top:4px; color:${o.urgent ? '#ef4444' : 'var(--accent-blue)'};">${e(o.left)}</div></div></div><button type="button" class="auc-bid" data-i="${i}" style="width:100%; margin-top:10px; padding:13px; border-radius:14px; border:none; background:var(--accent-blue); color:#06201d; font-weight:900;">Bid</button><div class="auc-form" data-i="${i}"></div>`); });
+        h += `<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); text-align:center;">To put a new player up for auction, use Players &gt; Free agents.</div>`;
+    } else if (A.tab === 'teams') {
+        h += card(lab('Auction funds') + fids.map(f => row(e(leagueFranchises[f] || f) + (f === myFid ? ' <span style="color:var(--accent-blue); font-size:10px;">YOU</span>' : ''), start ? fm(start - (spent[f] || 0)) : fm(spent[f] || 0) + ' spent', (cnt[f] || 0) + ' players won' + (start ? ' · spent ' + fm(spent[f] || 0) : ''))).join(''));
+    } else if (A.tab === 'results') {
+        h += card(lab('Sold') + (A.sold.length ? A.sold.map(s => row(e(s.name), e(s.bid), e(s.pos) + ' · ' + e(leagueFranchises[s.fid] || s.fid))).join('') : '<div style="color:var(--text-dim); padding:8px;">Nothing sold yet.</div>'));
+    } else {
+        const ks = lldAucKeys(L); h += card(lab('Read from your MFL auction settings') + (ks.length ? ks.map(k => row(e(k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())), e(L[k]))).join('') : '<div style="color:var(--text-dim);">MFL did not send any auction settings.</div>') + '<div style="font-size:11px; color:var(--text-dim); margin-top:8px;">These are the raw values MFL gives this app.</div>');
+    }
+    return h + '</div>';
+}
+async function lldAuctionRender(container) {
+    container.html('<div style="text-align:center; padding:40px; color:var(--accent-blue); font-weight:800;">Loading auction…</div>');
+    const g = async o => { try { const r = await fetch(`${MFL_ORIGIN}/${year}/options?L=${lid}&O=${o}`, { credentials: 'include', cache: 'no-store' }); return new DOMParser().parseFromString(await r.text(), 'text/html'); } catch (e) { return null; } };
+    const [a, b] = await Promise.all([g(43), g(44)]);
+    LLD_AUC.open = a ? lldAucRows(a) : []; LLD_AUC.sold = b ? lldAucRows(b) : [];
+    LLD_AUC.draw = () => container.html(lldAucHtml()); LLD_AUC.draw();
+}
+$(document).on('click', '.auc-tab', function () { LLD_AUC.tab = this.dataset.t; LLD_AUC.draw && LLD_AUC.draw(); });
+$(document).on('click', '.auc-bid', function () {
+    const i = +this.dataset.i, o = LLD_AUC.open[i], L = LLD_AUC.L || {}, inc = parseFloat(L.bidIncrement || L.auctionBidIncrement || L.auctionIncrement) || 1, next = (o.num || 0) + inc, box = $(`.auc-form[data-i="${i}"]`);
+    box.html(`<input type="number" class="auc-amt" value="${next}" inputmode="decimal" style="width:100%; margin-top:8px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:#fff; font-size:16px;"><input type="text" class="auc-cmt" placeholder="Comment (optional)" style="width:100%; margin-top:6px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:#fff; font-size:16px;"><button type="button" class="auc-go" data-i="${i}" style="width:100%; margin-top:8px; padding:13px; border-radius:14px; border:1px solid var(--accent-blue); background:transparent; color:var(--accent-blue); font-weight:900;">Place bid</button><div class="auc-msg" style="font-size:12px; margin-top:6px; text-align:center;"></div>`);
+});
+$(document).on('click', '.auc-go', async function () {
+    const i = +this.dataset.i, o = LLD_AUC.open[i], box = $(`.auc-form[data-i="${i}"]`), amt = box.find('.auc-amt').val(), msg = box.find('.auc-msg'); if (!(parseFloat(amt) > 0)) { msg.text('Enter an amount.'); return; }
+    const p = new URLSearchParams(); p.append('LEAGUE_ID', lid); p.append('FRANCHISE_ID', myFid); p.append(o.pid, amt); p.append('CMT_' + o.pid, box.find('.auc-cmt').val() || ''); p.append('SUBMIT', 'Submit Bid');
+    $(this).prop('disabled', true).text('Sending…');
+    try { const r = await fetch(`${MFL_ORIGIN}/${year}/auction_bid`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: p.toString(), credentials: 'include' }); const t = await r.text(); const em = t.match(/<error[^>]*>(.*?)<\/error>/i) || t.match(/class="warning"[^>]*>([^<]+)/i); if (!r.ok || em) { msg.css('color', '#ef4444').text(em ? em[1] : 'MFL did not accept the bid.'); $(this).prop('disabled', false).text('Place bid'); return; } await lldAuctionRender($('#draft-content-container')); } catch (e) { msg.css('color', '#ef4444').text('Could not reach MFL.'); $(this).prop('disabled', false).text('Place bid'); }
+});
 async function loadDraftData() {    const container = $('#draft-content-container');
     container.html('<div style="text-align:center; padding: 40px; color: var(--accent-blue); font-weight: 800; font-size: calc(12px * var(--ts,1)); text-transform: uppercase; letter-spacing: 1px; animation: pulse-blue 1.5s infinite;">Loading Draft Board...</div>');
     try {
         if ((await getDraftSegment()) === 'projected') { await renderProjectedDraft(container); return; }
+        if (await lldAucDetect()) { await lldAuctionRender(container); return; }
         const [res, picksRes] = await Promise.all([
             fetch(`${MFL_ORIGIN}/${year}/options?L=${lid}&O=17&DISPLAY=LEAGUE&CMD=LIST`, { credentials: 'include', cache: 'no-store' }),
             fetch(`${MFL_ORIGIN}/${year}/export?TYPE=draftPicks&L=${lid}&JSON=1`, { credentials: 'include' })
         ]);
         const html = await res.text();
         const doc = new DOMParser().parseFromString(html, 'text/html');
+        if (LLD_AUC.loose && !doc.querySelector('table.report tr.oddtablerow, table.report tr.eventablerow')) { await lldAuctionRender(container); return; }
 
         // Build traded pick map from export API
         const tradedPickMap = {};
