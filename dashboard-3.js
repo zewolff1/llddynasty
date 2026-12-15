@@ -21733,7 +21733,8 @@ function lldMlHtml(rows, c) {
     const board = (r, i) => { let h = ''; try { const wp = { p1: r.p1, p2: 1 - r.p1 }, tc = scoreTeamColors(r.t1.fid, r.t2.fid), y = t => t.yetToPlay > 0 ? `${t.yetToPlay} yet to play` : 'Done', cc = (a, b) => a > b ? '#22c55e' : a < b ? '#ef4444' : '#fff'; h = buildScoreHeaderHtml3({ t1: r.t1, t2: r.t2, c1: cc(r.t1.score, r.t2.score), c2: cc(r.t2.score, r.t1.score), yts1: y(r.t1), yts2: y(r.t2), t1Proj: r.m1, t2Proj: r.m2, wp, leagueMedian: 0, tc1: tc[0], tc2: tc[1] }); } catch (e) { h = tile(r, i); } return `<div class="ml-sbw${S.me && r.isMe ? ' me' : ''}" data-i="${i}">${h}</div>`; };
     const fn = c.layout === 'board' ? board : c.layout === 'cards' ? card : c.layout === 'rows' ? row : tile;
     let h = `<div class="ml-vw">${[['cards', 'Cards'], ['rows', 'Rows']].map(l => `<button type="button" data-l="${l[0]}" class="${c.layout === l[0] ? 'on' : ''}">${l[1]}</button>`).join('')}</div><div class="ml-lab"><span>Matchups</span><span>${rows.length} games</span></div>`;
-    if (S.median) { const over = lldScnWeekOver(), seen = {}, all = []; rows.forEach(r => [[r.t1, r.m1], [r.t2, r.m2]].forEach(([t, m]) => { if (!seen[t.fid]) { seen[t.fid] = 1; all.push({ t, v: over ? t.score : (m || t.score) }); } })); const vs = all.map(x => x.v).sort((a, b) => a - b), mid = vs.length ? (vs.length % 2 ? vs[(vs.length - 1) / 2] : (vs[vs.length / 2 - 1] + vs[vs.length / 2]) / 2) : 0, up = all.filter(x => x.v > mid).sort((a, b) => b.v - a.v), dn = all.filter(x => x.v <= mid).sort((a, b) => b.v - a.v), lg = x => `<img class="ml-ml" src="${lldChatEsc(x.t.logo)}" onerror="this.style.visibility='hidden'">`; h += `<button type="button" class="ml-med" id="ml-median"><div class="ml-mh"><b>${over ? 'Median recap' : 'Median'}</b><i>${over ? 'Final' : 'Projected'} ${mid.toFixed(1)}</i></div><div class="ml-mr"><span>${over ? 'Beat' : 'Beat'} median</span><div>${up.map(lg).join('')}</div></div><div class="ml-mr"><span>${over ? 'Lost to' : 'Lose to'} median</span><div>${dn.map(lg).join('')}</div></div></button>`; }
+    if (window._lldMlPo) h += '<div class="ml-lab" style="margin-top:0"><span>Playoff bracket</span><span></span></div><div id="ml-bracket"></div>';
+    else if (S.median) { const over = lldScnWeekOver(), seen = {}, all = []; rows.forEach(r => [[r.t1, r.m1], [r.t2, r.m2]].forEach(([t, m]) => { if (!seen[t.fid]) { seen[t.fid] = 1; all.push({ t, v: over ? t.score : (m || t.score) }); } })); const vs = all.map(x => x.v).sort((a, b) => a - b), mid = vs.length ? (vs.length % 2 ? vs[(vs.length - 1) / 2] : (vs[vs.length / 2 - 1] + vs[vs.length / 2]) / 2) : 0, up = all.filter(x => x.v > mid).sort((a, b) => b.v - a.v), dn = all.filter(x => x.v <= mid).sort((a, b) => b.v - a.v), lg = x => `<img class="ml-ml" src="${lldChatEsc(x.t.logo)}" onerror="this.style.visibility='hidden'">`; h += `<button type="button" class="ml-med" id="ml-median"><div class="ml-mh"><b>${over ? 'Median recap' : 'Median'}</b><i>${over ? 'Final' : 'Projected'} ${mid.toFixed(1)}</i></div><div class="ml-mr"><span>${over ? 'Beat' : 'Beat'} median</span><div>${up.map(lg).join('')}</div></div><div class="ml-mr"><span>${over ? 'Lost to' : 'Lose to'} median</span><div>${dn.map(lg).join('')}</div></div></button>`; }
     h += `<div class="ml-grid ${c.layout === 'tiles' ? 'g2' : 'g1'}">${rows.map(fn).join('')}</div>`;
     return h;
 }
@@ -21745,6 +21746,7 @@ function lldMlPaint() {
     const rows = window._lldMlRows || [], c = lldMlCfg(), box = document.getElementById('lld-ml'); if (!box) return;
     box.style.setProperty('--ml-lg', c.lg + 'px'); box.style.setProperty('--ml-r', c.rad + 'px'); box.style.setProperty('--ml-gap', c.gap + 'px');
     box.innerHTML = lldMlHtml(rows, c) + (lldMlPanelOk() ? lldMlPanel(c) : '');
+    if (window._lldMlPo && document.getElementById('ml-bracket')) { if (window._lldMlBr) $('#ml-bracket').html(window._lldMlBr); renderPlayoffBracket($('#ml-bracket')).then(() => { window._lldMlBr = $('#ml-bracket').html(); }); }
     try { const nl = $('#lld-scn .scn-rl').filter(function () { return /NFL/i.test(this.textContent); }); nl.add(nl.next('.scn-row')).toggle(!!c.show.nfl); } catch (e) { }
 }
 async function lldMlRender() {
@@ -21752,6 +21754,7 @@ async function lldMlRender() {
     container.html(`<div style="padding:10px;">${buildScoresViewToggleHtml()}<div id="lld-ml" class="ml"><div style="padding:24px; text-align:center; color:var(--text-dim);">Loading matchups…</div></div></div>`);
     let pm = {}; try { pm = await fetchWeekProjectedScoresMap(window._liveScoreActiveWeek) || {}; } catch (e) { }
     if (!lldMlActive() || !document.getElementById('lld-ml')) return;
+    window._lldMlPo = false; try { if (String(lid) === '63085') { const D = await lldRlLoad(), reg = parseInt(D && D.L && D.L.lastRegularSeasonWeek, 10) || 14; window._lldMlPo = parseInt(window._liveScoreActiveWeek, 10) > reg; } } catch (e) { }
     window._lldMlRows = matchups.map(m => { let w = { p1: 0.5, mean1: 0, mean2: 0 }; try { w = computeWinProb(m.t1, m.t2, pm); } catch (e) { } return { t1: m.t1, t2: m.t2, isMe: m.isMe, p1: w.p1, m1: w.mean1 || 0, m2: w.mean2 || 0 }; });
     lldMlPaint();
 }
