@@ -3817,20 +3817,29 @@ function lldRlCards(D) {
     return out;
 }
 async function lldRulesLive() {
-    const box = document.getElementById('rules-tab-content') || document.getElementById('rules-content-container'); if (!box || box.querySelector('.rl-live') || box.dataset.rlBusy === '1') return;
+    const box = document.getElementById('rules-tab-content') || document.getElementById('rules-content-container'); if (!box || box.querySelector('.rl-live, .rl-note') || box.dataset.rlBusy === '1') return;
     const heads = Array.from(box.querySelectorAll('div')).filter(d => d.children.length === 0 && /^(Roster Size|Starting Lineup|Offense Scoring|IDP Scoring|League Format|Playoffs|Tiebreaker|Taxi Squad|IR)$/i.test(d.textContent.trim()));
     if (!heads.some(h => /^Roster Size$/i.test(h.textContent.trim()))) return;
     box.dataset.rlBusy = '1';
-    let D = null; try { D = await lldRlLoad(); } catch (e) { }
-    let C = null; try { if (D) C = lldRlCards(D); } catch (e) { console.warn('rules live', e); }
+    let D = null, C = null, why = '';
+    try { D = await lldRlLoad(); if (!D) why = 'MFL did not send this league\'s settings.'; } catch (e) { why = String(e && e.message || e); }
+    try { if (D) C = lldRlCards(D); } catch (e) { why = String(e && e.message || e); console.warn('rules live', e); }
     box.dataset.rlBusy = '';
-    if (!C || !heads.every(h => h.isConnected)) return;
+    if (!heads.every(h => h.isConnected)) return;
+    const lld = String(lldLid()) === '63085';
     const card = h => { let c = h; while (c && c.parentElement && c.parentElement !== box && !(c.getAttribute('style') || '').includes('border-radius:8px')) c = c.parentElement; return c; };
-    const lld = String(lldLid()) === '63085', by = {}; heads.forEach(h => by[h.textContent.trim().toLowerCase()] = card(h));
+    const by = {}; heads.forEach(h => by[h.textContent.trim().toLowerCase()] = card(h));
+    const note = t => by['roster size'] && by['roster size'].insertAdjacentHTML('beforebegin', '<div class="rl-note" style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); padding:6px 4px 12px; line-height:1.5;">' + lldRlEsc(t) + '</div>');
+    if (!C) { if (!lld) { Object.keys(by).forEach(k => by[k] && by[k].remove()); } note(lld ? 'Showing the typed-in rules (' + why + ')' : 'This league\'s rules could not be read from MFL. ' + why); return; }
     const put = (k, html) => { const c = by[k]; if (c && html) c.insertAdjacentHTML('beforebegin', html); };
     put('roster size', C.roster); put('starting lineup', C.lineup); put('offense scoring', C.scoring); put('league format', C.format);
-    ['roster size', 'starting lineup', 'offense scoring', 'idp scoring', 'league format', 'playoffs'].forEach(k => { if (by[k] && (C.scoring || (k !== 'offense scoring' && k !== 'idp scoring'))) { if (k === 'starting lineup' && !C.lineup) return; if (k === 'league format' && !C.format) return; if (k === 'playoffs' && !C.format) return; by[k].remove(); } });
-    ['taxi squad', 'ir', 'tiebreaker'].forEach(k => { if (by[k] && !lld) by[k].remove(); });
+    if (!lld) {
+        Object.keys(by).forEach(k => by[k] && by[k].remove());
+        if (!C.scoring) note('MFL has no scoring rules set for this league yet.');
+        else note('Everything on this page is read from this league\'s MFL settings.');
+    } else {
+        ['roster size', 'starting lineup', 'offense scoring', 'idp scoring', 'league format', 'playoffs'].forEach(k => { if (by[k] && (C.scoring || (k !== 'offense scoring' && k !== 'idp scoring'))) { if (k === 'starting lineup' && !C.lineup) return; if ((k === 'league format' || k === 'playoffs') && !C.format) return; by[k].remove(); } });
+    }
 }
 new MutationObserver(() => { try { lldRulesLive(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
 function loadRulesContent() {
@@ -22469,6 +22478,7 @@ async function lldAucDetect() {
     } catch (e) { LLD_AUC.on = false; }
     return LLD_AUC.on;
 }
+function lldAucMoney(n) { n = +n || 0; return Math.abs(n) >= 100000 ? '$' + (n / 1e6).toFixed(2) + 'M' : '$' + (Math.round(n * 100) / 100).toLocaleString(); }
 function lldAucRows(doc) {
     const out = [];
     doc.querySelectorAll('table.report tr.oddtablerow, table.report tr.eventablerow').forEach(row => {
@@ -22477,13 +22487,13 @@ function lldAucRows(doc) {
         const fm = (row.querySelector('a[class*="franchise_"]')?.getAttribute('class') || '').match(/franchise_(\d+)/); const fid = fm ? fm[1].padStart(4, '0') : '';
         const bid = row.querySelector('td.salary')?.textContent.trim() || ''; const num = parseFloat(bid.replace(/[^0-9.]/g, '')) || 0;
         const left = row.querySelector('td span')?.textContent.trim() || ''; const cm = row.nextElementSibling && row.nextElementSibling.querySelector('i');
-        out.push({ pid, name, pos, fid, bid, num, left, urgent: !!row.querySelector('td span.warning'), cmt: cm ? cm.textContent.trim() : '' });
+        const unit = /\dm\b/i.test(bid) ? 1e6 : 1; out.push({ pid, name, pos, fid, bid, num, unit, raw: num * unit, left, urgent: !!row.querySelector('td span.warning'), cmt: cm ? cm.textContent.trim() : '' });
     });
     return out;
 }
 function lldAucHtml() {
-    const A = LLD_AUC, L = A.L || {}, e = lldRlEsc, fm = n => '$' + (Math.round(n * 100) / 100).toLocaleString();
-    const start = parseFloat(L.auctionStartAmount) || 0, spent = {}; A.sold.forEach(s => { spent[s.fid] = (spent[s.fid] || 0) + s.num; });
+    const A = LLD_AUC, L = A.L || {}, e = lldRlEsc, fm = lldAucMoney;
+    const start = parseFloat(L.auctionStartAmount) || 0, spent = {}; A.sold.forEach(s => { spent[s.fid] = (spent[s.fid] || 0) + s.raw; });
     const fids = Object.keys(leagueFranchises || {}).filter(f => f !== '0000'), cnt = {}; A.sold.forEach(s => { cnt[s.fid] = (cnt[s.fid] || 0) + 1; });
     const mineSpent = spent[myFid] || 0, mineLeft = start ? start - mineSpent : null, rs = parseInt(L.rosterSize, 10) || 0;
     const tabs = [['room', 'Room'], ['teams', 'Teams'], ['results', 'Results'], ['rules', 'Rules']];
@@ -22513,12 +22523,12 @@ async function lldAuctionRender(container) {
 }
 $(document).on('click', '.auc-tab', function () { LLD_AUC.tab = this.dataset.t; LLD_AUC.draw && LLD_AUC.draw(); });
 $(document).on('click', '.auc-bid', function () {
-    const i = +this.dataset.i, o = LLD_AUC.open[i], L = LLD_AUC.L || {}, inc = parseFloat(L.bidIncrement || L.auctionBidIncrement || L.auctionIncrement) || 1, next = (o.num || 0) + inc, box = $(`.auc-form[data-i="${i}"]`);
-    box.html(`<input type="number" class="auc-amt" value="${next}" inputmode="decimal" style="width:100%; margin-top:8px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:#fff; font-size:16px;"><input type="text" class="auc-cmt" placeholder="Comment (optional)" style="width:100%; margin-top:6px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:#fff; font-size:16px;"><button type="button" class="auc-go" data-i="${i}" style="width:100%; margin-top:8px; padding:13px; border-radius:14px; border:1px solid var(--accent-blue); background:transparent; color:var(--accent-blue); font-weight:900;">Place bid</button><div class="auc-msg" style="font-size:12px; margin-top:6px; text-align:center;"></div>`);
+    const i = +this.dataset.i, o = LLD_AUC.open[i], L = LLD_AUC.L || {}, u = o.unit || 1, inc = (parseFloat(L.bidIncrement || L.auctionBidIncrement || L.auctionIncrement) || (u === 1e6 ? 100000 : 1)) / u, next = Math.round(((o.num || 0) + inc) * 1000) / 1000, box = $(`.auc-form[data-i="${i}"]`);
+    box.html(`<div style="font-size:11px; color:var(--text-dim); margin-top:8px;">Your bid${u === 1e6 ? " in $M (for example 12.5 = $12.50M)" : ""}</div><input type="number" class="auc-amt" value="${next}" inputmode="decimal" style="width:100%; margin-top:8px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:#fff; font-size:16px;"><input type="text" class="auc-cmt" placeholder="Comment (optional)" style="width:100%; margin-top:6px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:#fff; font-size:16px;"><button type="button" class="auc-go" data-i="${i}" style="width:100%; margin-top:8px; padding:13px; border-radius:14px; border:1px solid var(--accent-blue); background:transparent; color:var(--accent-blue); font-weight:900;">Place bid</button><div class="auc-msg" style="font-size:12px; margin-top:6px; text-align:center;"></div>`);
 });
 $(document).on('click', '.auc-go', async function () {
     const i = +this.dataset.i, o = LLD_AUC.open[i], box = $(`.auc-form[data-i="${i}"]`), amt = box.find('.auc-amt').val(), msg = box.find('.auc-msg'); if (!(parseFloat(amt) > 0)) { msg.text('Enter an amount.'); return; }
-    const p = new URLSearchParams(); p.append('LEAGUE_ID', lid); p.append('FRANCHISE_ID', myFid); p.append(o.pid, amt); p.append('CMT_' + o.pid, box.find('.auc-cmt').val() || ''); p.append('SUBMIT', 'Submit Bid');
+    const p = new URLSearchParams(); p.append('LEAGUE_ID', lid); p.append('FRANCHISE_ID', myFid); p.append(o.pid, String(Math.round(parseFloat(amt) * (o.unit || 1)))); p.append('CMT_' + o.pid, box.find('.auc-cmt').val() || ''); p.append('SUBMIT', 'Submit Bid');
     $(this).prop('disabled', true).text('Sending…');
     try { const r = await fetch(`${MFL_ORIGIN}/${year}/auction_bid`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: p.toString(), credentials: 'include' }); const t = await r.text(); const em = t.match(/<error[^>]*>(.*?)<\/error>/i) || t.match(/class="warning"[^>]*>([^<]+)/i); if (!r.ok || em) { msg.css('color', '#ef4444').text(em ? em[1] : 'MFL did not accept the bid.'); $(this).prop('disabled', false).text('Place bid'); return; } await lldAuctionRender($('#draft-content-container')); } catch (e) { msg.css('color', '#ef4444').text('Could not reach MFL.'); $(this).prop('disabled', false).text('Place bid'); }
 });
