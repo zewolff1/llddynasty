@@ -4109,9 +4109,9 @@ root.addEventListener('click',function(e){
 root.getElementById('foot').innerHTML='<b>Rule:</b> a player who scores 0 (injury, bye week) scores 80% of his season average instead, so nobody has to worry about either. The demo gives each player an 8% chance of a zero week. <b>Prototype.</b> Real NFL names, but projections and weekly scores are made-up demo numbers, re-rolled each week. Streaks, kickoff slots and “ex-roster” tags are made-up demo data too (see “Demo season data”). The other teams place a fixed plan and don’t react, so information abilities only matter when they use them on you. In a three-way week, abilities that hit “opposing” players reach both other teams, except the ones that pick one target. Waller’s Arkham pick is not in this prototype. Lane choices for Last Stand and Overflow are made for you.';
 render();
 }
-function lldGthLanesInit() {
+function lldGthLanesInit(id) {
     try {
-        const R = document.getElementById('gtlanes'); if (!R || R.dataset.m) return; R.dataset.m = '1';
+        const R = document.getElementById(id || 'gtlanes'); if (!R || R.dataset.m) return; R.dataset.m = '1';
         const sh = R.attachShadow({ mode: 'open' });
         sh.innerHTML = '<style>' + LLD_GL_CSS + '</style><div class="gl"><div class="top"><h1>Gotham <span>Lanes</span></h1><div class="score" id="score"></div></div><div id="app"></div><div class="foot" id="foot"></div></div>';
         lldGthLanesMount(sh);
@@ -17999,10 +17999,26 @@ function lldGthFaPass() {
     } catch (e) { window._gthFxOnly = null; }
 }
 setInterval(lldGthFaPass, 1500);
+// Lanes mode: the Team tab opens on the Lanes demo, with a Lineup | Lanes switch above it (the real lineup stays one tap away)
+window._gthView = window._gthView || 'lanes';
+function lldGthViewBar(anchor) {
+    if (!lldGthLanesMode()) { $('#gth-vw').remove(); document.body.classList.remove('lld-gth-lanesview'); return; }
+    if (!document.getElementById('gth-vw-css')) { const st = document.createElement('style'); st.id = 'gth-vw-css'; st.textContent = 'body.lld-gth-lanesview #gth-lay, body.lld-gth-lanesview .sticky-block { display:none !important; }'; document.head.appendChild(st); }
+    if (!document.getElementById('gth-vw')) {
+        anchor.insertAdjacentHTML('beforebegin', '<div id="gth-vw" style="margin-bottom:10px;"><div style="display:flex; gap:6px; margin-bottom:8px;"><button type="button" class="lld-hdr-btn gth-vw-b" data-v="lineup">Lineup</button><button type="button" class="lld-hdr-btn gth-vw-b" data-v="lanes">Lanes (demo)</button></div><div id="gth-vw-note" style="font-size:11px; color:var(--text-dim); margin-bottom:8px; line-height:1.4;">Beta preview: made-up players and scores. It is not connected to your MFL lineup and nothing is saved.</div><div id="gtlanes-t"></div></div>');
+    }
+    const lanes = window._gthView === 'lanes';
+    document.body.classList.toggle('lld-gth-lanesview', lanes);
+    $('#gth-vw .gth-vw-b').each(function () { $(this).toggleClass('on', this.dataset.v === window._gthView); });
+    $('#gth-vw-note, #gtlanes-t').toggle(lanes);
+    if (lanes) lldGthLanesInit('gtlanes-t');
+}
+$(document).on('click', '.gth-vw-b', function () { window._gthView = this.dataset.v; try { lldGthCapRender(); } catch (e) { } });
 function lldGthCapRender() {
     const onLineup = $('#subtabs-team .sub-tab-btn.active').text().trim().toLowerCase().replace('manage', 'contracts') === 'lineup';
-    if (!lldGthOn() || !onLineup) { if (!lldGthOn()) { $('#gth-lay').remove(); document.body.classList.remove('lld-gth-lay'); } return; }
+    if (!lldGthOn() || !onLineup) { document.body.classList.remove('lld-gth-lanesview'); if (!lldGthOn()) { $('#gth-lay').remove(); document.body.classList.remove('lld-gth-lay'); } if (!lldGthLanesMode()) $('#gth-vw').remove(); return; }
     const benchBlock = document.querySelector('.sticky-block[data-block="bench"]'); if (!benchBlock) return;
+    try { lldGthViewBar(benchBlock); } catch (e) { console.warn('lanes view', e); }
     document.body.classList.add('lld-gth-lay');
     let host = document.getElementById('gth-lay');
     if (!host) { benchBlock.insertAdjacentHTML('beforebegin', '<div id="gth-lay"><div id="gth-sum"></div><div class="gx-sec"><div class="gx-sh"><span>Character</span><em id="gth-chn"></em></div><div id="gth-chars"></div></div><div class="gx-sec"><div class="gx-sh cap"><span>Captains</span><em id="gth-cn"></em><b class="bx" id="gth-cx"></b></div><div class="roster-grid" id="slots-captain"></div></div><div class="gx-sec"><div class="gx-sh"><span>Reserves</span><em id="gth-rn"></em><b class="bx gr" id="gth-rx"></b></div><div class="roster-grid" id="slots-reserves"></div></div></div>'); host = document.getElementById('gth-lay'); }
