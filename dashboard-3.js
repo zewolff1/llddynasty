@@ -3739,6 +3739,384 @@ function lldGthTutInit() {
         R.innerHTML = '<div class="guide" id="gt-guide"></div><div id="gt-page"></div>'; lldGthTutMount(R, window._gtutMode || 'lineup');
     } catch (e) { console.warn('practice', e); }
 }
+// ---- Gotham Lanes (beta preview in the Rules tab): the lane card game with made-up players and scores; nothing is saved or sent to MFL. Runs inside a shadow root so its styles can't touch the dashboard. ----
+const LLD_GL_CSS = "\n:host{display:block;color-scheme:dark;--bg:#0d0f14;--panel:#171a22;--panel2:#1f232e;--line:#2b3040;--fg:#e8eaf0;--dim:#8d94a8;--gold:#f2c14e;--good:#46c28a;--bad:#e5586a;--chr:#b48cf0}\n*{box-sizing:border-box}\n.gl{background:var(--bg);color:var(--fg);font:14px/1.35 -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;padding:12px 10px 40px;max-width:600px;margin:0 auto;border-radius:12px}\nh1{font:800 18px/1.1 \"Arial Black\",Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;margin:0}\nh1 span{color:var(--gold)}\n.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}\n.score{display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums;font-weight:800}\n.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px}\n.pill b{color:var(--gold)}\n.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n.lane{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:0}\n.lane.w{border-color:var(--good);box-shadow:0 0 0 1px var(--good) inset}\n.lane.l{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}\n.lh{text-align:center;min-height:84px}\n.lh .su{color:var(--dim);margin-top:5px}.lh .su.on{color:var(--gold)}\n.lh b{display:block;font-size:12px}\n.lh small{display:block;color:var(--dim);font-size:10px;line-height:1.25;margin-top:2px}\n.side{display:flex;flex-direction:column;gap:3px;border-radius:8px}\n.side.me.tgt{outline:1.5px dashed var(--gold);outline-offset:2px}\n.rw{display:flex;align-items:center;gap:4px;border-left:3px solid var(--c,#555);background:var(--panel2);border-radius:6px;padding:5px;font-size:11px;min-width:0;height:28px}\n.rw b{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.rw i{font-style:normal;font-size:9px;color:var(--dim)}\n.rw span{font-variant-numeric:tabular-nums;font-weight:800;min-width:26px;text-align:right}\n.rw.c{background:linear-gradient(90deg,#2a2140,var(--panel2))}\n.rw.mt{background:transparent;border:1.5px dashed var(--line);border-left-width:1.5px;color:var(--dim);justify-content:center}\n.rw.dn{background:repeating-linear-gradient(45deg,#1a1d27,#1a1d27 6px,#20242f 6px,#20242f 12px);border-color:transparent;color:var(--dim);justify-content:center}\n.rw.lk{opacity:.85;border-left-style:solid;box-shadow:inset 0 0 0 1px #3a4055}\n.rw.pop{animation:pp .35s ease}\n@keyframes pp{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}\n.tot{text-align:center;font:800 20px/1 -apple-system,sans-serif;font-variant-numeric:tabular-nums;padding:4px 0}\n.tot small{display:block;font-size:9px;font-weight:600;letter-spacing:.1em;color:var(--dim);margin-top:2px}\n.tot.w{color:var(--good)}.tot.l{color:var(--bad)}\n.vs{text-align:center;font-size:10px;letter-spacing:.1em;color:var(--dim);height:14px}\n.vs.w{color:var(--good);font-weight:800}.vs.l{color:var(--bad);font-weight:800}\n.notes{font-size:9px;color:var(--dim);line-height:1.3;min-height:10px}\n.notes i{display:block;font-style:normal}\n.h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:14px 2px 4px;display:flex;justify-content:space-between;gap:8px}\n.rost{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}\n.rost .rw{height:32px;cursor:pointer}\n.rost .rw.sel,.chl .rw.sel{outline:2px solid var(--gold)}\n.rost .rw.used,.chl .rw.used{opacity:.3}\n.chl{display:flex;flex-direction:column;gap:5px}\n.chl .rw{height:auto;padding:6px 8px;align-items:flex-start;flex-direction:column;gap:1px;cursor:pointer}\n.chl .rw b{white-space:normal}\n.chl .rw small{font-size:10px;color:var(--dim);line-height:1.3}\n.info{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;min-height:44px}\n.info b{color:var(--gold)}\nbutton{font:800 14px inherit;font-family:inherit;border:0;border-radius:10px;padding:12px 16px;background:var(--gold);color:#1a1405;width:100%;margin-top:10px;cursor:pointer}\nbutton:disabled{background:var(--panel2);color:var(--dim);cursor:default}\n.banner{border-radius:12px;padding:12px;margin-top:10px;background:var(--panel);border:1px solid var(--line);text-align:center}\n.banner h2{margin:0 0 4px;font-size:16px}\n.banner.w{border-color:var(--good)}.banner.l{border-color:var(--bad)}\n.banner p{margin:2px 0;color:var(--dim);font-size:12px}\n.foot{margin-top:18px;font-size:11px;color:var(--dim);line-height:1.5}\n.foot b{color:var(--fg)}\n@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}\n.chl .rw small u{text-decoration:none;color:var(--gold);font-weight:700}\nbutton.alt{background:var(--panel2);color:var(--fg);border:1px solid var(--line)}\n.ci{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}\n.ci b{display:block;color:var(--gold);font-size:12px}\n.ci small{display:block;color:var(--dim);font-size:11px;line-height:1.3;margin:2px 0 6px}\n.opts{display:flex;flex-wrap:wrap;gap:6px}\n.opt{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px;cursor:pointer;min-width:0}\n.opt.on{border-color:var(--gold);color:var(--gold);font-weight:700}\n.dd{margin-top:12px;font-size:11px;color:var(--dim);line-height:1.5}\n.dd summary{cursor:pointer;color:var(--fg);font-size:12px}\n.opps{display:flex;gap:4px}\n.oc{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}\n.oc .rw{font-size:9px;padding:3px 2px 3px 3px;gap:1px;height:24px;border-left-width:2px}\n.oc .rw i{display:none}\n.oc .rw span{min-width:14px;font-size:9px}\n.oc .tot{font-size:14px;padding:2px 0}\n.oc .tot small{font-size:8px;letter-spacing:.03em}\n";
+function lldGthLanesMount(root) {
+var POS={QB:'#e5586a',RB:'#46c28a',WR:'#5b9bf0',TE:'#e8a93a'};
+var MY=[['Josh Allen','QB','BUF',24],['Saquon Barkley','RB','PHI',17],['Bijan Robinson','RB','ATL',16],['Josh Jacobs','RB','GB',14],['Justin Jefferson','WR','MIN',18],['CeeDee Lamb','WR','DAL',17],['Amon-Ra St. Brown','WR','DET',16],['Ladd McConkey','WR','LAC',13],['Travis Kelce','TE','KC',13],['Sam LaPorta','TE','DET',11],['Mark Andrews','TE','BAL',10]];
+var OP=[['Lamar Jackson','QB','BAL',25],['Patrick Mahomes','QB','KC',21],['Christian McCaffrey','RB','SF',18],['Derrick Henry','RB','BAL',15],['Jahmyr Gibbs','RB','DET',17],["Ja'Marr Chase",'WR','CIN',19],['A.J. Brown','WR','PHI',16],['Puka Nacua','WR','LAR',17],['George Kittle','TE','SF',12],['Brock Bowers','TE','LV',12],['Brock Purdy','QB','SF',20]];
+var OP2=[['Joe Burrow','QB','CIN',22],['Jalen Hurts','QB','PHI',23],['Breece Hall','RB','NYJ',15],['Kyren Williams','RB','LAR',14],['James Cook','RB','BUF',15],['Tyreek Hill','WR','MIA',16],['Garrett Wilson','WR','NYJ',14],['Nico Collins','WR','HOU',16],['Drake London','WR','ATL',14],['Trey McBride','TE','ARI',13],['Dalton Kincaid','TE','BUF',9]];
+var CH={"batman": {"n": "Batman", "ab": "Know Your Enemy", "a": "know", "g": "Leaders and main villains", "t": "Each time you beat the same opposing character, his ability is weaker against you next time"}, "joker": {"n": "Joker", "ab": "Wild Card", "a": "wild", "g": "Leaders and main villains", "t": "This lane’s total gets a random bonus of 0% to 20%"}, "catwoman": {"n": "Catwoman", "ab": "Last Stand", "a": "laststand", "g": "Leaders and main villains", "t": "If you lose this lane, 25% of your total here is added to a neighboring lane"}, "penguin": {"n": "Penguin", "ab": "Compound Interest", "a": "compound", "g": "Leaders and main villains", "t": "Each of your players here gets ×1.04 for every week in a row he has been started, up to ×1.12. A player’s streak starts over when he is not started"}, "twoface": {"n": "Two-Face", "ab": "Loaded Dice", "a": "dice", "g": "Leaders and main villains", "t": "Each of your players here randomly ×0.9 to ×1.2"}, "freeze": {"n": "Mr. Freeze", "ab": "Deep Freeze", "a": "deepfreeze", "g": "Leaders and main villains", "t": "Freeze one opposing spot in a lane: the other side has one fewer spot there, so that lane holds at most 3 cards for them"}, "ivy": {"n": "Poison Ivy", "ab": "Vines", "a": "vines", "g": "Leaders and main villains", "t": "Plant a vine in a neighboring lane: your players there ×1.08"}, "scarecrow": {"n": "Scarecrow", "ab": "Fear Gas", "a": "fear", "g": "Leaders and main villains", "t": "Next turn the opponent can’t see who you are using: the cards you place are hidden"}, "ras": {"n": "Ra’s al Ghul", "ab": "Lazarus Pit", "a": "lazarus", "g": "Leaders and main villains", "t": "Your player here who fell furthest below his projection is raised up to it"}, "bane": {"n": "Bane", "ab": "Venom", "a": "venom", "g": "Leaders and main villains", "t": "Each time a new card is placed here after Bane, each of your players here gets ×1.02, stacking, up to ×1.20. A player’s venom carries over each week in a row he is started, and starts over when he is not"}, "riddler": {"n": "Riddler", "ab": "Shell Game", "a": "shell", "g": "Leaders and main villains", "t": "After cards are placed, swap two of your own cards between lanes, only cards you placed this turn, as long as each lane stays legal"}, "madhatter": {"n": "Mad Hatter", "ab": "Puppet Strings", "a": "puppet", "g": "Leaders and main villains", "t": "Take the lowest-projected opposing player here: his score counts for you, not them"}, "harley": {"n": "Harley Quinn", "ab": "Mallet Mayhem", "a": "mallet", "g": "Leaders and main villains", "t": "Pick an opposing player in this lane. His score is cut to 50%"}, "clayface": {"n": "Clayface", "ab": "Shapeshift", "a": "clay", "g": "Leaders and main villains", "t": "Copy the ability of another character on your team"}, "waller": {"n": "Amanda Waller", "ab": "Task Force X", "a": "tfx", "g": "Leaders and main villains", "t": "Waller can use any character in Arkham. This lane ×1.03 for each week in a row she starts a character she had not used yet this season. Her streak breaks after a week without one"}, "robin": {"n": "Robin", "ab": "Partners in Crime", "a": "partners", "g": "Batfamily", "t": "This lane ×1.05 for each other character you have in play in your other lanes"}, "batgirl": {"n": "Batgirl", "ab": "Oracle", "a": "oracle", "g": "Batfamily", "t": "Pick one lane: see the cards the opponent places there this turn before you place yours in it"}, "nightwing": {"n": "Nightwing", "ab": "Backup Plan", "a": "floor", "g": "Batfamily", "t": "Your lowest scorer here can’t score below his season average"}, "gordon": {"n": "Commissioner Gordon", "ab": "Reinforcements", "a": "reinforce", "g": "Batfamily", "t": "After the reveal, move one of your cards from a neighboring lane into this one"}, "talia": {"n": "Talia al Ghul", "ab": "Double Agent", "a": "agent", "g": "Henchmen and others", "t": "Opposing players here who were on your roster earlier this season ×0.88"}, "croc": {"n": "Killer Croc", "ab": "Thick Skin", "a": "thick", "g": "Henchmen and others", "t": "Effects can’t reduce your players here by more than ×0.90"}, "zsasz": {"n": "Victor Zsasz", "ab": "Tally", "a": "tally", "g": "Henchmen and others", "t": "This lane ×1.03 for every player you cut this week who was played last week"}, "blackmask": {"n": "Black Mask", "ab": "Overflow", "a": "overflow", "g": "Henchmen and others", "t": "If you win this lane, 25% of your winning margin is added to a neighboring lane"}, "strange": {"n": "Hugo Strange", "ab": "Strange Experiment", "a": "flex", "g": "Henchmen and others", "t": "One of your players here counts as every position for location effects"}, "manbat": {"n": "Man-Bat", "ab": "Night Owl", "a": "night", "g": "Henchmen and others", "t": "Your players in primetime games here ×1.10 (kickoff times are made up in this demo)"}, "ventriloquist": {"n": "Ventriloquist", "ab": "Decoy", "a": "decoy", "g": "Henchmen and others", "t": "One of your face-up cards shows a different projection until the final reveal"}, "anarky": {"n": "Anarky", "ab": "Anarchy", "a": "anarchy", "g": "Henchmen and others", "t": "This lane’s effect applies only to you, not the other side"}, "calendarman": {"n": "Calendar Man", "ab": "Full Calendar", "a": "calendar", "g": "Henchmen and others", "t": "Each different kickoff time slot among your players here adds ×1.03 to the lane, up to ×1.15 (kickoff times are made up in this demo)"}, "grundy": {"n": "Solomon Grundy", "ab": "Bruiser", "a": "bruiser", "g": "Henchmen and others", "t": "Your lowest scorer here ×1.6"}, "deadshot": {"n": "Deadshot", "ab": "Target Locked", "a": "target", "g": "Henchmen and others", "t": "Pick any one opposing player in any lane: ×0.80"}, "firefly": {"n": "Firefly", "ab": "Late Blaze", "a": "blaze", "g": "Henchmen and others", "t": "Your players placed on the last turn here ×1.12 (the opposite of the early bonus)"}, "kiteman": {"n": "Kite Man", "ab": "Formation", "a": "formation", "g": "Henchmen and others", "t": "This lane ×1.03 for each different position (QB, RB, WR, TE) among your players here, or ×1.15 instead if every player here is the same position"}, "phantasm": {"n": "Phantasm", "ab": "Sleeper Agent", "a": "sleeper", "g": "Henchmen and others", "t": "Your players here who were on the opposing team’s roster earlier this season ×1.10"}, "maroni": {"n": "Sal Maroni", "ab": "Safety Net", "a": "net", "g": "Henchmen and others", "t": "If you lose this lane by 5% or less, it counts as a tie"}, "falcone": {"n": "Carmine Falcone", "ab": "Pickpocket", "a": "pick", "g": "Henchmen and others", "t": "Gain 25% of the lowest-scoring opposing player’s score here"}, "zucco": {"n": "Tony Zucco", "ab": "Protection Racket", "a": "racket", "g": "Henchmen and others", "t": "Opposing players here pay you 5% of their score"}};
+var GROUPS=['Leaders and main villains','Batfamily','Henchmen and others'];
+var TEAMS=['You','Joker','Penguin'];
+var CONF={BUF:'AFC',LAC:'AFC',KC:'AFC',BAL:'AFC',CIN:'AFC',LV:'AFC',NYJ:'AFC',MIA:'AFC',HOU:'AFC',PHI:'NFC',ATL:'NFC',GB:'NFC',MIN:'NFC',DAL:'NFC',DET:'NFC',SF:'NFC',LAR:'NFC',ARI:'NFC'};
+var LOCS=['Amusement Mile','Diamond District','Slaughter Swamp','Olde Gotham','The Narrows','Robinson Park','Ace Chemicals','City Hall'];
+var EFFS=['posup','posdown','team','top','low','empty','conf','nochar','lowwins','chbonus'];
+var SLOTS=['TNF','1pm','1pm','1pm','4pm','SNF','MNF'],PRIME={TNF:1,SNF:1,MNF:1};
+function pk(a){return a[Math.floor(Math.random()*a.length)]}
+function mkEff(id){
+ var P=['QB','RB','WR','TE'],e={id:id};
+ if(id==='posup'){var p=pk(P);e.t=p+'s ×1.15';e.kind='posup';e.pos=p;e.f=function(c){return(!c.ch&&c.pos===p)?1.15:1}}
+ else if(id==='posdown'){var p2=pk(P);e.t=p2+'s ×0.85 (hurt)';e.kind='posdown';e.pos=p2;e.f=function(c){return(!c.ch&&c.pos===p2)?0.85:1}}
+ else if(id==='conf'){var cf=pk(['AFC','NFC']);e.t=cf+' players ×1.10';e.f=function(c){return(!c.ch&&CONF[c.team]===cf)?1.10:1}}
+ else{e.f=function(){return 1}}
+ if(id==='team'){e.t='Players who share an NFL team with another of your players here ×1.12';e.post=function(x){var n={};x.pl.forEach(function(q){n[q.c.team]=(n[q.c.team]||0)+1});var hit=false;x.pl.forEach(function(q){if(n[q.c.team]>1){q.p*=1.12;hit=true}});if(hit)x.n.push('Same team ×1.12')}}
+ if(id==='top'){e.t='Your highest-scoring player here ×1.20';e.post=function(x){var t=x.pl.reduce(function(a,q){return !a||q.p>a.p?q:a},null);if(t){t.p*=1.20;x.n.push('Top scorer ×1.20')}}}
+ if(id==='low'){e.t='Your lowest-scoring player here ×1.50';e.post=function(x){var t=x.pl.reduce(function(a,q){return !a||q.p<a.p?q:a},null);if(t){t.p*=1.50;x.n.push('Low scorer ×1.50')}}}
+ if(id==='empty'){e.t='Each empty spot here gives all your players ×1.06';e.post=function(x){var em=4-x.pl.length-(x.ch?1:0);if(em>0){var m=1+0.06*em;x.pl.forEach(function(q){q.p*=m});x.n.push(em+' empty spot'+(em>1?'s':'')+' ×'+m.toFixed(2))}}}
+ if(id==='nochar'){e.t='Characters can’t play here';e.nochar=true}
+ if(id==='lowwins'){e.t='The LOWEST lane total wins';e.low=true}
+ if(id==='chbonus'){e.t='A character here adds +3';e.ch=3}
+ return e;
+}
+var SURP=[
+ {id:'silence',n:'Blackout',t:'Character effects here are switched off'},
+ {id:'rain',n:'Rainy Night',t:'QBs ×0.8 and RBs ×1.2 here',pf:function(c){return c.pos==='QB'?0.8:c.pos==='RB'?1.2:1}},
+ {id:'underdog',n:'Underdog',t:'The side with the lowest projected total here gets +10'},
+ {id:'tight',n:'Tight Crew',t:'A side with exactly 3 players here ×1.10'},
+ {id:'stakes',n:'High Stakes',t:'This lane counts as 2 lane wins',wt:2},
+ {id:'reversal',n:'Reversal',t:'The winner is flipped: lowest total wins here (highest, if it was The Narrows)'},
+ {id:'longshot',n:'Long Shots',t:'Players projected under 14 ×1.3 here',pf:function(c){return c.proj<14?1.3:1}}
+];
+var TURNS=3,CPT=4,EARLY={1:1.10,2:1.05};
+var SEL=[],MODE=2,S=null,ALL={},AI={};
+Object.keys(CH).forEach(function(k){AI[CH[k].a]={ab:CH[k].ab,t:CH[k].t}});
+function sh(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function nc(c){return!c.ch}
+function mk(rows,pre,side){return rows.map(function(r,i){return{id:pre+i,pos:r[1],team:r[2],proj:r[3],nm:r[0],side:side}})}
+function mkc(keys,pre,side){return keys.map(function(k,i){return{id:pre+'c'+i,ch:k,nm:CH[k].n,pos:'★',side:side}})}
+function short(c){if(c.ch)return c.nm;var p=c.nm.split(' ');return p.length>1?p[0][0]+'. '+p.slice(1).join(' '):c.nm}
+function PLs(s){return s===0?S.placed:s===1?S.opPlace:S.opPlace2}
+function TURN(s){return s?S.opTurn:S.placeTurn}
+function ROS(s){return s===0?S.my:s===1?S.op:S.op2}
+function oppsOf(s){var r=[];for(var j=0;j<S.n;j++)if(j!==s)r.push(j);return r}
+function tag(c){return S.n>2?' · '+TEAMS[c.side]:''}
+function buildLanes(){var pool=EFFS.map(function(id){return{k:'l',id:id}}).concat(SURP.map(function(u){return{k:'s',u:u}})),pickd=sh(pool).slice(0,3),nm=sh(LOCS);S.surp=[];return pickd.map(function(p,i){var e;if(p.k==='l'){e=mkEff(p.id);S.surp.push({id:'none',n:'',t:''})}else{e={f:function(){return 1}};S.surp.push(p.u)}e.n=nm[i];return e})}
+/* ability helpers */
+function abOf(c){if(!c||!c.ch)return null;var a=CH[c.ch].a;if(a==='clay'){var cp=S.pk[c.id];return cp&&CH[cp]?CH[cp].a:'clay'}return a}
+function tk(c){return CH[c.ch].a==='clay'?c.id+':x':c.id}
+function chAb(side){var out=[];PLs(side).forEach(function(l,i){l.forEach(function(id){var c=ALL[id];if(!c.ch||S.surp[i].id==='silence')return;var a=abOf(c);if(a&&a!=='clay')out.push({c:c,i:i,a:a})})});return out}
+function hasAb(side,a){return chAb(side).some(function(q){return q.a===a})}
+function nbrs(i){return[i-1,i+1].filter(function(j){return j>=0&&j<3})}
+function bestN(side,i){var best=null,bv=-1;nbrs(i).forEach(function(j){var v=0;PLs(side)[j].forEach(function(id){if(!ALL[id].ch)v+=ALL[id].proj});if(v>bv){bv=v;best=j}});return best}
+/* game setup */
+function newGame(keys){
+ var n=MODE,pool=sh(Object.keys(CH).filter(function(k){return keys.indexOf(k)<0})),r1=pool.slice(0,4),r2=pool.slice(4,8);
+ var my=mk(MY,'m',0).concat(mkc(keys,'m',0)),op=mk(OP,'o',1).concat(mkc(r1,'o',1)),op2=n>2?mk(OP2,'p',2).concat(mkc(r2,'p',2)):[];
+ ALL={};my.concat(op,op2).forEach(function(c){ALL[c.id]=c});
+ S={n:n,week:0,ww:[0,0,0].slice(0,n),tot:[0,0,0].slice(0,n),my:my,op:op,op2:op2,phase:'pick',streak:{},venom:{},prev:{},kye:{},used:[{},{},{}],wst:[2,2,2],dd:false,pk:{}};
+ my.concat(op,op2).forEach(function(c){if(!c.ch){S.streak[c.id]=Math.floor(Math.random()*4);S.venom[c.id]=Math.floor(Math.random()*3);S.prev[c.id]=Math.random()<0.7}});
+ [0,1,2].slice(0,n).forEach(function(s){sh(ROS(s).filter(nc)).slice(0,2).forEach(function(c){c.exOf=pk(oppsOf(s))})});
+ deal();
+}
+function hidden(id){var ft=S.fearT[ALL[id].side];return S.phase==='pick'&&ft&&S.opTurn[id]===ft+1}
+function deal(){
+ S.week++;S.phase='pick';S.rev=0;S.res=null;S.sel=null;S.msg='';S.pk={};S.peek=-1;
+ S.lanes=buildLanes();
+ S.placed=[[],[],[]];S.turn=1;S.locked=[];S.placeTurn={};
+ S.kick={};Object.keys(ALL).forEach(function(id){if(!ALL[id].ch)S.kick[id]=pk(SLOTS)});
+ S.opPlace=oppArrange(S.op);S.opPlace2=S.n>2?oppArrange(S.op2):[[],[],[]];S.opTurn={};
+ [S.opPlace,S.opPlace2].forEach(function(P){var fl=[];P.forEach(function(l){l.forEach(function(id){fl.push(id)})});sh(fl).forEach(function(id,k){S.opTurn[id]=Math.min(TURNS,Math.floor(k/CPT)+1)})});
+ S.fearT={1:0,2:0};S.decoy={};
+ [1,2].slice(0,S.n-1).forEach(function(s){PLs(s).forEach(function(l,i){l.forEach(function(id){var c=ALL[id];if(!c.ch||S.surp[i].id==='silence')return;var a=CH[c.ch].a;
+  if(a==='fear')S.fearT[s]=S.opTurn[id];
+  if(a==='decoy'){var cand=l.filter(function(q){return!ALL[q].ch});if(cand.length){var d=pk(cand),pj=ALL[d].proj;S.decoy[d]=Math.max(1,Math.round(pj+(Math.random()<.5?-1:1)*(4+Math.random()*4)))}}})})});
+}
+function oppSeen(id){return S.phase!=='pick'||(S.opTurn[id]<S.turn&&!hidden(id))}
+function dv(id){return S.decoy[id]!=null&&S.phase==='pick'?S.decoy[id]:ALL[id].proj}
+function tent(){var n=0;S.placed.forEach(function(l){l.forEach(function(id){if(S.locked.indexOf(id)<0)n++})});return n}
+function needP(){return S.placed.map(function(l){return Math.max(0,3-cnt(l).p)}).reduce(function(a,b){return a+b},0)}
+function lockTent(){S.placed.forEach(function(l){l.forEach(function(id){if(S.locked.indexOf(id)<0){S.locked.push(id);S.placeTurn[id]=S.turn}})})}
+function endTurn(){lockTent();S.turn++;S.sel=null;S.msg='';S.peek=-1;render()}
+function cnt(l){var p=0,c=0;l.forEach(function(id){ALL[id].ch?c++:p++});return{p:p,c:c}}
+function row(c,o){o=o||{};var col=c.ch?'var(--chr)':POS[c.pos];var nm=o.compact&&!c.ch?c.nm.split(' ').slice(-1)[0].slice(0,4):short(c);
+ return '<div class="rw '+(c.ch?'c ':'')+(o.cls||'')+'" style="--c:'+col+'" '+(o.attr||'')+'><b>'+nm+'</b><i>'+(c.ch?'':c.pos+(c.exOf!=null?'·ex':''))+'</i><span>'+(o.val!=null?o.val:'')+'</span></div>'}
+function oppArrange(roster){
+ var pl=sh(roster.filter(nc)).sort(function(a,b){return b.proj*(0.8+Math.random()*0.4)-a.proj*(0.8+Math.random()*0.4)});
+ var ch=sh(roster.filter(function(c){return c.ch}));
+ var okL=[0,1,2].filter(function(i){return!S.lanes[i].nochar}),k=Math.min(okL.length,1+Math.floor(Math.random()*3)),lanes=sh(okL).slice(0,k),out=[[],[],[]];
+ var cap=[0,1,2].map(function(i){return lanes.indexOf(i)>-1?3:(Math.random()<.5?4:3)});
+ var order=[0,1,2,2,1,0,0,1,2,2,1,0];
+ lanes.forEach(function(i,j){out[i].push(ch[j].id)});
+ var idx=0;
+ order.forEach(function(i){var n=out[i].filter(function(id){return!ALL[id].ch}).length;if(idx<pl.length&&n<cap[i]){out[i].push(pl[idx++].id)}});
+ return out;
+}
+/* choices */
+function oppPlayersIn(i){var r=[];oppsOf(0).forEach(function(j){PLs(j)[i].forEach(function(q){if(!ALL[q].ch)r.push(q)})});return r}
+function items(when){var out=[];
+ S.placed.forEach(function(l,i){l.forEach(function(id){var c=ALL[id];if(!c.ch||S.surp[i].id==='silence')return;
+  var base=CH[c.ch].a,a=base,nm=CH[c.ch].n;
+  if(base==='clay'){out.push({id:id,who:nm+' · Shapeshift',q:'Copy the ability of which of your characters?',opts:S.my.filter(function(m){return m.ch&&m.id!==id}).map(function(m){return{v:m.ch,l:CH[m.ch].n+' · '+CH[m.ch].ab}}),noskip:true,when:'place'});a=abOf(c);if(a==='clay')return}
+  var k=tk(c),it=null,who=nm+' · '+AI[a].ab;
+  if(a==='mallet'){var o=oppPlayersIn(i);if(o.length)it={q:'Cut which opposing player in this lane to 50%?',opts:o.map(function(q){return{v:q,l:short(ALL[q])+' ('+ALL[q].proj+')'+tag(ALL[q])}})}}
+  else if(a==='target'){var o2=[];oppsOf(0).forEach(function(s){PLs(s).forEach(function(ll,j){ll.forEach(function(q){if(!ALL[q].ch)o2.push({v:q,l:short(ALL[q])+' ('+ALL[q].proj+') · '+S.lanes[j].n+tag(ALL[q])})})})});if(o2.length)it={q:'Hit which opposing player with ×0.80?',opts:o2}}
+  else if(a==='deepfreeze'){var fo=[];oppsOf(0).forEach(function(s){[0,1,2].forEach(function(j){fo.push({v:s+':'+j,l:(S.n>2?TEAMS[s]+' · ':'')+S.lanes[j].n})})});it={q:'Freeze an opposing spot in which lane? That lane can only hold 3 cards for them, so a character there is frozen out, or their lowest player if they have 4.',opts:fo}}
+  else if(a==='vines'){var nb=nbrs(i);if(nb.length>1)it={q:'Plant the vine in which neighboring lane?',opts:nb.map(function(j){return{v:String(j),l:S.lanes[j].n}})}}
+  else if(a==='shell'){var cand=[];S.placed.forEach(function(ll,j){ll.forEach(function(q){if(!ALL[q].ch&&S.placeTurn[q]===TURNS)cand.push({q:q,j:j})})});var prs=[];for(var x1=0;x1<cand.length;x1++)for(var y1=x1+1;y1<cand.length;y1++)if(cand[x1].j!==cand[y1].j)prs.push({v:cand[x1].q+'|'+cand[y1].q,l:short(ALL[cand[x1].q])+' ('+S.lanes[cand[x1].j].n+') ⇄ '+short(ALL[cand[y1].q])+' ('+S.lanes[cand[y1].j].n+')'});if(prs.length)it={q:'Swap two players you placed this turn between lanes?',opts:prs}}
+  else if(a==='reinforce'){var pls=[];nbrs(i).forEach(function(j){S.placed[j].forEach(function(q){if(!ALL[q].ch)pls.push({v:q,l:short(ALL[q])+' ('+ALL[q].proj+') · '+S.lanes[j].n})})});if(pls.length)it={q:'Move which player from a neighboring lane into this one? (This lane may go over 4 cards.)',opts:pls}}
+  if(it){it.id=k;it.who=who;it.when=(a==='deepfreeze'||a==='vines')?'place':'reveal';out.push(it)}})});
+ return out.filter(function(it){return!when||it.when===when})}
+function allAnswered(){return items('reveal').every(function(it){return S.pk[it.id]!==undefined})}
+function swapCards(a,b){var la=-1,lb=-1;S.placed.forEach(function(l,i){if(l.indexOf(a)>-1)la=i;if(l.indexOf(b)>-1)lb=i});if(la<0||lb<0||la===lb)return;var ia=S.placed[la].indexOf(a),ib=S.placed[lb].indexOf(b);S.placed[la][ia]=b;S.placed[lb][ib]=a}
+function freeze(tside,j){var arr=PLs(tside)[j],ch=arr.filter(function(id){return ALL[id].ch})[0],pls=arr.filter(function(id){return!ALL[id].ch});
+ if(ch){arr.splice(arr.indexOf(ch),1);S.pre[j][tside].push('Frozen out: '+short(ALL[ch])+' can’t play here')}
+ else if(pls.length>=4){var lo=pls.reduce(function(a,id){return !a||ALL[id].proj<ALL[a].proj?id:a},null);arr.splice(arr.indexOf(lo),1);S.pre[j][tside].push('Frozen out: '+short(ALL[lo])+' loses his spot')}}
+function prep(){
+ S.pre=[[[],[],[]],[[],[],[]],[[],[],[]]];
+ [1,2].slice(0,S.n-1).forEach(function(s){ROS(s).filter(function(c){return c.ch&&CH[c.ch].a==='clay'}).forEach(function(c){var o=sh(ROS(s).filter(function(m){return m.ch&&m.id!==c.id}))[0];if(o)S.pk[c.id]=o.ch})});
+ chAb(0).forEach(function(q){var v=S.pk[tk(q.c)];if(!v||v==='none')return;
+  if(q.a==='shell'){var p=v.split('|');swapCards(p[0],p[1]);S.pre[q.i][0].push('Shell Game: swapped '+short(ALL[p[0]])+' and '+short(ALL[p[1]]))}
+  if(q.a==='reinforce'){S.placed.forEach(function(l){var k=l.indexOf(v);if(k>-1)l.splice(k,1)});S.placed[q.i].push(v);S.pre[q.i][0].push('Reinforcements: '+short(ALL[v])+' moves in')}});
+ oppsOf(0).forEach(function(s){chAb(s).forEach(function(q){var k=tk(q.c);
+  if(q.a==='mallet'){var mp=S.placed[q.i].filter(function(id){return!ALL[id].ch}).sort(function(a,b){return ALL[b].proj-ALL[a].proj})[0];if(mp)S.pk[k]=mp}
+  if(q.a==='target'){var best=null;S.placed.forEach(function(l){l.forEach(function(id){if(!ALL[id].ch&&(!best||ALL[id].proj>ALL[best].proj))best=id})});if(best)S.pk[k]=best}
+  if(q.a==='deepfreeze'){var cl=[];S.placed.forEach(function(l,j){if(l.some(function(id){return ALL[id].ch}))cl.push(j)});S.pk[k]='0:'+(cl.length?pk(cl):Math.floor(Math.random()*3))}
+  if(q.a==='vines'){var bn=bestN(s,q.i);if(bn!=null)S.pk[k]=String(bn)}})});
+ [0,1,2].slice(0,S.n).forEach(function(side){chAb(side).forEach(function(q){if(q.a==='deepfreeze'){var pp=String(S.pk[tk(q.c)]||'').split(':'),ts=+pp[0],j=+pp[1];if(pp.length===2&&ts!==side&&ts>=0&&ts<S.n&&j>=0&&j<=2)freeze(ts,j)}})});
+}
+/* scoring */
+function mm(x,m){return 1+(m-1)*x.st}
+function mul(e,m){e.p*=m;if(m<1)e.dn*=m}
+function resolve(){
+ var n=S.n,SIDES=[];for(var q0=0;q0<n;q0++)SIDES.push(q0);
+ S.act={};S.zero={};
+ Object.keys(ALL).forEach(function(id){var c=ALL[id];if(!c.ch){if(Math.random()<0.08){S.zero[id]=true;S.act[id]=Math.round(c.proj*0.80*10)/10}else S.act[id]=Math.round(c.proj*(0.45+Math.random()*1.25)*10)/10}});
+ function opps(s){return SIDES.filter(function(j){return j!==s})}
+ var chs=SIDES.map(function(s){return[0,1,2].map(function(i){var q=PLs(s)[i].filter(function(id){return ALL[id].ch})[0];return q?ALL[q]:null})});
+ function ab(s,i){if(S.surp[i].id==='silence')return null;var c=chs[s][i];if(!c)return null;var a=abOf(c);return a==='clay'?null:a}
+ var vines=SIDES.map(function(){return[0,0,0]});
+ SIDES.forEach(function(s){[0,1,2].forEach(function(i){if(ab(s,i)==='vines'){var t=+S.pk[tk(chs[s][i])];if(!(t>=0&&t<=2&&Math.abs(t-i)===1))t=bestN(s,i);if(t!=null)vines[s][t]=1}})});
+ var LS=[];
+ S.lanes.forEach(function(L,i){
+  var U=S.surp[i];
+  var sd=SIDES.map(function(s){
+   var ids=PLs(s)[i],anar=opps(s).some(function(j){return ab(j,i)==='anarchy'});
+   var pl=ids.filter(function(id){return!ALL[id].ch}).map(function(id){
+    var c=ALL[id],tn=TURN(s)[id],f=anar?1:L.f(c),pf=(U.pf&&!anar)?U.pf(c):1;
+    var e={c:c,a:S.act[id],early:tn,slot:S.kick[id],dn:1};
+    e.p=e.a*f*pf*((tn&&EARLY[tn])||1);if(f<1)e.dn*=f;if(pf<1)e.dn*=pf;return e});
+   var chc=chs[s][i],key=ab(s,i);
+   var ear=pl.filter(function(e){return EARLY[e.early]}),zr=pl.filter(function(e){return S.zero[e.c.id]});
+   var x={s:s,i:i,pl:pl,ch:chc,eff:key?chc:null,key:key,b:0,lm:1,st:1,anar:anar,n:[]};
+   if(U.id==='silence'&&chc)x.n.push('Blackout: ability off');
+   (S.pre[i][s]||[]).forEach(function(t){x.n.push(t)});
+   zr.forEach(function(e){x.n.push('Scored 0, so '+short(e.c)+' gets 80% of his season avg '+S.act[e.c.id].toFixed(1))});
+   if(ear.length)x.n.push('Early plays: '+ear.map(function(e){return short(e.c)+' ×'+EARLY[e.early].toFixed(2)}).join(', '));
+   if(key==='anarchy')x.n.push('Anarchy: this lane’s effect only applies to us');
+   return x});
+  if(L.post)sd.forEach(function(x){if(!x.anar)L.post(x)});
+  sd.forEach(function(x){if(x.pl.some(function(e){return e.p!==e.a}))x.n.push('Lane bonus applied');if(L.ch&&x.eff){x.b+=L.ch;x.n.push('Lane +'+L.ch)}});
+  if(U.id==='tight')sd.forEach(function(x){if(x.pl.length===3){x.pl.forEach(function(e){e.p*=1.10});x.n.push('Tight Crew ×1.10')}});
+  sd.forEach(function(x,s){opps(s).forEach(function(j){var o=sd[j];if(o.key==='know'&&x.ch&&x.key){var kn=S.kye[j+':'+x.ch.id]||0;if(kn){x.st=Math.min(x.st,Math.max(0.2,1-0.2*kn));o.n.push('Know Your Enemy: '+short(x.ch)+' is at '+Math.round(x.st*100)+'%')}}})});
+  LS.push(sd)});
+ function findE(excl,pid){for(var j=0;j<3;j++)for(var s=0;s<n;s++){if(s===excl)continue;var r=LS[j][s].pl.filter(function(e){return e.c.id===pid})[0];if(r)return r}return null}
+ function oppPl(sd,s){var r=[];opps(s).forEach(function(j){sd[j].pl.forEach(function(e){r.push(e)})});return r}
+ /* pass 1: buffs and cuts */
+ LS.forEach(function(sd,i){SIDES.forEach(function(s){
+  var x=sd[s],op=oppPl(sd,s);
+  if(vines[s][i]){x.pl.forEach(function(e){e.p*=1.08});if(x.pl.length)x.n.push('Vines ×1.08')}
+  if(!x.key)return;
+  var k,m,t,g;
+  switch(x.key){
+  case 'compound':k=0;x.pl.forEach(function(e){var st=S.streak[e.c.id]||0;if(st>0){mul(e,mm(x,Math.min(1.12,1+0.04*st)));k++}});x.n.push(k?'Compound Interest on '+k+' player'+(k>1?'s':''):'Compound Interest: no streaks');break;
+  case 'dice':g=[];x.pl.forEach(function(e){var r=0.9+Math.random()*0.3;mul(e,mm(x,r));g.push(short(e.c)+' ×'+r.toFixed(2))});if(g.length)x.n.push('Loaded Dice: '+g.join(', '));break;
+  case 'venom':var tb=TURN(s)[x.ch.id],ids=PLs(s)[i];x.vn=ids.filter(function(id){return id!==x.ch.id&&(TURN(s)[id]||0)>tb}).length;k=0;x.pl.forEach(function(e){var stk=Math.min(10,(S.venom[e.c.id]||0)+x.vn);if(stk>0){mul(e,mm(x,Math.min(1.20,Math.pow(1.02,stk))));k++}});x.n.push('Venom: '+x.vn+' card'+(x.vn===1?'':'s')+' placed after Bane'+(k?', '+k+' boosted':''));break;
+  case 'blaze':k=0;x.pl.forEach(function(e){if(e.early===TURNS){mul(e,mm(x,1.12));k++}});x.n.push(k?'Late Blaze ×1.12 on '+k:'Late Blaze: nobody placed last');break;
+  case 'night':k=0;x.pl.forEach(function(e){if(PRIME[e.slot]){mul(e,mm(x,1.10));k++}});x.n.push(k?'Night Owl ×1.10 on '+k+' primetime':'Night Owl: no primetime games');break;
+  case 'sleeper':k=0;x.pl.forEach(function(e){if(e.c.exOf!=null&&e.c.exOf!==s){mul(e,mm(x,1.10));k++}});if(k)x.n.push('Sleeper Agent ×1.10 on '+k);break;
+  case 'agent':k=0;op.forEach(function(e){if(e.c.exOf===s){mul(e,mm(x,0.88));k++}});if(k)x.n.push('Double Agent ×0.88 on '+k);break;
+  case 'flex':var L=S.lanes[i];if(x.anar||!L.kind||!x.pl.length)break;
+   if(L.kind==='posup'){var c1=x.pl.filter(function(e){return e.c.pos!==L.pos}).sort(function(a,b){return b.p-a.p})[0];if(c1){c1.p*=1.15;x.n.push('Strange Experiment: '+short(c1.c)+' counts as '+L.pos+' ×1.15')}}
+   else if(L.kind==='posdown'){var c2=x.pl.filter(function(e){return e.c.pos===L.pos}).sort(function(a,b){return b.p-a.p})[0];if(c2){c2.p/=0.85;c2.dn/=0.85;x.n.push('Strange Experiment: '+short(c2.c)+' shrugs off the penalty')}}
+   break;
+  case 'mallet':t=op.filter(function(e){return e.c.id===S.pk[tk(x.ch)]})[0];if(t){m=mm(x,0.5);mul(t,m);x.n.push('Mallet Mayhem: '+short(t.c)+' ×'+m.toFixed(2))}else x.n.push('Mallet Mayhem: no target');break;
+  case 'target':t=findE(s,S.pk[tk(x.ch)]);if(t){m=mm(x,0.80);mul(t,m);x.n.push('Target Locked: '+short(t.c)+' ×'+m.toFixed(2))}else x.n.push('Target Locked: no target');break;
+  case 'racket':m=mm(x,0.95);g=0;op.forEach(function(e){var before=e.p;mul(e,m);g+=before-e.p});x.b+=g;if(op.length)x.n.push('Protection Racket: +'+g.toFixed(1));break;
+  case 'wild':g=Math.random()*0.2;x.lm*=mm(x,1+g);x.n.push('Wild Card ×'+mm(x,1+g).toFixed(2));break;
+  case 'partners':k=0;[0,1,2].forEach(function(j){if(j!==i&&chs[s][j])k++});if(k){x.lm*=mm(x,1+0.05*k);x.n.push('Partners in Crime ×'+mm(x,1+0.05*k).toFixed(2))}break;
+  case 'tfx':if(S.wst[s]>0){x.lm*=mm(x,1+0.03*S.wst[s]);x.n.push('Task Force X ×'+mm(x,1+0.03*S.wst[s]).toFixed(2)+' ('+S.wst[s]+' wk)')}break;
+  case 'tally':k=0;ROS(s).filter(nc).forEach(function(c){var pl=PLs(s).some(function(l){return l.indexOf(c.id)>-1});if(!pl&&S.prev[c.id])k++});if(k){x.lm*=mm(x,1+0.03*k);x.n.push('Tally ×'+mm(x,1+0.03*k).toFixed(2)+' ('+k+' cut)')}break;
+  case 'formation':if(x.pl.length){var ps={};x.pl.forEach(function(e){ps[e.c.pos]=1});var np=Object.keys(ps).length;m=np===1&&x.pl.length>1?1.15:1+0.03*np;x.lm*=mm(x,m);x.n.push('Formation ×'+mm(x,m).toFixed(2)+(np===1&&x.pl.length>1?' (all '+x.pl[0].c.pos+')':' ('+np+' positions)'))}break;
+  case 'calendar':var sl={};x.pl.forEach(function(e){sl[e.slot]=1});k=Object.keys(sl).length;if(k){m=Math.min(1.15,1+0.03*k);x.lm*=mm(x,m);x.n.push('Full Calendar ×'+mm(x,m).toFixed(2)+' ('+k+' slots)')}break;
+  }})});
+ /* pass 2: fixes */
+ LS.forEach(function(sd){SIDES.forEach(function(s){var x=sd[s];if(!x.key||!x.pl.length)return;var lo,k;
+  var low=function(){return x.pl.reduce(function(a,e){return !a||e.p<a.p?e:a},null)};
+  switch(x.key){
+  case 'floor':lo=low();if(lo&&lo.p<lo.c.proj){x.n.push('Backup Plan: '+short(lo.c)+' lifted to '+lo.c.proj);lo.p=lo.c.proj}break;
+  case 'bruiser':lo=low();if(lo){var m=mm(x,1.6);lo.p*=m;x.n.push('Bruiser: '+short(lo.c)+' ×'+m.toFixed(2))}break;
+  case 'lazarus':var w=x.pl.reduce(function(a,e){var d=e.c.proj-e.p;return d>0&&(!a||d>a.d)?{e:e,d:d}:a},null);if(w){x.n.push('Lazarus Pit: '+short(w.e.c)+' raised to '+w.e.c.proj);w.e.p=w.e.c.proj}break;
+  case 'thick':k=0;x.pl.forEach(function(e){if(e.dn<0.90){e.p*=0.90/e.dn;k++}});if(k)x.n.push('Thick Skin softens cuts on '+k);break;
+  }})});
+ /* pass 3: steals */
+ LS.forEach(function(sd){SIDES.forEach(function(s){var x=sd[s],op=oppPl(sd,s);if(!x.key||!op.length)return;
+  if(x.key==='puppet'){var lo=op.reduce(function(a,e){return !a||e.c.proj<a.c.proj?e:a},null);opps(s).forEach(function(j){var ix=sd[j].pl.indexOf(lo);if(ix>-1){sd[j].pl.splice(ix,1);sd[j].n.push(short(lo.c)+' was taken by Puppet Strings')}});x.pl.push(lo);x.n.push('Puppet Strings: took '+short(lo.c))}
+  if(x.key==='pick'){var l2=op.reduce(function(a,e){return !a||e.p<a.p?e:a},null),g=0.25*l2.p*x.st;x.b+=g;x.n.push('Pickpocket +'+g.toFixed(1))}})});
+ /* totals */
+ var raw=[],LOW=[];
+ LS.forEach(function(sd,i){var U=S.surp[i],L=S.lanes[i];
+  var tot=sd.map(function(x){return(x.pl.reduce(function(a,e){return a+e.p},0)+x.b)*x.lm});
+  if(U.id==='underdog'){var pj=sd.map(function(x){return x.pl.reduce(function(a,e){return a+e.c.proj},0)});var mn=Math.min.apply(null,pj),us=SIDES.filter(function(s){return pj[s]===mn});if(us.length===1){tot[us[0]]+=10;sd[us[0]].n.push('Underdog +10')}}
+  raw.push(tot);LOW.push(!!L.low!==(U.id==='reversal'))});
+ function win(i){var t=raw[i],idx=SIDES.slice().sort(function(a,b){return LOW[i]?t[a]-t[b]:t[b]-t[a]});if(Math.abs(t[idx[0]]-t[idx[1]])<=0.04)return -1;return idx[0]}
+ var w1=[0,1,2].map(win);
+ /* cross-lane transfers */
+ function pickN(s,i,amt){var best=null,bs=1e9;nbrs(i).forEach(function(j){if(LOW[j])return;var oth=Math.max.apply(null,opps(s).map(function(o){return raw[j][o]})),gap=oth-raw[j][s];var sc=(gap>0?(amt>=gap?0:1000):2000)+Math.abs(gap);if(sc<bs){bs=sc;best=j}});return best}
+ [0,1,2].forEach(function(i){SIDES.forEach(function(s){var x=LS[i][s];if(!x.key)return;
+  if(x.key==='laststand'&&w1[i]!==s){var a=0.25*raw[i][s]*x.st,j=pickN(s,i,a);if(j!=null){raw[j][s]+=a;x.n.push('Last Stand: +'+a.toFixed(1)+' sent to '+S.lanes[j].n);LS[j][s].n.push('Last Stand: +'+a.toFixed(1)+' from '+S.lanes[i].n)}}
+  if(x.key==='overflow'&&w1[i]===s){var a2=0.25*(raw[i][s]-Math.max.apply(null,opps(s).map(function(o){return raw[i][o]})))*x.st,j2=pickN(s,i,a2);if(j2!=null&&a2>0){raw[j2][s]+=a2;x.n.push('Overflow: +'+a2.toFixed(1)+' sent to '+S.lanes[j2].n);LS[j2][s].n.push('Overflow: +'+a2.toFixed(1)+' from '+S.lanes[i].n)}}})});
+ var lanes=[],W=[];
+ [0,1,2].forEach(function(i){var w=win(i),sd=LS[i],t=raw[i];
+  if(w>-1)SIDES.forEach(function(s){if(w>-1&&s!==w&&sd[s].key==='net'&&Math.abs(t[w]-t[s])<=0.05*Math.max(t[w],t[s])){w=-1;sd[s].n.push('Safety Net: counts as a tie')}});
+  W.push(w);lanes.push({sd:sd,tot:t,w:w,wt:S.surp[i].wt||1,low:LOW[i]})});
+ var wins=SIDES.map(function(){return 0}),t=SIDES.map(function(){return 0});
+ lanes.forEach(function(l){if(l.w>-1)wins[l.w]+=l.wt;SIDES.forEach(function(s){t[s]+=l.tot[s]})});
+ var wk=SIDES.slice().sort(function(a,b){return wins[b]-wins[a]||t[b]-t[a]})[0];
+ S.res={lanes:lanes,wins:wins,tot:t,wk:wk};
+ /* season updates */
+ SIDES.forEach(function(s){var placed={};PLs(s).forEach(function(l){l.forEach(function(id){placed[id]=1})});
+  ROS(s).filter(nc).forEach(function(c){var st=!!placed[c.id];S.prev[c.id]=st;S.streak[c.id]=st?(S.streak[c.id]||0)+1:0;if(!st)S.venom[c.id]=0});
+  var fresh=false;PLs(s).forEach(function(l){l.forEach(function(id){var c=ALL[id];if(c.ch){if(!S.used[s][c.ch])fresh=true;S.used[s][c.ch]=1}})});
+  S.wst[s]=fresh?S.wst[s]+1:0});
+ lanes.forEach(function(l){SIDES.forEach(function(s){var x=l.sd[s];
+  if(x.key==='venom'&&x.vn!=null)x.pl.forEach(function(e){S.venom[e.c.id]=Math.min(10,(S.venom[e.c.id]||0)+x.vn)});
+  if(x.key==='know'&&l.w===s)opps(s).forEach(function(j){var o=l.sd[j];if(o.ch)S.kye[s+':'+o.ch.id]=(S.kye[s+':'+o.ch.id]||0)+1})})});
+}
+function startReveal(){
+ prep();resolve();S.phase='reveal';S.rev=0;render();
+ var step=function(){if(S.rev<3){S.rev++;render();setTimeout(step,1200)}else{
+  S.ww[S.res.wk]++;S.res.tot.forEach(function(v,s){S.tot[s]+=v});S.phase=S.week>=4?'done':'summary';render()}};
+ setTimeout(step,600);
+}
+function lock(){
+ if(items('reveal').length){S.phase='target';S.sel=null;render()}else startReveal();
+}
+function used(id){return S.placed.some(function(l){return l.indexOf(id)>-1})}
+function chRow(k,cls,attr){var d=CH[k];return '<div class="rw c '+(cls||'')+'" style="--c:var(--chr)" '+attr+'><b>'+d.n+'</b><small><u>'+d.ab+'</u> · '+d.t+'</small></div>'}
+function renderSetup(){
+ root.getElementById('score').innerHTML='<span class="pill">Your team <b>'+SEL.length+'</b>/4</span>';
+ var h='<div class="h2"><span>Matchup</span></div><div class="opts"><div class="opt '+(MODE===2?'on':'')+'" data-mode="2">Two-way: you vs Joker</div><div class="opt '+(MODE===3?'on':'')+'" data-mode="3">Three-way: Batman invades (you, Joker and Penguin)</div></div>';
+ h+='<div class="info">'+(MODE===3?'In a three-way week all three teams fill the same 3 lanes. The highest total in a lane wins it, and the team that wins the most lanes wins the week (total points break ties). ':'')+'Pick the 4 characters on your team. The other teams get 4 random others each. Each lane takes one character, so you can play up to 3 a week.</div>';
+ GROUPS.forEach(function(g){h+='<div class="h2"><span>'+g+'</span></div><div class="chl">';Object.keys(CH).filter(function(k){return CH[k].g===g}).forEach(function(k){h+=chRow(k,SEL.indexOf(k)>-1?'sel':'','data-pickch="'+k+'"')});h+='</div>'});
+ h+='<button id="start" '+(SEL.length===4?'':'disabled')+'>'+(SEL.length===4?'Start the 4-week season':'Pick '+(4-SEL.length)+' more')+'</button><button id="rand" class="alt">Random 4</button>';
+ root.getElementById('app').innerHTML=h;
+}
+function renderTarget(){
+ var its=items('reveal'),h='<div class="h2"><span>Reveal: use abilities</span><span>Their cards are face up</span></div>';
+ its.forEach(function(it){h+='<div class="ci"><b>'+it.who+'</b><small>'+it.q+'</small><div class="opts">';
+  it.opts.forEach(function(o){h+='<div class="opt '+(S.pk[it.id]===o.v?'on':'')+'" data-item="'+it.id+'" data-v="'+o.v+'">'+o.l+'</div>'});
+  if(!it.noskip)h+='<div class="opt '+(S.pk[it.id]==='none'?'on':'')+'" data-item="'+it.id+'" data-v="none">Skip</div>';
+  h+='</div></div>'});
+ var ok=allAnswered();
+ h+='<button id="go" '+(ok?'':'disabled')+'>'+(ok?'Reveal scores':'Choose for each ability above')+'</button>';
+ return h}
+function totHtml(cls,val,label){return'<div class="tot '+cls+'">'+val+'<small>'+label+'</small></div>'}
+function render(){
+ if(!S){renderSetup();return}
+ var n=S.n,pill='<span class="pill">You <b>'+S.ww[0]+'</b>';for(var q1=1;q1<n;q1++)pill+=' · '+TEAMS[q1]+' <b>'+S.ww[q1]+'</b>';pill+='</span>';
+ root.getElementById('score').innerHTML='<span class="pill">Week <b>'+Math.min(S.week,4)+'</b>/4</span>'+(S.phase==='pick'?'<span class="pill">Turn <b>'+S.turn+'</b>/'+TURNS+'</span>':'')+pill;
+ var h='<div class="lanes">',pick=S.phase==='pick';
+ S.lanes.forEach(function(L,i){
+  var shown=(S.phase==='reveal'||S.phase==='summary'||S.phase==='done')&&i<S.rev,R=shown?S.res.lanes[i]:null,w=shown?R.w:null;
+  var m='<div class="side me '+(pick&&S.sel?'tgt':'')+'" data-lane="'+i+'">';
+  var ob=[];
+  for(var s=1;s<n;s++){(function(s){
+   var o='<div class="side">';
+   if(shown){R.sd[s].pl.forEach(function(e){o+=row(e.c,{val:e.p.toFixed(1),cls:'pop',compact:n>2})});if(R.sd[s].ch)o+=row(R.sd[s].ch,{val:'',cls:'pop',compact:n>2})}
+   else{var oc=0;PLs(s)[i].forEach(function(id){var c=ALL[id],pk2=S.peek===i&&S.opTurn[id]===S.turn&&pick;
+     if(oppSeen(id)||pk2){o+=row(c,{val:c.ch?'':dv(id),compact:n>2,cls:pk2?'pop':(pick&&S.opTurn[id]===S.turn-1?'pop':'')});oc++}
+     else if(pick&&S.opTurn[id]<S.turn){o+='<div class="rw dn">Hidden</div>';oc++}});
+     for(var k=oc;k<4;k++)o+='<div class="rw mt">&nbsp;</div>'}
+   o+='</div>';
+   var tv=shown?R.tot[s].toFixed(1):(function(){var t=0;PLs(s)[i].forEach(function(id){if(oppSeen(id)&&!ALL[id].ch)t+=dv(id)});return t?'~'+t:'–'})();
+   ob.push(o+totHtml(shown?(w===s?'w':(w>-1?'l':'')):'',tv,(n>2?TEAMS[s].toUpperCase():'THEM')+(shown?'':' (proj)')))})(s)}
+  if(shown){R.sd[0].pl.forEach(function(e){m+=row(e.c,{val:e.p.toFixed(1),cls:'pop'})});if(R.sd[0].ch)m+=row(R.sd[0].ch,{val:'',cls:'pop'})}
+  else if(pick){var ids=S.placed[i];ids.forEach(function(id){var c=ALL[id],lk=S.locked.indexOf(id)>-1;m+=row(c,{val:c.ch?'':c.proj,cls:lk?'lk':'',attr:lk?'':'data-rm="'+id+'"'})});
+    for(var k2=ids.length;k2<4;k2++)m+='<div class="rw mt" data-lane="'+i+'">'+(k2<3?'+ player':'+')+'</div>'}
+  else{S.placed[i].forEach(function(id){var c=ALL[id];m+=row(c,{val:c.ch?'':c.proj})})}
+  m+='</div>';
+  var notes='';if(shown){notes=R.sd[0].n.map(function(x){return'<i>'+x+'</i>'}).join('');for(var s2=1;s2<n;s2++)notes+=R.sd[s2].n.map(function(x){return'<i style="color:#6d7488">'+(n>2?TEAMS[s2]:'Them')+': '+x+'</i>'}).join('')}
+  var cls=w===0?'w':w>0?'l':'';
+  var showEff=(!pick||S.turn>i);
+  h+='<div class="lane '+cls+'"><div class="lh"><b>'+L.n+'</b><small class="su '+(showEff?'on':'')+'">'+(showEff?(L.t?L.t:'⚡ '+S.surp[i].n+': '+S.surp[i].t):'⚡ Effect hidden. Revealed turn '+(i+1))+'</small></div>'+(n>2?'<div class="opps">'+ob.map(function(b){return'<div class="oc">'+b+'</div>'}).join('')+'</div>':ob.join(''))
+   +'<div class="vs '+cls+'">'+(shown?(w===0?'YOU WIN':w>0?(n>2?TEAMS[w].toUpperCase()+' WINS':'THEY WIN'):'TIE'):'VS')+'</div>'
+   +totHtml(shown?(w===0?'w':w>0?'l':''):'',shown?R.tot[0].toFixed(1):(function(){var s=0;S.placed[i].forEach(function(id){if(!ALL[id].ch)s+=ALL[id].proj});return s?'~'+s:'–'})(),'YOU'+(shown?'':' (proj)'))
+   +m+'<div class="notes">'+notes+'</div></div>';
+ });
+ h+='</div>';
+ if(S.phase==='target')h+=renderTarget();
+ if(pick){
+  h+='<div class="h2"><span>Your players</span><span>Tap one, then a lane</span></div><div class="rost">';
+  S.my.filter(nc).forEach(function(c){h+=row(c,{val:c.proj,cls:(S.sel===c.id?'sel ':'')+(used(c.id)?'used':''),attr:'data-card="'+c.id+'"'})});
+  h+='</div><div class="h2"><span>Your characters</span><span>One per lane</span></div><div class="chl">';
+  S.my.filter(function(c){return c.ch}).forEach(function(c){h+=chRow(c.ch,(S.sel===c.id?'sel ':'')+(used(c.id)?'used':''),'data-card="'+c.id+'"')});
+  var tn=tent(),np=needP();
+  var orc='';if(hasAb(0,'oracle')&&S.locked.length){var okO=chAb(0).some(function(q){return q.a==='oracle'&&S.locked.indexOf(q.c.id)>-1});if(okO){orc='<div class="ci" style="margin-top:8px"><b>Oracle</b><small>See the cards they place this turn in one lane before you place yours.</small><div class="opts">'+[0,1,2].map(function(j){return'<div class="opt '+(S.peek===j?'on':'')+'" data-peek="'+j+'">'+S.lanes[j].n+'</div>'}).join('')+'</div></div>'}}
+  var pit=items('place'),pend=pit.filter(function(it){return S.pk[it.id]===undefined}).length,pp='';
+  pit.forEach(function(it){pp+='<div class="ci"><b>'+it.who+'</b><small>'+it.q+' Choose now; it locks when you end the turn.</small><div class="opts">'+it.opts.map(function(o){return'<div class="opt '+(S.pk[it.id]===o.v?'on':'')+'" data-item="'+it.id+'" data-v="'+o.v+'">'+o.l+'</div>'}).join('')+(it.noskip?'':'<div class="opt '+(S.pk[it.id]==='none'?'on':'')+'" data-item="'+it.id+'" data-v="none">Skip</div>')+'</div></div>'});
+  h+='</div>'+pp+orc+'<div class="info">'+(S.msg?'<b>'+S.msg+'</b>':'Turn '+S.turn+' of '+TURNS+': place up to '+CPT+' cards, then end the turn (on the last turn you can fill every open spot). Both sides place face-down, then the other teams’ new cards flip up. Cards played early get a bonus (turn 1 ×1.10, turn 2 ×1.05) but the others see them sooner. Scores stay hidden until the end. Each lane needs at least 3 players and takes at most 1 character, 4 cards in all. Played cards are locked. Each lane has one effect: turn 1 shows lane 1’s, turn 2 shows lanes 1 and 2, turn 3 shows all three. After the last turn their cards flip face up and you choose targets for abilities that need one.')+'</div>';
+  var last=S.turn===TURNS,lab;
+  if(pend)lab='Choose your ability targets above first';
+  else if(last)lab=np?'Each lane needs 3 players ('+np+' more)':'Lock in and reveal';
+  else lab='End turn '+S.turn+(tn?' ('+tn+' placed)':' (pass)');
+  h+='<button id="lock" '+(pend||(last&&np)?'disabled':'')+'>'+lab+'</button>';
+  var former=[];oppsOf(0).forEach(function(j){ROS(j).forEach(function(c){if(c.exOf===0)former.push(short(c)+tag(c))})});
+  var dd='<details class="dd" '+(S.dd?'open':'')+'><summary data-dd="1">Demo season data</summary><div>'+
+   S.my.filter(nc).map(function(c){return short(c)+': '+(S.streak[c.id]||0)+' wk started'+(S.venom[c.id]?', venom '+S.venom[c.id]:'')+(S.prev[c.id]?'':' (benched last wk)')+', '+S.kick[c.id]+(c.exOf!=null?', ex-'+TEAMS[c.exOf].toLowerCase():'')}).join('<br>')+
+   '<br>Opponent players who used to be yours: '+(former.join(', ')||'none')+'<br>Waller streak: '+S.wst[0]+' wk · Batman wins vs same character: '+(Object.keys(S.kye).filter(function(k){return k.charAt(0)==='0'}).length||'none yet')+'</div></details>';
+  h+=dd;
+ }
+ if(S.phase==='summary'||S.phase==='done'){
+  var r=S.res,win=r.wk===0,ws=r.wk;
+  h+='<div class="banner '+(win?'w':'l')+'"><h2>'+(win?'You win week '+S.week:(n>2?TEAMS[ws]+' wins':'Joker’s crew wins')+' week '+S.week)+'</h2><p>Lane points '+r.wins.join('–')+' · total '+r.tot.map(function(v){return v.toFixed(1)}).join(' / ')+'</p></div>';
+  if(S.phase==='summary')h+='<button id="next">Next week</button>';
+  else{var fin=S.ww.map(function(v,s){return s}).sort(function(a,b){return S.ww[b]-S.ww[a]||S.tot[b]-S.tot[a]})[0];
+   h+='<div class="banner '+(fin===0?'w':'l')+'" style="margin-top:8px"><h2>'+(fin===0?'You win the series':TEAMS[fin]+' wins the series')+' '+S.ww.join('–')+'</h2><p>Season total '+S.tot.map(function(v){return v.toFixed(1)}).join(' / ')+'</p></div><button id="again">New team</button>'}
+ }
+ root.getElementById('app').innerHTML=h;
+}
+root.addEventListener('click',function(e){
+ var t=e.target.closest('[data-pickch],[data-mode],#start,#rand,#go,[data-item],[data-peek],[data-dd],[data-rm],[data-card],[data-lane],#lock,#next,#again');if(!t)return;
+ if(!S){
+  if(t.dataset.mode){MODE=+t.dataset.mode;render();return}
+  if(t.dataset.pickch){var k=t.dataset.pickch,ix=SEL.indexOf(k);if(ix>-1)SEL.splice(ix,1);else if(SEL.length<4)SEL.push(k);render();return}
+  if(t.id==='rand'){SEL=sh(Object.keys(CH)).slice(0,4);render();return}
+  if(t.id==='start'&&SEL.length===4){newGame(SEL.slice());render();return}
+  return}
+ if(S.phase==='reveal')return;
+ if(t.dataset.dd){e.preventDefault();S.dd=!S.dd;render();return}
+ if(t.id==='go'){if(!t.disabled)startReveal();return}
+ if(t.dataset.item){if(S.phase==='pick'&&S.locked.indexOf(t.dataset.item.split(':')[0])>-1)return;S.pk[t.dataset.item]=t.dataset.v;render();return}
+ if(t.dataset.peek!=null){S.peek=S.peek===+t.dataset.peek?-1:+t.dataset.peek;render();return}
+ if(t.id==='lock'){if(!t.disabled){if(S.turn<TURNS)endTurn();else{lockTent();lock()}}return}
+ if(t.id==='next'){deal();render();return}
+ if(t.id==='again'){S=null;SEL=[];render();return}
+ if(S.phase!=='pick')return;
+ S.msg='';
+ if(t.dataset.rm){S.placed.forEach(function(l){var k=l.indexOf(t.dataset.rm);if(k>-1)l.splice(k,1)});delete S.pk[t.dataset.rm];delete S.pk[t.dataset.rm+':x'];render();return}
+ if(t.dataset.card){var id=t.dataset.card;if(used(id)&&S.locked.indexOf(id)>-1){S.msg='Already played, so it is locked in.';render();return}if(used(id)){S.placed.forEach(function(l){var k=l.indexOf(id);if(k>-1)l.splice(k,1)});delete S.pk[id];delete S.pk[id+':x'];S.sel=null}else{S.sel=S.sel===id?null:id;var c=ALL[id];if(S.sel&&c.ch)S.msg=c.nm+': '+CH[c.ch].ab+'. '+CH[c.ch].t}render();return}
+ if(t.dataset.lane!=null&&S.sel&&ALL[S.sel].ch&&S.lanes[+t.dataset.lane].nochar){S.msg='Characters can’t play in '+S.lanes[+t.dataset.lane].n+'.';render();return}
+ if(t.dataset.lane!=null&&S.sel){if(!used(S.sel)&&S.turn<TURNS&&tent()>=CPT){S.msg='You can place '+CPT+' cards a turn (on the last turn you can fill every open spot).';render();return}var i=+t.dataset.lane,l=S.placed[i],c2=ALL[S.sel];
+  if(c2.ch){var ex=l.filter(function(id){return ALL[id].ch})[0];
+   if(ex&&S.locked.indexOf(ex)>-1){S.msg='This lane’s character is already played and locked in.';render();return}if(ex){l.splice(l.indexOf(ex),1);delete S.pk[ex];delete S.pk[ex+':x']}
+   else if(l.length>=4){S.msg='That lane is full. Remove a player first to fit a character.';render();return}}
+  else if(l.length>=4){S.msg='That lane already has 4 cards.';render();return}
+  S.placed.forEach(function(x){var k=x.indexOf(S.sel);if(k>-1)x.splice(k,1)});
+  l.push(S.sel);S.sel=null;render();return}
+ if(t.dataset.lane!=null&&!S.sel){S.msg='Tap one of your players or characters below first.';render()}
+});
+root.getElementById('foot').innerHTML='<b>Rule:</b> a player who scores 0 (injury, bye week) scores 80% of his season average instead, so nobody has to worry about either. The demo gives each player an 8% chance of a zero week. <b>Prototype.</b> Real NFL names, but projections and weekly scores are made-up demo numbers, re-rolled each week. Streaks, kickoff slots and “ex-roster” tags are made-up demo data too (see “Demo season data”). The other teams place a fixed plan and don’t react, so information abilities only matter when they use them on you. In a three-way week, abilities that hit “opposing” players reach both other teams, except the ones that pick one target. Waller’s Arkham pick is not in this prototype. Lane choices for Last Stand and Overflow are made for you.';
+render();
+}
+function lldGthLanesInit() {
+    try {
+        const R = document.getElementById('gtlanes'); if (!R || R.dataset.m) return; R.dataset.m = '1';
+        const sh = R.attachShadow({ mode: 'open' });
+        sh.innerHTML = '<style>' + LLD_GL_CSS + '</style><div class="gl"><div class="top"><h1>Gotham <span>Lanes</span></h1><div class="score" id="score"></div></div><div id="app"></div><div class="foot" id="foot"></div></div>';
+        lldGthLanesMount(sh);
+    } catch (e) { console.warn('gotham lanes', e); }
+}
 function lldGthRulesHtml() {
     const M = LLD_GTH_CAP.mult, dp = LLD_GTH_CAP.dep, bs = LLD_GTH_CAP.base, mx = LLD_GTH_CAP.max, n = LLD_GTH_CAP.slots.length, cap = (M - 1) * 50;
     const box = (t, body) => `<div style="background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:8px; padding:12px; margin-bottom:12px;"><div style="font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; margin-bottom:8px;">${t}</div><div style="font-size:calc(12px * var(--ts,1)); color:#fff; line-height:1.6;">${body}</div></div>`;
@@ -3776,10 +4154,11 @@ function lldGthRulesHtml() {
         + box('Thursday night', 'Everything locks at Thursday night kickoff. Every lineup and ability is revealed, and so is the matchup Batman invades.')
         + walk(['Set your lineup before Thursday kickoff. Everything locks then.', 'On Thursday night, open the Squad tab and use <b>Theirs</b> to see your opponent.', 'Check whether Batman invaded your matchup.', 'If he did, beat his score as well as your opponent to keep your Sidekicks out of Arkham.'])];
     ['practice', 'characters', 'arkham', 'batman'].forEach(k => { const v = T[k]; delete T[k]; T[k] = v; });
+    T.lanes = ['Lanes (beta)', `<div style="background:rgba(232,176,74,.08); border:1px solid rgba(232,176,74,.4); border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:calc(11px * var(--ts,1)); line-height:1.5;"><b style="color:#e8b04a; text-transform:uppercase; letter-spacing:1px;">Beta preview</b><br>A different way to play a week: three lanes, cards placed over three turns. It uses made-up players and scores, nothing is saved, and it is not connected to your MFL lineup.</div><div id="gtlanes"></div>`];
     const cur = T[window._gthRulesTab] ? window._gthRulesTab : 'practice';
     return `<div style="padding:4px 0 80px;"><div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:12px; padding-bottom:4px;">${Object.keys(T).map(k => `<button type="button" class="lld-hdr-btn gth-rt ${k === cur ? 'on' : ''}" data-k="${k}" style="flex:none; white-space:nowrap;">${T[k][0]}</button>`).join('')}</div>${T[cur][1]}</div>`;
 }
-$(document).on('click', '.gth-rt', function () { window._gthRulesTab = this.dataset.k; $('#rules-content-container').html(lldGthRulesHtml()); lldGthTutInit(); });
+$(document).on('click', '.gth-rt', function () { window._gthRulesTab = this.dataset.k; $('#rules-content-container').html(lldGthRulesHtml()); lldGthTutInit(); lldGthLanesInit(); });
 // ===== Rules page: pull what MFL knows (roster, lineup, scoring, schedule) instead of typed-in text =====
 const LLD_RL = { data: null, busy: null };
 function lldRlT(x) { return x && typeof x === 'object' ? (x.$t != null ? String(x.$t) : '') : (x == null ? '' : String(x)); }
@@ -3845,7 +4224,7 @@ async function lldRulesLive() {
 new MutationObserver(() => { try { lldRulesLive(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
 function loadRulesContent() {
     const container = $('#rules-content-container');
-    if (lldGthOn()) { container.html(lldGthRulesHtml()); lldGthTutInit(); return; }
+    if (lldGthOn()) { container.html(lldGthRulesHtml()); lldGthTutInit(); lldGthLanesInit(); return; }
 
     const ruleSections = {
         basics: {
@@ -17009,7 +17388,7 @@ function lldPtrOn() { return true; }
 // Everything specific to the Batman league lives behind lldGthOn(). It is on in a league whose MFL ID is listed in LLD_GTH_LEAGUES,
 // and in LLD only when you flip the "Gotham mode" beta switch (commissioner franchises), so layouts can be tried here first.
 const LLD_GTH_LEAGUES = []; // add the Gotham league's MFL ID here once it exists, e.g. ['12345']
-function lldGthOn() { try { return LLD_GTH_LEAGUES.indexOf(String(lid)) >= 0 || !!(LLD.features && LLD.features.gotham); } catch (e) { return false; } } // turn it on in your league config: window.LLD_CONFIG = { features: { gotham: true } }
+function lldGthOn() { try { return LLD_GTH_LEAGUES.indexOf(String(lid)) >= 0 || !!(LLD.features && LLD.features.gotham) || (lldAdmin() && lldBv('gth') === '1'); } catch (e) { return false; } } // turn it on in your league config: window.LLD_CONFIG = { features: { gotham: true } }
 window.lldGthOn = lldGthOn;
 
 // ---- Gotham tab bar: Squad / Recruit / Gotham, each with the days it is open (grayed when locked) ----
@@ -17915,7 +18294,7 @@ function lldBetaHtml() {
         ${LLD_TUNE.map(([title, items], i) => `<div class="lld-ft-p ${i === ftTab ? 'on' : ''}" data-i="${i}">${rows(items)}</div>`).join('')}</div>`;
     return `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);">
         ${(lldGthOn() && lldAdmin()) ? `<div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:10px 0 10px;">Beta features</div>${lab('Gotham test: made-up projections and scores when the league has none (only changes the Gotham points math, nothing is saved)') + onoff('gtp')}` : ''}${lldA2hsHtml()}
-    </div>${lldAdmin() ? `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: yearly awards</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the season awards story from weeks 1 to 14, using the weeks scored so far. Only franchises 0000 and 0001 see this.</div><button type="button" class="lld-hdr-btn" id="lld-yrawards">Play yearly awards</button> <button type="button" class="lld-hdr-btn" id="lld-yrpage">View full page</button></div><div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: playoff kickoff</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the playoff-start story from the current standings: the playoff teams, a Round 1 preview, and for a team that missed, Better luck next year with its draft spot.</div><button type="button" class="lld-hdr-btn" id="lld-popreview">Play playoff kickoff</button> <button type="button" class="lld-hdr-btn" id="lld-pomiss">Play as a team that missed</button></div>` : ''}`;
+    </div>${lldAdmin() ? `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: Gotham mode</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Shows this league the Gotham layout, including the Lanes (beta) tab in Rules. The page reloads when you change it. Only franchises 0000 and 0001 see this.</div>${onoff('gth')}</div>` : ''}${lldAdmin() ? `<div style="margin-top:6px; padding-top:12px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: yearly awards</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the season awards story from weeks 1 to 14, using the weeks scored so far. Only franchises 0000 and 0001 see this.</div><button type="button" class="lld-hdr-btn" id="lld-yrawards">Play yearly awards</button> <button type="button" class="lld-hdr-btn" id="lld-yrpage">View full page</button></div><div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border);"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#f59e0b; text-transform:uppercase; letter-spacing:1px; margin:0 0 6px;">Beta features: playoff kickoff</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-bottom:8px;">Plays the playoff-start story from the current standings: the playoff teams, a Round 1 preview, and for a team that missed, Better luck next year with its draft spot.</div><button type="button" class="lld-hdr-btn" id="lld-popreview">Play playoff kickoff</button> <button type="button" class="lld-hdr-btn" id="lld-pomiss">Play as a team that missed</button></div>` : ''}`;
 }
 $(document).on('click', '#lld-yrpage', async function () { if (!lldAdmin()) return; const b = $(this).prop('disabled', true).text('Loading...'); try { await lldYearSlides(); lldYearPage(); } catch (e) { console.warn('year page', e); } b.prop('disabled', false).text('View full page'); });
 $(document).on('click', '#lld-popreview', function () { if (!lldAdmin()) return; window._lldPoAs = ''; try { lldOpenStory('playoffs', 0); } catch (e) { console.warn('playoff story', e); } });
@@ -17968,6 +18347,7 @@ $(document).on('click', '.lld-tune-reset', function () { lldSet('lld_b_tune', '{
 $(document).on('click', '.lld-b-btn', function () {
     lldSet('lld_b_' + this.dataset.k, this.dataset.v);
     $(`.lld-b-btn[data-k="${this.dataset.k}"]`).removeClass('on'); $(this).addClass('on');
+    if (this.dataset.k === 'gth') { setTimeout(() => location.reload(), 150); return; }
     lldApplyBeta();
     try { if (this.dataset.k === 'tpl' || this.dataset.k === 'slp' || this.dataset.k === 'sst' || this.dataset.k === 'hd2' || this.dataset.k === 'sct' || this.dataset.k === 'smt' || this.dataset.k === 'str' || this.dataset.k === 'nav' || this.dataset.k === 'hdm' || this.dataset.k === 'rv' || this.dataset.k === 'shb' || this.dataset.k === 'clr' || this.dataset.k === 'clrv' || this.dataset.k === 'cnd') { setTimeout(() => { try { renderActiveTab(); } catch (e) { } }, 60); } } catch (e) { }
     try { if (this.dataset.k === 'lock' || this.dataset.k === 'rv') { $('.player-row.lld-pchk').removeClass('lld-pchk'); lldLineupPlayedPass(typeof fid !== 'undefined' ? fid : ''); } } catch (e) { }
