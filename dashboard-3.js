@@ -4136,7 +4136,7 @@ async function lldGthLanesReal() {
     const chars = ids => ids.map(id => pl[id]).filter(x => x && /^(coach|def|tmdef)$/i.test(String(x.position))).map(x => { const n0 = nm(x.name); try { return lldChCfg(String(x.id), n0).name || n0; } catch (e) { return n0; } });
     const fr = [].concat((lg && lg.league && lg.league.franchises && lg.league.franchises.franchise) || []).find(x => pad(x.id) === of);
     const v = { my: players(mi), op: players(oi), myNames: chars(mi), opNames: chars(oi), opName: fr ? fr.name : 'Opponent' };
-    if (v.my.length < 6 || v.op.length < 6) throw new Error('Not enough players on a roster to build lanes.');
+    if (v.my.length < 6 || v.op.length < 6) { const pos = ids => { const o = {}; ids.forEach(i => { const k = pl[i] ? String(pl[i].position) : '?'; o[k] = (o[k] || 0) + 1; }); return Object.keys(o).map(k => k + ' ' + o[k]).join(', ') || 'none'; }; throw new Error('Not enough players to build lanes. You: ' + v.my.length + ' usable of ' + mi.length + ' on roster (' + pos(mi) + '). ' + (fr ? fr.name : 'Opponent') + ': ' + v.op.length + ' usable of ' + oi.length + ' (' + pos(oi) + ').'); }
     window._gthLanesReal = { wk, t: Date.now(), v }; return v;
 }
 async function lldGthLanesInit(id) {
