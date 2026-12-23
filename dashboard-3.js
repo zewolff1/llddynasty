@@ -15415,7 +15415,8 @@ function lldCharsRender() {
         host.insertAdjacentHTML('afterbegin', html);
     } catch (e) { console.warn('chars', e); }
 }
-function lldBv(k) { if (/^(slt|scn|gbg|espn|rv_|clrv)$/.test(k)) return '1'; /* clrv: compact rows Steady/Volatile word is always on */ /* graduated: Sleeper tab, new Scores layout, game replay slide */ if (/^(slp|sst|hd2|sct|smt|str|nav)$/.test(k)) return '0'; if (/^(anim|ldr|wnw)$/.test(k)) return '0'; /* retired: header shrink animation, loading screen, What's new popup */ if (k === 'wm') return '1'; /* team logo behind photos: always on */ if (/^(lock|pos|tpl|hdm|shb|pmd|ptr|asv|clr)$/.test(k)) return '1'; /* graduated from beta: always on for everyone */ /* Sleeper-style views removed from the beta panel; kept dormant */ const v = lldGet('lld_b_' + k, lldBdef(k)); return (k === 'wm' && v !== '0') ? '1' : v; }
+function lldBKey(k) { try { return /^(gth|gtl|gtp)$/.test(k) ? 'lld_b_' + k + '_' + String(LLD.leagueId || lid) : 'lld_b_' + k; } catch (e) { return 'lld_b_' + k; } } // Gotham settings are saved per league, so turning Gotham on in one league does not change the others
+function lldBv(k) { if (/^(slt|scn|gbg|espn|rv_|clrv)$/.test(k)) return '1'; /* clrv: compact rows Steady/Volatile word is always on */ /* graduated: Sleeper tab, new Scores layout, game replay slide */ if (/^(slp|sst|hd2|sct|smt|str|nav)$/.test(k)) return '0'; if (/^(anim|ldr|wnw)$/.test(k)) return '0'; /* retired: header shrink animation, loading screen, What's new popup */ if (k === 'wm') return '1'; /* team logo behind photos: always on */ if (/^(lock|pos|tpl|hdm|shb|pmd|ptr|asv|clr)$/.test(k)) return '1'; /* graduated from beta: always on for everyone */ /* Sleeper-style views removed from the beta panel; kept dormant */ const v = lldGet(lldBKey(k), lldBdef(k)); return (k === 'wm' && v !== '0') ? '1' : v; }
 window.lldBv = lldBv;
 function lldApplyBeta() {
     const b = lldBeta(), c = document.body.classList, wm = lldBv('wm');
@@ -18415,7 +18416,7 @@ $(document).on('input', '.lld-tune-r', function () {
 });
 $(document).on('click', '.lld-tune-reset', function () { lldSet('lld_b_tune', '{}'); lldTuneApply(); $('.lld-tune-r').each(function () { const d = LLD_TUNE.flatMap(x => x[1]).find(y => y[0] === this.dataset.k); if (d) { this.value = d[4]; $(this).next('output').text(d[4] + d[5]); } }); });
 $(document).on('click', '.lld-b-btn', function () {
-    lldSet('lld_b_' + this.dataset.k, this.dataset.v);
+    lldSet(lldBKey(this.dataset.k), this.dataset.v);
     $(`.lld-b-btn[data-k="${this.dataset.k}"]`).removeClass('on'); $(this).addClass('on');
     if (this.dataset.k === 'gth' || this.dataset.k === 'gtl') { setTimeout(() => location.reload(), 150); return; }
     lldApplyBeta();
