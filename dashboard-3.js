@@ -4244,6 +4244,7 @@ const LLD_RL = { data: null, busy: null };
 function lldRlT(x) { return x && typeof x === 'object' ? (x.$t != null ? String(x.$t) : '') : (x == null ? '' : String(x)); }
 function lldRlA(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
 function lldRlEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function lldRlMoney(n) { n = +n || 0; const a = Math.abs(n), t = (x, u) => '$' + String(+x.toFixed(2)) + u; return a >= 1e6 ? t(n / 1e6, 'M') : a >= 1e3 ? t(n / 1e3, 'K') : '$' + String(+n.toFixed(2)); }
 async function lldRlQuick(url) { try { const r = await fetch(url, { credentials: 'include', cache: 'no-store' }); const j = JSON.parse(await r.text()); return j && !j.error ? j : null; } catch (e) { return null; } }
 async function lldRlLoad() {
     if (LLD_RL.data) return LLD_RL.data;
@@ -4266,7 +4267,7 @@ function lldRlRange(r) { if (!r || /^(-?\d+)?-?999\d*$/.test(r) || r === '0-999'
 function lldRlCards(D) {
     const L = D.L, n = x => parseInt(x, 10), out = {}, num = x => { const v = n(x); return isNaN(v) ? null : v; };
     const rs = num(L.rosterSize), ir = num(L.injuredReserve) || 0, tx = num(L.taxiSquad) || 0, cap = parseFloat(L.salaryCapAmount);
-    let rows = ''; if (rs) rows += lldRlRow('Active roster', rs + ' players'); if (ir) rows += lldRlRow('Injured reserve', ir + ' spots'); if (tx) rows += lldRlRow('Taxi squad', tx + ' spots'); if (cap > 0) rows += lldRlRow('Salary cap', '$' + cap.toLocaleString()); rows += lldRlRow('Teams', lldRlA(L.franchises && L.franchises.franchise).length || num((L.franchises || {}).count) || '');
+    let rows = ''; if (rs) rows += lldRlRow('Active roster', rs + ' players'); if (ir) rows += lldRlRow('Injured reserve', ir + ' spots'); if (tx) rows += lldRlRow('Taxi squad', tx + ' spots'); if (cap > 0) rows += lldRlRow('Salary cap', lldRlMoney(cap)); rows += lldRlRow('Teams', lldRlA(L.franchises && L.franchises.franchise).length || num((L.franchises || {}).count) || '');
     out.roster = lldRlCard('Roster', rows);
     const pos = lldRlA(L.starters && L.starters.position); if (pos.length) out.lineup = lldRlCard('Starting Lineup', pos.map((p, i) => { const m = String(p.limit || '').match(/^(\d+)(?:-(\d+))?$/), a = m ? +m[1] : null, b = m ? (m[2] != null ? +m[2] : a) : null, d = a == null ? '' : (a === b ? a + (a === 1 ? ' starter' : ' starters') : a + ' to ' + b + ' starters'); return lldRlRow(`<b style="color:#fff;">${lldRlEsc(({'DT+DE':'Defensive line (DT or DE)','CB+S':'Defensive backs (CB or S)','LB':'Linebacker','QB':'Quarterback','RB':'Running back','WR':'Wide receiver','TE':'Tight end','PK':'Kicker'})[p.name] || p.name)}</b>`, d, i === pos.length - 1); }).join('') + (num(L.starters.count) ? lldRlRow('Total starters', num(L.starters.count)) : ''));
     out.scoring = D.groups.map(g => { const nm = (g.pos.length && g.pos.length < 14 ? g.pos : []).map(x => ({TMPN:'Team',PK:'Kicker',DT:'DT',DE:'DE'}[x] || x)).join(', ') || 'All players'; return lldRlCard('Scoring · ' + nm, g.rules.map((r, i) => lldRlRow(lldRlEsc(LLD_RL_EV[r.ev] || D.labels[r.ev] || r.ev) + lldRlRange(r.rng), lldRlPts(r.pts), i === g.rules.length - 1)).join('')); }).join('');
