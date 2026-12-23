@@ -28546,18 +28546,6 @@ function lldLrRender() {
     const flexOf = g => Array.isArray(G[g]) ? G[g] : (g === 'SFLEX' ? ['QB', 'RB', 'WR', 'TE'] : ['RB', 'WR', 'TE']);
     $('#tab-lgrules').html(`<div style="padding:4px 2px 20px;">
         <div style="padding:10px 12px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.08); border-radius:10px; font-size:calc(11px * var(--ts,1)); font-weight:700; color:#f59e0b;">Changes here apply only to <b>${$('<i>').text((LLD.leagueName || document.title || '')).html() || 'this league'}</b> (league ${lldLid()}). Other leagues are not touched.</div>
-        ${head('Starting lineup')}
-        ${row('Total starters', 'min ' + lldLrStep('tot_min', (R.total || {}).min || 0, 0, 40) + ' max ' + lldLrStep('tot_max', (R.total || {}).max || 0, 0, 40))}
-        ${row('Offense starters (QB+RB+WR+TE) at most', lldLrStep('off_max', (G.OFFENSE_MAX || {}).max || 0, 0, 30))}
-        ${row('IDP starters at most', lldLrStep('idp_max', (G.IDP_MAX || {}).max || 0, 0, 30))}
-        ${row('Roster size', lldLrStep('roster', R.rosterLimit || 0, 0, 80))}
-        ${head('Starters per position (0 = not used)')}
-        ${posKeys.map(k => row(k, 'min ' + lldLrStep('p_' + k + '_min', (P[k] || {}).min || 0, 0, 10) + ' max ' + lldLrStep('p_' + k + '_max', (P[k] || {}).max || 0, 0, 10))).join('')}
-        ${head('Flex slots')}
-        <div style="${dim} font-size:calc(10px * var(--ts,1)); margin-bottom:4px;">Positions that can fill a FLEX</div>${['QB', 'RB', 'WR', 'TE'].map(k => chk('lr-fx', k, flexOf('FLEX').indexOf(k) >= 0, k)).join('')}
-        <div style="${dim} font-size:calc(10px * var(--ts,1)); margin:8px 0 4px;">Positions that can fill a SFLEX</div>${['QB', 'RB', 'WR', 'TE'].map(k => chk('lr-sf', k, flexOf('SFLEX').indexOf(k) >= 0, k)).join('')}
-        ${head('Salary cap')}
-        ${row('Cap ($ millions, 0 = no cap shown)', lldLrStep('cap', Math.round(+(LLD.salaryCap || 0)) === 200 && !(window.LLD_SAVED_RULES || {}).salaryCap && !(window.LLD_CONFIG || {}).salaryCap ? 0 : +(LLD.salaryCap || 0), 0, 5000, 5))}
         ${head('Tabs')}
         ${LLD_LR_TABS.map(t => chk('lr-tab', t[0], tabsOn.indexOf(t[0]) >= 0, t[1])).join('')}
         ${head('Name of the Draft tab')}
@@ -28644,13 +28632,8 @@ function lldLrDone(ok, text) {
 $(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async function () {
     const btn = $(this).prop('disabled', true).text('Saving...');
     try {
-        const R = JSON.parse(JSON.stringify(LLD.lineupRules || LLD_DEFAULT_RULES)); R.groups = R.groups || {}; const oldP = R.positions || {}; R.positions = {};
-        $('#tab-lgrules .lr-st[data-k^="p_"][data-k$="_min"]').each(function () { const k = $(this).data('k').slice(2, -4), mn = lldLrVal('p_' + k + '_min'), mx = Math.max(mn, lldLrVal('p_' + k + '_max')); if (mx > 0) R.positions[k] = Object.assign({ min: mn, max: mx }, oldP[k] && oldP[k].group ? { group: oldP[k].group } : {}); });
-        R.total = { min: lldLrVal('tot_min'), max: Math.max(lldLrVal('tot_min'), lldLrVal('tot_max')) }; R.rosterLimit = lldLrVal('roster') || R.rosterLimit;
-        const og = R.groups.OFFENSE_MAX || { pos: ['QB', 'RB', 'WR', 'TE'] }, ig = R.groups.IDP_MAX || { pos: ['DE', 'DT', 'LB', 'CB', 'S'] }; og.max = lldLrVal('off_max'); ig.max = lldLrVal('idp_max'); R.groups.OFFENSE_MAX = og; R.groups.IDP_MAX = ig;
-        R.groups.FLEX = $('#tab-lgrules .lr-fx:checked').map(function () { return $(this).data('k'); }).get(); R.groups.SFLEX = $('#tab-lgrules .lr-sf:checked').map(function () { return $(this).data('k'); }).get();
         const tabs = LLD_LR_TABS.map(t => t[0]).filter(id => $(`#tab-lgrules .lr-tab[data-k="${id}"]`).is(':checked'));
-        const out = { leagueId: String(lldLid()), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, draftName: ($('#lr-draftname').val() || null), leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
+        const out = { leagueId: String(lldLid()), lineupRules: null, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, draftName: ($('#lr-draftname').val() || null), leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
         const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
         try { const dk = 'lld_draftname_' + lldLid(); lldSet(dk, ok ? '' : (out.draftName || '')); if (!ok && out.draftName) { window._lldDnLocal = true; lldDraftTabApply(); } } catch (e) { }
         lldLrDone(ok, ok ? 'Saved for this league. Reloading...' : (window._lldDnLocal ? 'The tab name is changed on this device only. ' : '') + 'MFL did not keep the change. Make sure you are signed in as the commissioner (Switch to Commish), then try again.');
