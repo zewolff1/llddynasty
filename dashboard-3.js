@@ -23053,8 +23053,10 @@ async function lldAuctionRender(container) {
 async function lldAucAvail() {
     const fa = await lldSxJson('freeAgents'), ids = new Set(), walk = o => { if (!o) return; if (Array.isArray(o)) { o.forEach(walk); return; } if (typeof o === 'object') { if (o.id && /^\d+$/.test(String(o.id)) && Object.keys(o).length <= 3) ids.add(String(o.id)); Object.values(o).forEach(walk); } };
     walk(fa && fa.freeAgents);
+    // MFL's free agent list can come back empty before a draft, so every ranked player who is not on a roster counts as available
+    const ros = new Set(); try { const rj = await lldSxJson('rosters'); lldSxArr(rj && rj.rosters && rj.rosters.franchise).forEach(f => lldSxArr(f && f.player).forEach(p => p && p.id && ros.add(String(p.id)))); } catch (e) { }
     const out = {}, need = new Set();
-    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { const m = await getDynRankMap(g); out[g] = [...ids].filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
+    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { const m = await getDynRankMap(g); const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p))); out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
     const info = {}, pl = [...need];
     for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '' }; }); }
     Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '' })); });
