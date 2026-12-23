@@ -10471,6 +10471,12 @@ $('#modal-owner-actions').show();
     $('#tab-btn-tx').addClass('active');
     $('#tab-tx').addClass('active');
     loadModalContract(pid);
+    // before the first draft nobody has a contract, a trade or a history: no Contract or History tab, and the button offers a contract instead
+    if (LLD.teamView === 'placeholder') {
+        $('#tab-btn-tx, #tab-btn-history').hide(); $('#tab-btn-tx').removeClass('active'); $('#tab-tx').removeClass('active');
+        $('#modal-trade-offer-btn').text('Offer Contract').attr('onclick', 'return false;');
+        $('#tab-btn-gamelog').addClass('active'); $('#tab-gamelog').addClass('active'); try { loadModalGameLog(pid); } catch (e) { }
+    } else { $('#modal-trade-offer-btn').text('Offer Trade').attr('onclick', "txAction('propose', window._modalCurrentPid, event)"); }
 }
 // Header Data & Dynamic Background
         const nflColors = NFL_TEAM_COLORS;
