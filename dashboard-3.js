@@ -15357,7 +15357,7 @@ function classifyGameStatusText(text) {
 // note that goes into MFL's lineup submission comment so the history shows where a lineup came from
 function lldSubComment() { return 'Submitted through dashboard' + (window._lldOptFlag ? ' (optimized)' : ''); }
 function lldWithComment(body) { const p = new URLSearchParams(body); p.set('COMMENTS', lldSubComment()); if (window._lldLineupWeek) { const wn = window._lldWkName || 'W'; p.delete('W'); p.delete('WEEK'); p.set(wn, window._lldLineupWeek); } /* one week field only: MFL rejects a repeated one as an invalid WEEK */ return p.toString(); }
-function lldBdef(k) { return ({ wml: 'wm', wm: '1', lock: '1', pos: '1', anim: '1', tpl: '1', slp: '0', sst: '0', hd2: '0', sct: '0', smt: '0', str: '0', nav: '0', hdm: '0', pmd: '1', rv: '1', musu: '0', shb: '1', slt: '1', scn: '1', gbg: '1', ldr: '0', ptr: '1', gth: '0', gtl: '0', swp: '0', asv: '1', wnw: '0', tdo: '0', awd: '0', pel: '0', clr: '0', hdl: '1', clrv: '1', cnd: '1', espn: '0', apv: '0', mus: '0', wml2: '', r_sz: 'std', r_hs: 'md', r_sh: 'round', r_pc: 'bar', r_bn: 'off', r_em: 'pl', r_lv: 'off', r_tp: 'detail' })[k]; } // a function, not a const: the settings panel is built before this point runs
+function lldBdef(k) { return ({ wml: 'wm', wm: '1', lock: '1', pos: '1', anim: '1', tpl: '1', slp: '0', sst: '0', hd2: '0', sct: '0', smt: '0', str: '0', nav: '0', hdm: '0', pmd: '1', rv: '1', musu: '0', shb: '1', slt: '1', scn: '1', gbg: '1', ldr: '0', ptr: '1', gth: '0', gtl: '0', swp: '0', asv: '1', wnw: '0', tdo: '0', awd: '0', pel: '0', clr: '0', hdl: '1', clrv: '1', cnd: '1', espn: '0', apv: '0', mus: '0', wml2: '', r_sz: 'std', r_hs: 'md', r_sh: 'round', r_pc: 'bar', r_mb: 'out', r_bn: 'off', r_em: 'pl', r_lv: 'off', r_tp: 'detail' })[k]; } // a function, not a const: the settings panel is built before this point runs
 function lldAdmin() { const f = String((typeof myFid !== 'undefined' && myFid) ? myFid : '').padStart(4, '0'); return f === '0000' || f === '0001'; } // the two testing teams: Gotham test and commissioner tools only
 function lldDev() { return true; } // former beta features are now on for everyone;
 window.lldAdmin = lldAdmin; window.lldDev = lldDev; // row tuner sliders stay with the commissioner franchises
@@ -18347,18 +18347,20 @@ function lldRowBetaHtml() {
         + lab('Headshot size') + grp('r_hs', [['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']])
         + lab('Headshot shape') + grp('r_sh', [['round', 'Round'], ['sq', 'Square']])
         + lab('Positional color') + grp('r_pc', [['bar', 'Bar'], ['tint', 'Tint'], ['neutral', 'Neutral']])
+        + lab('Position button on lineup') + grp('r_mb', [['out', 'Outline'], ['fill', 'Filled']])
         + lab('Start / bench cue') + grp('r_bn', [['off', 'Normal'], ['div', 'Divider'], ['dim', 'Dim bench'], ['lbl', 'BENCH label']])
         + lab('Score emphasis (once a game starts)') + grp('r_em', [['pl', 'Plain'], ['gr', 'Green / red vs projection'], ['ar', 'With arrow']])
         + lab('Live game marker') + grp('r_lv', [['off', 'Off'], ['pulse', 'Pulse dot'], ['lbl', 'LIVE label']])
         ;
 }
 function lldRowApply() {
-    const b = document.body, m = { sz: 'r_sz', hs: 'r_hs', sh: 'r_sh', pc: 'r_pc', bn: 'r_bn', em: 'r_em', lv: 'r_lv' };
+    const b = document.body, m = { sz: 'r_sz', hs: 'r_hs', sh: 'r_sh', pc: 'r_pc', mb: 'r_mb', bn: 'r_bn', em: 'r_em', lv: 'r_lv' };
     Object.keys(m).forEach(a => b.setAttribute('data-r-' + a, lldBv(m[a])));
     b.classList.toggle('lld-wmoff', lldBv('wml') === 'off');
     if (!document.getElementById('lld-row-css')) {
         const PC = { qb: '#f472b6', rb: '#22c55e', wr: '#38bdf8', te: '#f5a524', k: '#a78bfa', pk: '#a78bfa', def: '#94a3b8', dst: '#94a3b8', dl: '#ef4444', de: '#ef4444', dt: '#ef4444', lb: '#f97316', db: '#14b8a6', cb: '#14b8a6', s: '#14b8a6' };
         const tint = Object.keys(PC).map(k => `body[data-r-pc="tint"] .player-row.pos-border-${k}{background-image:linear-gradient(90deg,color-mix(in srgb,${PC[k]} 24%,transparent),transparent 72%) !important}`).join('\n');
+        const mbf = Object.keys(PC).map(k => `body[data-r-mb="fill"] .player-row.pos-border-${k} .move-handle-btn{background:color-mix(in srgb,${PC[k]} 82%,#fff) !important;border-color:transparent !important;color:#0b1020 !important;border-radius:16px !important;font-weight:900 !important}`).join('\n');
         const c = document.createElement('style'); c.id = 'lld-row-css';
         c.textContent = `
 body:not(.lld-wml) .player-row.lld-tpl .lld-hs-tb,body.lld-wmoff .row-wm,body.lld-wmoff .lld-hs-tb,body.lld-wmoff .lld-pos-logo,body.lld-wmoff .lld-tl-logo{display:none !important}
@@ -18371,6 +18373,7 @@ html body[data-r-hs="lg"] .player-row .player-img-wrapper{width:64px !important;
 body[data-r-sh="sq"] .player-row .player-img-wrapper,body[data-r-sh="sq"] .player-row .player-circle{border-radius:9px !important}
 body[data-r-pc="neutral"] .player-row[class*="pos-border-"]{border-left-color:transparent !important}
 ${tint}
+${mbf}
 body[data-r-bn="div"] #slots-bench,body[data-r-bn="div"] .lld-pvb{border-top:2px dashed rgba(148,163,184,.45);margin-top:10px;padding-top:8px}
 body[data-r-bn="dim"] #slots-bench .player-row,body[data-r-bn="dim"] .lld-pvb .player-row{opacity:.55}
 body[data-r-bn="lbl"] #slots-bench::before,body[data-r-bn="lbl"] .lld-pvb::before{content:'BENCH';grid-column:1/-1;display:block;font-size:10px;font-weight:900;letter-spacing:.14em;color:var(--text-dim);padding:8px 4px 4px}
