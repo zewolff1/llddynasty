@@ -38,6 +38,7 @@ const LLD_TUNE = [
 ];
 // ===== League Rules saved by the commissioner (message10 on THIS league's MFL home page). Used only if it was saved for this very league. =====
 (function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}), href = location.href; if (window.LLD_SAVED_RULES) return; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); const raw = here && localStorage.getItem('lld_rules_cache_' + here); if (!raw) return; const r = JSON.parse(raw); if (!r || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })(); // the saved league rules from the last time this device read the board (see lldRulesSync)
 // ===== LLD CONFIG (per-league values come from window.LLD_CONFIG, set by loader.js) =====
 const LLD = Object.assign({
     leagueId: '',
@@ -28595,6 +28596,22 @@ function lldRbText(o) {
     L.push('The dashboard reads the code line below. Please do not edit or reply to this post.');
     return L.join('<br>') + '<br>';
 }
+// The web page cannot see message board posts when it loads, so each device keeps a copy of the saved rules, refreshed from the board every few minutes; when the saved rules changed it reloads once.
+async function lldRulesSync() {
+    try {
+        const lid0 = lldLid(); if (!lid0) return; const ck = 'lld_rules_cache_' + lid0, tk = 'lld_rules_chk_' + lid0;
+        if (Date.now() - (+localStorage.getItem(tk) || 0) < 5 * 60 * 1000) return;
+        const th = await lldRbThreads(); localStorage.setItem(tk, String(Date.now()));
+        let best = null;
+        for (const t of th) { const ps = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), l = ps[ps.length - 1]; if (l && (!best || l.ms > best.ms)) best = l; }
+        const obj = best ? lldRbDec(best.text) : null; if (!obj || (Object.keys(obj).length && String(obj.leagueId) !== String(lid0))) return; /* an empty post is a Reset */
+        const nu = Object.keys(obj).length > 1 ? JSON.stringify(obj) : '', old = localStorage.getItem(ck) || '';
+        if (nu === old) return;
+        if (nu) localStorage.setItem(ck, nu); else localStorage.removeItem(ck);
+        location.reload();
+    } catch (e) { }
+}
+setTimeout(lldRulesSync, 1800);
 async function lldLrWrite(msg) {
     const jm = /LLDRULES:([\s\S]*?)-->/.exec(msg || ''), obj = jm && jm[1] ? JSON.parse(jm[1]) : {}, tok = lldRbText(obj) + 'LLDRULES1:' + lldRbEnc(obj);
     let detail = '';
@@ -28613,7 +28630,7 @@ async function lldLrWrite(msg) {
             for (const t of th2) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
         }
         for (const t of []) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
-        if (found) { window.lldLrLast = ''; window.lldLrSavedJson = Object.keys(obj).length ? JSON.stringify(obj) : ''; return true; }
+        if (found) { window.lldLrLast = ''; window.lldLrSavedJson = Object.keys(obj).length ? JSON.stringify(obj) : ''; try { if (window.lldLrSavedJson) localStorage.setItem('lld_rules_cache_' + lldLid(), window.lldLrSavedJson); else localStorage.removeItem('lld_rules_cache_' + lldLid()); localStorage.setItem('lld_rules_chk_' + lldLid(), String(Date.now())); } catch (e) { } return true; }
         let raw = ''; try { const rr = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?TYPE=messageBoard&L=${lldLid()}&JSON=1`, { credentials: 'include', cache: 'no-store' }); raw = (await rr.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); } catch (e2) { raw = String(e2 && e2.message || e2); }
         detail += ' | league ' + lldLid() + ' | MFL import said: "' + String(txt).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) + '" | board now reads: "' + raw + '"';
         window.lldLrLast = detail + ', but the board does not show it back as the latest post from you (' + th2.length + ' rules thread' + (th2.length === 1 ? '' : 's') + ' found)';
