@@ -23062,6 +23062,9 @@ async function lldAucAvail() {
         const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p))); out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
     const info = {}, pl = [...need];
     for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); }
+    if (pl.some(p => !info[p])) { // some ids came back without a name: read the whole player list once instead
+        try { const d = await lldSxJson('players'); lldSxArr(d && d.players && d.players.player).forEach(p => { if (p && need.has(String(p.id)) && !info[p.id]) info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); } catch (e) { }
+    }
     Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '' })); });
     return out;
 }
