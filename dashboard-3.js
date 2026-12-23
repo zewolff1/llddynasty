@@ -28577,7 +28577,7 @@ function lldRbEnc(o) { return btoa(unescape(encodeURIComponent(JSON.stringify(o)
 function lldRbDec(t) { const m = /LLDRULES1:([A-Za-z0-9_\-]+)/.exec(String(t || '')); if (!m) return null; try { let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (e) { return null; } }
 function lldRbArr(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
 function lldRbTrusted() { return ['0000', '0001'].concat(((window.LLD && LLD.adminFids) || []).map(f => String(f).padStart(4, '0'))); }
-async function lldRbJson(extra) { let last = ''; for (let i = 0; i < 5; i++) { try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?${extra}&L=${lldLid()}&JSON=1`, { credentials: 'include', cache: 'no-store' }), t = await r.text(); try { return JSON.parse(t); } catch (e) { if (/^\s*(no|none|null)?\s*\.?\s*$/i.test(t) && /TYPE=messageBoard/.test(extra)) return {}; /* an empty message board comes back as a plain "No" */ last = 'MFL answered with something that is not data: ' + t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220); } } catch (e) { last = String(e && e.message || e); } await new Promise(r => setTimeout(r, 1200 * (i + 1))); } throw new Error(last); }
+async function lldRbJson(extra) { let last = ''; for (let i = 0; i < 5; i++) { try { const r = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?${extra}&L=${lldLid()}&JSON=1&_cb=${Date.now()}`, { credentials: 'include', cache: 'no-store' }), t = await r.text(); try { return JSON.parse(t); } catch (e) { if (/^\s*(no|none|null)?\s*\.?\s*$/i.test(t) && /TYPE=messageBoard/.test(extra)) return {}; /* an empty message board comes back as a plain "No" */ last = 'MFL answered with something that is not data: ' + t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220); } } catch (e) { last = String(e && e.message || e); } await new Promise(r => setTimeout(r, 1200 * (i + 1))); } throw new Error(last); }
 async function lldRbThreads() { const j = await lldRbJson('TYPE=messageBoard'), mb = j && (j.messageBoard || j.messageboard || j); return lldRbArr(mb && (mb.thread || mb.threads || mb.topic)).map(t => ({ id: t.id || t.threadId || t.thread || t.topic_id, subject: t.subject || t.title || t.topic || '' })).filter(t => t.id && t.subject === LLD_RB_SUBJ); }
 async function lldRbPosts(id) { const j = await lldRbJson('TYPE=messageBoardThread&THREAD=' + encodeURIComponent(id)), th = j && (j.messageBoardThread || j.thread || j.messageBoard || j); return lldRbArr(th && (th.post || th.posts || th.message)).map(p => ({ fid: String(p.franchise || p.franchise_id || p.author || p.poster || '').padStart(4, '0'), ms: Number(p.timestamp || p.postTime || p.time || 0), text: p.body || p.message || p.text || p.content || '' })); }
 function lldRbText(o) {
@@ -28604,12 +28604,16 @@ async function lldLrWrite(msg) {
         if (em) { window.lldLrLast = 'MFL refused the post: ' + em[1].trim().slice(0, 160); return false; }
         if (!res.ok) { window.lldLrLast = 'MFL answered HTTP ' + res.status; return false; }
         detail = 'posted (' + (th.length ? 'reply' : 'new thread') + ')';
-        await new Promise(r => setTimeout(r, 900));
-        const th2 = await lldRbThreads(); let found = false;
-        for (const t of th2) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
+        let th2 = [], found = false;
+        for (let tr = 0; tr < 6 && !found; tr++) { // MFL can take a few seconds to show a new post, so look again before giving up
+            await new Promise(r => setTimeout(r, tr ? 2500 : 900));
+            try { th2 = await lldRbThreads(); } catch (e3) { th2 = []; }
+            for (const t of th2) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
+        }
+        for (const t of []) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
         if (found) { window.lldLrLast = ''; window.lldLrSavedJson = Object.keys(obj).length ? JSON.stringify(obj) : ''; return true; }
         let raw = ''; try { const rr = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?TYPE=messageBoard&L=${lldLid()}&JSON=1`, { credentials: 'include', cache: 'no-store' }); raw = (await rr.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); } catch (e2) { raw = String(e2 && e2.message || e2); }
-        detail += ' | MFL import said: "' + String(txt).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) + '" | board now reads: "' + raw + '"';
+        detail += ' | league ' + lldLid() + ' | MFL import said: "' + String(txt).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) + '" | board now reads: "' + raw + '"';
         window.lldLrLast = detail + ', but the board does not show it back as the latest post from you (' + th2.length + ' rules thread' + (th2.length === 1 ? '' : 's') + ' found)';
         return false;
     } catch (e) { window.lldLrLast = (detail ? detail + '; ' : '') + String(e && e.message || e); return false; }
