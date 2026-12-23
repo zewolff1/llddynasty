@@ -28759,6 +28759,7 @@ function lldLsRender(keep) {
 }
 async function lldLsSave(patch) {
     const $m = $('#lls-msg').css('color', '#f59e0b').text('Saving...');
+    try { $m[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } // the message sits at the bottom of this block, so bring it into view
     try {
         const out = Object.assign({}, window.LLD_SAVED_RULES || {}, patch, { leagueId: String(lldLid()) });
         Object.keys(out).forEach(k => { if (out[k] === null || out[k] === undefined) delete out[k]; });
@@ -28786,8 +28787,9 @@ $(document).on('click', '#lls-save-slots', function () {
     lldLsSave({ slotLabels: Object.keys(m).length ? m : null });
 });
 $(document).on('click', '#lls-rm-lr', () => lldLsSave({ lineupRules: null }));
-$(document).on('click', '#lls-one', () => lldLsSave(lldLsOb({ nameStyle: 'single' })));
-$(document).on('click', '#lls-two', () => lldLsSave(lldLsOb({ nameStyle: 'two' })));
+function lldLsPick(two) { $('#lls-one, #lls-two').css({ background: 'rgba(255,255,255,0.05)', color: 'var(--text-dim)', borderColor: 'var(--card-border)' }); $(two ? '#lls-two' : '#lls-one').css({ background: '#22c55e', color: '#000', borderColor: 'transparent' }); lldLsSave(lldLsOb({ nameStyle: two ? 'two' : 'single' })); }
+$(document).on('click', '#lls-one', () => lldLsPick(false));
+$(document).on('click', '#lls-two', () => lldLsPick(true));
 $(document).on('click', '#lls-save-names', () => { lldLsSave(lldLsOb({ l1: $('#lls-l1').val().trim() || 'Location', l2: $('#lls-l2').val().trim() || 'Name', locs: (lldLpSt && lldLpSt.c || []).slice(0, 80), lp: lldLpOut() || {} })); });
 // Show the commissioner's names everywhere a plain position or flex label is drawn. Display only: MFL, scoring and lineup checks still use the real positions.
 function lldNameMap() {
