@@ -22996,7 +22996,7 @@ function lldAucRows(doc) {
 }
 function lldAucHtml() {
     const A = LLD_AUC, L = A.L || {}, e = lldRlEsc, fm = lldAucMoney;
-    const pc = p => '<span class="pos-text-' + String(p).toLowerCase().replace(/[^a-z]/g, '') + '">' + e(p) + '</span>'; // position colors match the rest of the site
+    const pk = p => { const u = String(p).toUpperCase(); return /DT|DE|DL/.test(u) ? 'dl' : /CB|DB|^S$|\+S$/.test(u) ? 'db' : u.toLowerCase().replace(/[^a-z]/g, ''); }, pc = p => '<span class="pos-text-' + pk(p) + '">' + e(p) + '</span>'; // position colors match the rest of the site
     const start = parseFloat(L.auctionStartAmount) || 0, spent = {}; A.sold.forEach(s => { spent[s.fid] = (spent[s.fid] || 0) + s.raw; });
     const fids = Object.keys(leagueFranchises || {}).filter(f => f !== '0000'), cnt = {}; A.sold.forEach(s => { cnt[s.fid] = (cnt[s.fid] || 0) + 1; });
     const mineSpent = spent[myFid] || 0, mineLeft = start ? start - mineSpent : null, rs = parseInt(L.rosterSize, 10) || 0;
@@ -23009,13 +23009,21 @@ function lldAucHtml() {
         try { // what this roster still needs: starting spots by position, roster spots left, and money per spot
             const mine = A.sold.filter(x => x.fid === myFid), have = {}; mine.forEach(x => { have[x.pos] = (have[x.pos] || 0) + 1; });
             const spots = rs ? Math.max(0, rs - mine.length) : null, ps = lldRlA(L.starters && L.starters.position);
-            const nr = ps.map(p => { const m = String(p.limit || '').match(/^(\d+)(?:-(\d+))?$/), lo = m ? +m[1] : 0, hi = m ? (m[2] != null ? +m[2] : lo) : 0, nm = String(p.name || ''), got = have[nm] || 0; return { nm, lo, hi, got }; }).filter(x => x.nm);
+            const nr = ps.map(p => { const m = String(p.limit || '').match(/^(\d+)(?:-(\d+))?$/), lo = m ? +m[1] : 0, hi = m ? (m[2] != null ? +m[2] : lo) : 0, nm = String(p.name || ''), got = nm.split(/[+|,\/]/).reduce((t, q) => t + (have[q.trim()] || 0), 0); return { nm, lo, hi, got }; }).filter(x => x.nm);
             const needRows = nr.map(x => { const ok = x.got >= x.lo, need = Math.max(0, x.lo - x.got); return row(pc(x.nm), `<span style="color:${ok ? '#22c55e' : '#f59e0b'};">${x.got} / ${x.lo}${x.hi > x.lo ? '+' : ''}</span>`, ok ? 'Starting spot filled' + (x.hi > x.lo ? ' · up to ' + x.hi + ' can start' : '') : 'Need ' + need + ' more'); }).join('');
             const sub = [spots != null ? spots + ' roster spot' + (spots === 1 ? '' : 's') + ' left' : '', (spots && mineLeft != null) ? fm(Math.max(0, mineLeft) / spots) + ' per spot' : ''].filter(Boolean).join(' · ');
             if (needRows) h += card(lab('Positions you need') + (sub ? '<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); margin:-2px 0 6px;">' + sub + '</div>' : '') + needRows + '<div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-top:8px;">Won so far / the least you must start. A + means more can start. Flex spots are filled from these positions.</div>');
         } catch (er) { console.warn('auction needs', er); }
         if (!A.open.length) h += card('<div style="text-align:center; color:var(--text-dim); padding:10px;">No players are up for bid right now.</div>');
         A.open.forEach((o, i) => { h += card(`<div style="display:flex; gap:12px; align-items:center;"><img src="https://www.mflscripts.com/playerImages_80x107/mfl_${o.pid}.png" onerror="this.style.display='none'" style="width:48px; height:64px; object-fit:cover; object-position:top; border-radius:8px;"><div style="flex:1; min-width:0;"><div style="font-size:calc(17px * var(--ts,1)); font-weight:900;">${e(o.name)}</div><div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${pc(o.pos)} · high bid ${e(fm(o.raw))} by ${e(leagueFranchises[o.fid] || o.fid)}${o.fid === myFid ? ' (you)' : ''}</div><div style="font-size:calc(13px * var(--ts,1)); font-weight:900; margin-top:4px; color:${o.urgent ? '#ef4444' : 'var(--accent-blue)'};">${e(o.left)}</div></div></div><button type="button" class="auc-bid" data-i="${i}" style="width:100%; margin-top:10px; padding:13px; border-radius:14px; border:none; background:var(--accent-blue); color:#06201d; font-weight:900;">Bid</button><div class="auc-form" data-i="${i}"></div>`); });
+        try { // free agents who can still be put up for auction, best first by position
+            const FA = A.fa, grps = ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB'], g = A.pg || 'QB';
+            if (!FA) h += card(lab('Available players') + '<div style="color:var(--text-dim); padding:6px 0;">Loading available players…</div>');
+            else {
+                const list = (FA[g] || []).map(x => `<div style="display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.06);"><img src="https://www.mflscripts.com/playerImages_80x107/mfl_${x.pid}.png" onerror="this.style.display='none'" style="width:36px; height:48px; object-fit:cover; object-position:top; border-radius:6px; flex:none;"><div style="flex:1; min-width:0;"><div style="font-size:calc(14px * var(--ts,1)); font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${e(x.name)}</div><div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${pc(g)} · ${e(x.team || 'FA')}</div></div><div style="font-weight:900; font-size:calc(12px * var(--ts,1)); color:var(--text-dim);">${g} #${x.rank}</div></div>`).join('') || '<div style="color:var(--text-dim); padding:8px 0;">No available players found.</div>';
+                h += card(lab('Available players') + `<div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:6px;">${grps.map(q => `<button type="button" class="auc-pg" data-g="${q}" style="flex:none; padding:7px 12px; border-radius:999px; border:1px solid ${q === g ? 'var(--accent-blue)' : 'var(--card-border)'}; background:${q === g ? 'rgba(0,205,184,.1)' : 'transparent'}; font-weight:800; font-size:calc(11px * var(--ts,1)); cursor:pointer;">${pc(q)}</button>`).join('')}</div>` + list + '<div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-top:8px;">Ranked by dynasty rank. Not on a roster, so any of them can be put up for auction.</div>');
+            }
+        } catch (er) { console.warn('auction available', er); }
         h += `<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); text-align:center;">To put a new player up for auction, use Players &gt; Free agents.</div>`;
     } else if (A.tab === 'teams') {
         const trow = f => { let lg = ''; try { lg = (typeof buildLogoWithTrophy === 'function') ? buildLogoWithTrophy(f, 34) : ''; } catch (er) { } const left = start ? fm(start - (spent[f] || 0)) : fm(spent[f] || 0) + ' spent', sub = (cnt[f] || 0) + (rs ? ' / ' + rs : '') + ' players won' + (start ? ' · spent ' + fm(spent[f] || 0) : ''); // same look as the standings rows: logo, team name style, stats on the right
@@ -23034,7 +23042,19 @@ async function lldAuctionRender(container) {
     const [a, b] = await Promise.all([g(43), g(44)]);
     LLD_AUC.open = a ? lldAucRows(a) : []; LLD_AUC.sold = b ? lldAucRows(b) : [];
     LLD_AUC.draw = () => container.html(lldAucHtml()); LLD_AUC.draw();
+    if (!LLD_AUC.fa) lldAucAvail().then(r => { LLD_AUC.fa = r || {}; LLD_AUC.draw && LLD_AUC.draw(); }).catch(() => { LLD_AUC.fa = {}; LLD_AUC.draw && LLD_AUC.draw(); });
 }
+async function lldAucAvail() {
+    const fa = await lldSxJson('freeAgents'), ids = new Set(), walk = o => { if (!o) return; if (Array.isArray(o)) { o.forEach(walk); return; } if (typeof o === 'object') { if (o.id && /^\d+$/.test(String(o.id)) && Object.keys(o).length <= 3) ids.add(String(o.id)); Object.values(o).forEach(walk); } };
+    walk(fa && fa.freeAgents);
+    const out = {}, need = new Set();
+    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { const m = await getDynRankMap(g); out[g] = [...ids].filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
+    const info = {}, pl = [...need];
+    for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '' }; }); }
+    Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '' })); });
+    return out;
+}
+$(document).on('click', '.auc-pg', function () { LLD_AUC.pg = this.dataset.g; LLD_AUC.draw && LLD_AUC.draw(); });
 $(document).on('click', '.auc-tab', function () { LLD_AUC.tab = this.dataset.t; LLD_AUC.draw && LLD_AUC.draw(); });
 $(document).on('click', '.auc-bid', function () {
     const i = +this.dataset.i, o = LLD_AUC.open[i], L = LLD_AUC.L || {}, u = o.unit || 1, inc = (parseFloat(L.bidIncrement || L.auctionBidIncrement || L.auctionIncrement) || (u === 1e6 ? 100000 : 1)) / u, next = Math.round(((o.num || 0) + inc) * 1000) / 1000, box = $(`.auc-form[data-i="${i}"]`);
