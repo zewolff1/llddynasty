@@ -23026,7 +23026,7 @@ function lldAucHtml() {
             const FA = A.fa, grps = ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB'], g = A.pg || 'QB';
             if (!FA) h += card(lab('Available players') + '<div style="color:var(--text-dim); padding:6px 0;">Loading available players…</div>');
             else {
-                const list = (FA[g] || []).map(x => `<div style="display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.06);"><img src="https://www.mflscripts.com/playerImages_80x107/mfl_${x.pid}.png" onerror="this.style.display='none'" style="width:36px; height:48px; object-fit:cover; object-position:top; border-radius:6px; flex:none;"><div style="flex:1; min-width:0;"><div style="font-size:calc(14px * var(--ts,1)); font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${e(x.name)}</div><div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${pc(g)} · ${e(x.team || 'FA')}</div></div><div style="font-weight:900; font-size:calc(12px * var(--ts,1)); color:var(--text-dim);">${g} #${x.rank}</div></div>`).join('') || '<div style="color:var(--text-dim); padding:8px 0;">No available players found.</div>';
+                const list = (FA[g] || []).map(x => { const nm = String(x.name || ''), sp = nm.split(' '), sn = sp.length > 1 ? sp[0].charAt(0) + '. ' + sp.slice(1).join(' ') : nm; try { return buildUniversalRow({ pid: String(x.pid), name: nm, shortName: sn, pos: x.pos || g, team: x.team || 'FA' }, { subText: 'Free Agent', subTextColor: 'var(--accent-blue)', rightContent: `<div style="font-weight:900; font-size:calc(12px * var(--ts,1)); color:var(--text-dim);">${g} #${x.rank}</div>`, rightSlotStyle: 'margin-left:auto; display:flex; align-items:center;' }); } catch (er) { return ''; } }).join('') || '<div style="color:var(--text-dim); padding:8px 0;">No available players found.</div>';
                 h += card(lab('Available players') + `<div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:6px;">${grps.map(q => `<button type="button" class="auc-pg" data-g="${q}" style="flex:none; padding:7px 12px; border-radius:999px; border:1px solid ${q === g ? 'var(--accent-blue)' : 'var(--card-border)'}; background:${q === g ? 'rgba(0,205,184,.1)' : 'transparent'}; font-weight:800; font-size:calc(11px * var(--ts,1)); cursor:pointer;">${pc(q)}</button>`).join('')}</div>` + list + '<div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-top:8px;">Ranked by dynasty rank. Not on a roster, so any of them can be put up for auction.</div>');
             }
         } catch (er) { console.warn('auction available', er); }
@@ -23047,7 +23047,7 @@ async function lldAuctionRender(container) {
     const g = async o => { try { const r = await fetch(`${MFL_ORIGIN}/${year}/options?L=${lid}&O=${o}`, { credentials: 'include', cache: 'no-store' }); return new DOMParser().parseFromString(await r.text(), 'text/html'); } catch (e) { return null; } };
     const [a, b] = await Promise.all([g(43), g(44)]);
     LLD_AUC.open = a ? lldAucRows(a) : []; LLD_AUC.sold = b ? lldAucRows(b) : [];
-    LLD_AUC.draw = () => container.html(lldAucHtml()); LLD_AUC.draw();
+    LLD_AUC.draw = () => { container.html(lldAucHtml()); try { window.lldNameRun && window.lldNameRun(); } catch (er) { } }; LLD_AUC.draw();
     if (!LLD_AUC.fa) lldAucAvail().then(r => { LLD_AUC.fa = r || {}; LLD_AUC.draw && LLD_AUC.draw(); }).catch(() => { LLD_AUC.fa = {}; LLD_AUC.draw && LLD_AUC.draw(); });
 }
 async function lldAucAvail() {
@@ -23058,7 +23058,7 @@ async function lldAucAvail() {
     const out = {}, need = new Set();
     for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { const m = await getDynRankMap(g); const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p))); out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
     const info = {}, pl = [...need];
-    for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '' }; }); }
+    for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); }
     Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '' })); });
     return out;
 }
@@ -28865,6 +28865,7 @@ function lldNameSwap(tx, m) {
         });
         try { window.lldNameCount = list.filter(n => n.__lldSl).length; } catch (e) { }
     }
+    window.lldNameRun = run;
     function sched() { clearTimeout(t); t = setTimeout(run, 150); }
     function start() { const C = window.LLD_CONFIG || {}; if (!C.slotLabels && !C.positionNames) return; try { new MutationObserver(sched).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) { } sched(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 500)); else setTimeout(start, 500);
