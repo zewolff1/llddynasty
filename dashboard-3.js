@@ -4256,9 +4256,24 @@ async function lldRlLoad() {
         const L = (lg && lg.league) || null; if (!L) return null;
         const labels = {}; lldRlA(al && al.allRules && al.allRules.rule).forEach(r => { const k = lldRlT(r.abbreviation) || lldRlT(r.event); if (k) labels[k] = lldRlT(r.description) || lldRlT(r.detailedDescription) || k; });
         const groups = lldRlA(ru && ru.rules && ru.rules.positionRules).map(g => ({ pos: lldRlT(g.positions).split('|').filter(Boolean), rules: lldRlA(g.rule).map(r => ({ ev: lldRlT(r.event), pts: lldRlT(r.points), rng: lldRlT(r.range) })) })).filter(g => g.rules.length);
-        return (LLD_RL.data = { L, labels, groups });
+        const D = (LLD_RL.data = { L, labels, groups }); if (!groups.length) setTimeout(() => { try { lldRlScoringRetry(D); } catch (e) { } }, 1500);
+        return D;
     })();
     const d = await LLD_RL.busy; LLD_RL.busy = null; return d;
+}
+// MFL often answers its rules feed with a plain "No" the first time for a new league: keep asking (slowly) in the background and swap the scoring card in when it arrives
+async function lldRlScoringRetry(D) {
+    if (D.retrying) return; D.retrying = true;
+    for (let t = 0; t < 4; t++) {
+        let ru = null; try { ru = await lldSxJsonNet('rules'); } catch (e) { }
+        const g = lldRlA(ru && ru.rules && ru.rules.positionRules).map(x => ({ pos: lldRlT(x.positions).split('|').filter(Boolean), rules: lldRlA(x.rule).map(r => ({ ev: lldRlT(r.event), pts: lldRlT(r.points), rng: lldRlT(r.range) })) })).filter(x => x.rules.length);
+        if (g.length) {
+            if (!Object.keys(D.labels).length) { try { const al = await lldSxJsonNet('allRules'); lldRlA(al && al.allRules && al.allRules.rule).forEach(r => { const k = lldRlT(r.abbreviation) || lldRlT(r.event); if (k) D.labels[k] = lldRlT(r.description) || lldRlT(r.detailedDescription) || k; }); } catch (e) { } }
+            D.groups = g; const html = lldRlCards(D).scoring, card = Array.from(document.querySelectorAll('.rl-live')).find(c => /^scoring/i.test((c.firstElementChild && c.firstElementChild.textContent || '').trim()));
+            if (card && html) card.outerHTML = html; return;
+        }
+        await new Promise(r => setTimeout(r, 4000));
+    }
 }
 function lldRlCard(title, body) { return `<div class="rl-live" style="background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:8px; padding:12px;"><div style="font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; margin-bottom:8px;">${lldRlEsc(title)}</div>${body}</div>`; }
 function lldRlRow(a, b, last) { return `<div style="display:flex; justify-content:space-between; gap:10px; padding:6px 0;${last ? '' : ' border-bottom:1px solid rgba(255,255,255,0.05);'}"><span style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${a}</span><span style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:#fff; text-align:right;">${b}</span></div>`; }
