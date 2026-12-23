@@ -23032,8 +23032,7 @@ function lldAucHtml() {
             const FA = A.fa, grps = ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB'], g = A.pg || 'QB';
             if (!FA) h += card(lab('Available players') + '<div style="color:var(--text-dim); padding:6px 0;">Loading available players…</div>');
             else {
-                const list = (FA[g] || []).map(x => { const nm = String(x.name || ''), sp = nm.split(' '), sn = sp.length > 1 ? sp[0].charAt(0) + '. ' + sp.slice(1).join(' ') : nm; try { return buildUniversalRow({ pid: String(x.pid), name: nm, shortName: sn, pos: x.pos || g, team: x.team || 'FA' }, { subText: 'Free Agent', subTextColor: 'var(--accent-blue)', rightContent: `<div style="font-weight:900; font-size:calc(12px * var(--ts,1)); color:var(--text-dim);">${g} #${x.rank}</div>`, rightSlotStyle: 'margin-left:auto; display:flex; align-items:center;' }); } catch (er) { return ''; } }).join('') || '<div style="color:var(--text-dim); padding:8px 0;">No available players found.</div>';
-                h += card(lab('Available players') + `<div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:6px;">${grps.map(q => `<button type="button" class="auc-pg" data-g="${q}" style="flex:none; padding:7px 12px; border-radius:999px; border:1px solid ${q === g ? 'var(--accent-blue)' : 'var(--card-border)'}; background:${q === g ? 'rgba(0,205,184,.1)' : 'transparent'}; font-weight:800; font-size:calc(11px * var(--ts,1)); cursor:pointer;">${pc(q)}</button>`).join('')}</div>` + list + '<div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-top:8px;">Ranked by dynasty rank. Not on a roster, so any of them can be put up for auction.</div>');
+                h += card(lab('Available players') + `<input id="auc-q" type="search" value="${e(A.q || '')}" placeholder="Search players" autocomplete="off" style="width:100%; box-sizing:border-box; padding:11px 12px; margin-bottom:8px; border-radius:12px; border:1px solid var(--card-border); background:rgba(255,255,255,.04); color:var(--text-main); font-size:16px;"><div style="display:flex; gap:6px; overflow-x:auto; margin-bottom:6px;">${grps.map(q => `<button type="button" class="auc-pg" data-g="${q}" style="flex:none; padding:7px 12px; border-radius:999px; border:1px solid ${q === g && !A.q ? 'var(--accent-blue)' : 'var(--card-border)'}; background:${q === g && !A.q ? 'rgba(0,205,184,.1)' : 'transparent'}; font-weight:800; font-size:calc(11px * var(--ts,1)); cursor:pointer;">${pc(q)}</button>`).join('')}</div><div id="auc-list" style="max-height:62vh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;">${lldAucListHtml()}</div><div style="font-size:calc(10px * var(--ts,1)); color:var(--text-dim); margin-top:8px;">Ranked by dynasty rank. Not on a roster, so any of them can be put up for auction.</div>`);
             }
         } catch (er) { console.warn('auction available', er); }
         h += `<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); text-align:center;">To put a new player up for auction, use Players &gt; Free agents.</div>`;
@@ -23062,19 +23061,35 @@ async function lldAucAvail() {
     // MFL's free agent list can come back empty before a draft, so every ranked player who is not on a roster counts as available
     const ros = new Set(); try { const rj = await lldSxJson('rosters'); lldSxArr(rj && rj.rosters && rj.rosters.franchise).forEach(f => lldSxArr(f && f.player).forEach(p => p && p.id && ros.add(String(p.id)))); } catch (e) { }
     const out = {}, need = new Set();
-    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { let m = await getDynRankMap(g); if (!Object.keys(m || {}).length && (g === 'DL' || g === 'DB')) { // leagues with split positions rank them as DT/DE and CB/S
+    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) {
+        let m = await getDynRankMap(g);
+        if (!Object.keys(m || {}).length && (g === 'DL' || g === 'DB')) { // leagues with split positions rank them as DT/DE and CB/S
             const subs = g === 'DL' ? ['DT', 'DE'] : ['CB', 'S'], parts = []; for (const q of subs) { try { parts.push(await getDynRankMap(q)); } catch (e) { } }
-            const all = []; parts.forEach(pm => Object.keys(pm || {}).forEach(id => all.push([id, pm[id]]))); all.sort((x, y) => x[1] - y[1]); m = {}; all.forEach((x, i) => { m[x[0]] = i + 1; }); }
-        const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p))); out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
-    const info = {}, pl = [...need];
-    for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); }
-    if (pl.some(p => !info[p])) { // some ids came back without a name: read the whole player list once instead
-        try { const d = await lldSxJson('players'); lldSxArr(d && d.players && d.players.player).forEach(p => { if (p && need.has(String(p.id)) && !info[p.id]) info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); } catch (e) { }
+            const all = []; parts.forEach(pm => Object.keys(pm || {}).forEach(id => all.push([id, pm[id]]))); all.sort((x, y) => x[1] - y[1]); m = {}; all.forEach((x, i) => { m[x[0]] = i + 1; });
+        }
+        const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p)));
+        out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 400).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid));
     }
-    Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '' })); });
+    const info = {};
+    try { const d = await lldSxJson('players'); lldSxArr(d && d.players && d.players.player).forEach(p => { if (p && need.has(String(p.id))) info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); } catch (e) { }
+    const pl = [...need].filter(p => !info[p]);
+    for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); }
+    Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '', pos: '' })); });
     return out;
 }
-$(document).on('click', '.auc-pg', function () { LLD_AUC.pg = this.dataset.g; LLD_AUC.draw && LLD_AUC.draw(); });
+// the scrolling list of available players: one position, or every position while searching
+function lldAucListHtml() {
+    const A = LLD_AUC, FA = A.fa || {}, g = A.pg || 'QB', q = String(A.q || '').trim().toLowerCase(), e = lldRlEsc;
+    let rows = []; if (q) { Object.keys(FA).forEach(k => (FA[k] || []).forEach(x => { if ((x.name || '').toLowerCase().indexOf(q) >= 0 || (x.team || '').toLowerCase() === q) rows.push(Object.assign({ g: k }, x)); })); rows.sort((a, b) => a.rank - b.rank); }
+    else rows = (FA[g] || []).map(x => Object.assign({ g }, x));
+    const total = rows.length, shown = rows.slice(0, A.n || 40);
+    const html = shown.map(x => { const nm = String(x.name || ''), sp = nm.split(' '), sn = sp.length > 1 ? sp[0].charAt(0) + '. ' + sp.slice(1).join(' ') : nm; try { return buildUniversalRow({ pid: String(x.pid), name: nm, shortName: sn, pos: x.pos || x.g, team: x.team || 'FA' }, { subText: 'Free Agent', subTextColor: 'var(--accent-blue)', rightContent: `<div style="font-weight:900; font-size:calc(12px * var(--ts,1)); color:var(--text-dim);">${x.g} #${x.rank}</div>`, rightSlotStyle: 'margin-left:auto; display:flex; align-items:center;' }); } catch (er) { return ''; } }).join('');
+    return (html || '<div style="color:var(--text-dim); padding:12px 0;">No players found.</div>') + (total > shown.length ? `<div style="text-align:center; color:var(--text-dim); font-size:calc(11px * var(--ts,1)); padding:10px;">Showing ${shown.length} of ${total} · keep scrolling</div>` : (total ? `<div style="text-align:center; color:var(--text-dim); font-size:calc(11px * var(--ts,1)); padding:10px;">${total} available</div>` : ''));
+}
+function lldAucListRefresh(reset) { const box = document.getElementById('auc-list'); if (!box) return; if (reset) { LLD_AUC.n = 40; box.scrollTop = 0; } box.innerHTML = lldAucListHtml(); try { window.lldNameRun && window.lldNameRun(); } catch (er) { } }
+$(document).on('input', '#auc-q', function () { LLD_AUC.q = this.value; lldAucListRefresh(true); });
+document.addEventListener('scroll', function (ev) { const t = ev.target; if (!t || t.id !== 'auc-list') return; if (t.scrollTop + t.clientHeight > t.scrollHeight - 200 && (LLD_AUC.n || 40) < 400) { LLD_AUC.n = (LLD_AUC.n || 40) + 40; const top = t.scrollTop; lldAucListRefresh(false); t.scrollTop = top; } }, true);
+$(document).on('click', '.auc-pg', function () { LLD_AUC.pg = this.dataset.g; LLD_AUC.q = ''; LLD_AUC.n = 40; LLD_AUC.draw && LLD_AUC.draw(); });
 $(document).on('click', '.auc-tab', function () { LLD_AUC.tab = this.dataset.t; LLD_AUC.draw && LLD_AUC.draw(); });
 $(document).on('click', '.auc-bid', function () {
     const i = +this.dataset.i, o = LLD_AUC.open[i], L = LLD_AUC.L || {}, u = o.unit || 1, inc = (parseFloat(L.bidIncrement || L.auctionBidIncrement || L.auctionIncrement) || (u === 1e6 ? 100000 : 1)) / u, next = Math.round(((o.num || 0) + inc) * 1000) / 1000, box = $(`.auc-form[data-i="${i}"]`);
