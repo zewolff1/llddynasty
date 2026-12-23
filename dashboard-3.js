@@ -4310,7 +4310,16 @@ async function lldRulesLive() {
         ['roster size', 'starting lineup', 'offense scoring', 'idp scoring', 'league format', 'playoffs'].forEach(k => { if (by[k] && (C.scoring || (k !== 'offense scoring' && k !== 'idp scoring'))) { if (k === 'starting lineup' && !C.lineup) return; if ((k === 'league format' || k === 'playoffs') && !C.format) return; by[k].remove(); } });
     }
 }
-new MutationObserver(() => { try { lldRulesLive(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
+// The Contracts rules text was written for LLD Dynasty. In another league, the re-sign formula does not apply (years and guarantee set the contract value used to compare offers, not the salary) and the rookie contract text is LLD's own, so swap one and drop the other.
+function lldRulesContractsFix() {
+    if (String(lldLid()) === '63085') return;
+    const leaf = t => Array.from(document.querySelectorAll('#contract-rules-basics div')).find(d => d.children.length === 0 && d.textContent.trim().toLowerCase() === t);
+    const card = h => { let c = h; while (c && c.parentElement && !((c.getAttribute('style') || '').includes('border-radius:8px'))) c = c.parentElement; return c; };
+    const rf = leaf('re-sign formula'), rk = leaf('rookie contracts');
+    if (rf) { const c = card(rf); if (c && !c.dataset.lldFix) { c.dataset.lldFix = '1'; const row = (a, b, col) => `<div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.05);"><span style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">${a}</span><span style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:${col};">${b}</span></div>`; c.innerHTML = `<div style="font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; margin-bottom:6px;">How offers win</div><div style="font-size:calc(12px * var(--ts,1)); color:#fff; line-height:1.6; margin-bottom:10px;">Salary is what counts against your cap each year. Years and guarantee do not change the salary. They change the contract value, a score used to compare offers. The offer with the highest contract value wins.</div><div style="display:flex; flex-direction:column; gap:4px;">${row('More years than 3', '↑ Higher value', '#22c55e')}${row('Fewer years than 3', '↓ Lower value', '#ef4444')}${row('Higher guarantee than 50%', '↑ Higher value', '#22c55e')}${row('Lower guarantee than 50%', '↓ Lower value', '#ef4444')}</div>`; } }
+    if (rk) { const c = card(rk); if (c) c.remove(); }
+}
+new MutationObserver(() => { try { lldRulesLive(); lldRulesContractsFix(); } catch (e) { } }).observe(document.body, { childList: true, subtree: true });
 function loadRulesContent() {
     const container = $('#rules-content-container');
     if (lldGthOn()) { container.html(lldGthRulesHtml()); lldGthTutInit(); lldGthLanesInit(); return; }
