@@ -4244,12 +4244,13 @@ const LLD_RL = { data: null, busy: null };
 function lldRlT(x) { return x && typeof x === 'object' ? (x.$t != null ? String(x.$t) : '') : (x == null ? '' : String(x)); }
 function lldRlA(x) { return x == null ? [] : (Array.isArray(x) ? x : [x]); }
 function lldRlEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function lldRlQuick(url) { try { const r = await fetch(url, { credentials: 'include', cache: 'no-store' }); const j = JSON.parse(await r.text()); return j && !j.error ? j : null; } catch (e) { return null; } }
 async function lldRlLoad() {
     if (LLD_RL.data) return LLD_RL.data;
     if (LLD_RL.busy) return LLD_RL.busy;
     const u = t => `${MFL_ORIGIN}/${lldYr()}/export?TYPE=${t}&L=${lldLid()}&JSON=1`;
     LLD_RL.busy = (async () => {
-        const [lg, ru, al] = await Promise.all([lldTickJson(u('league')).catch(() => null), lldTickJson(u('rules')).catch(() => null), lldTickJson(u('allRules')).catch(() => null)]);
+        const [lg, ru, al] = await Promise.all([lldTickJson(u('league')).catch(() => null), lldRlQuick(u('rules')), lldRlQuick(u('allRules'))]); // rules and allRules answer a plain "No" for a new league: one try each, so the page does not wait on retries
         const L = (lg && lg.league) || null; if (!L) return null;
         const labels = {}; lldRlA(al && al.allRules && al.allRules.rule).forEach(r => { const k = lldRlT(r.abbreviation) || lldRlT(r.event); if (k) labels[k] = lldRlT(r.description) || lldRlT(r.detailedDescription) || k; });
         const groups = lldRlA(ru && ru.rules && ru.rules.positionRules).map(g => ({ pos: lldRlT(g.positions).split('|').filter(Boolean), rules: lldRlA(g.rule).map(r => ({ ev: lldRlT(r.event), pts: lldRlT(r.points), rng: lldRlT(r.range) })) })).filter(g => g.rules.length);
