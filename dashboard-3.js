@@ -23056,7 +23056,10 @@ async function lldAucAvail() {
     // MFL's free agent list can come back empty before a draft, so every ranked player who is not on a roster counts as available
     const ros = new Set(); try { const rj = await lldSxJson('rosters'); lldSxArr(rj && rj.rosters && rj.rosters.franchise).forEach(f => lldSxArr(f && f.player).forEach(p => p && p.id && ros.add(String(p.id)))); } catch (e) { }
     const out = {}, need = new Set();
-    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { const m = await getDynRankMap(g); const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p))); out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
+    for (const g of ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB']) { let m = await getDynRankMap(g); if (!Object.keys(m || {}).length && (g === 'DL' || g === 'DB')) { // leagues with split positions rank them as DT/DE and CB/S
+            const subs = g === 'DL' ? ['DT', 'DE'] : ['CB', 'S'], parts = []; for (const q of subs) { try { parts.push(await getDynRankMap(q)); } catch (e) { } }
+            const all = []; parts.forEach(pm => Object.keys(pm || {}).forEach(id => all.push([id, pm[id]]))); all.sort((x, y) => x[1] - y[1]); m = {}; all.forEach((x, i) => { m[x[0]] = i + 1; }); }
+        const pool = ids.size ? [...ids] : Object.keys(m).filter(p => !ros.has(String(p))); out[g] = pool.filter(p => m[p]).sort((a, b) => m[a] - m[b]).slice(0, 10).map(p => ({ pid: p, rank: m[p] })); out[g].forEach(x => need.add(x.pid)); }
     const info = {}, pl = [...need];
     for (let i = 0; i < pl.length; i += 60) { const d = await lldSxJson('players', '&PLAYERS=' + pl.slice(i, i + 60).join(',')); lldSxArr(d && d.players && d.players.player).forEach(p => { info[p.id] = { name: lldSxName(p.name), team: p.team || '', pos: p.position || '' }; }); }
     Object.keys(out).forEach(g => { out[g] = out[g].map(x => Object.assign(x, info[x.pid] || { name: 'Player ' + x.pid, team: '' })); });
