@@ -26429,7 +26429,8 @@ function lldDraftTabName(nm) {
 }
 async function lldDraftTabApply() {
     try {
-        const c = String((window.LLD_CONFIG && window.LLD_CONFIG.draftName) || LLD.draftName || '').trim();
+        let c = ''; try { c = String(lldGet('lld_draftname_' + lldLid(), '') || '').trim(); } catch (e) { } // set on this device when MFL would not keep the saved rules
+        c = c || String((window.LLD_CONFIG && window.LLD_CONFIG.draftName) || LLD.draftName || '').trim();
         if (c) return lldDraftTabName(c);
         lldDraftTabName(await lldAucDetect() ? 'Auction' : '');
     } catch (e) { }
@@ -28634,7 +28635,8 @@ $(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async funct
         const tabs = LLD_LR_TABS.map(t => t[0]).filter(id => $(`#tab-lgrules .lr-tab[data-k="${id}"]`).is(':checked'));
         const out = { leagueId: String(lldLid()), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, draftName: ($('#lr-draftname').val() || null), leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
         const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
-        lldLrDone(ok, ok ? 'Saved for this league. Reloading...' : 'MFL did not keep the change. Make sure you are signed in as the commissioner (Switch to Commish), then try again.');
+        try { const dk = 'lld_draftname_' + lldLid(); lldSet(dk, ok ? '' : (out.draftName || '')); if (!ok && out.draftName) { window._lldDnLocal = true; lldDraftTabApply(); } } catch (e) { }
+        lldLrDone(ok, ok ? 'Saved for this league. Reloading...' : (window._lldDnLocal ? 'The tab name is changed on this device only. ' : '') + 'MFL did not keep the change. Make sure you are signed in as the commissioner (Switch to Commish), then try again.');
     } catch (e) { lldLrDone(false, 'Could not save: ' + (e && e.message || e)); }
     btn.prop('disabled', false).text('Save to this league');
 });
