@@ -387,7 +387,6 @@ function slides(){
     var nxt=PR===maxBR?esc(champName()):(PR===maxBR-1?'the semifinals':'Round '+PR);
     var pl=function(id){var x=PLN&&PLN[id];return x?x.n:'Player'},pp2=function(id){var x=PLN&&PLN[id];return x?x.p:''};
     var rec1=[];
-    rec1.push('<div class="sl bg3 tight"><div class="k">'+prn+' · Week '+pw+'</div><div class="h">The results</div><div class="mid" style="justify-content:space-evenly;gap:0">'+G.map(function(g){return '<div class="row tp" data-act="gset" data-g="'+G.indexOf(g)+'" style="display:block;padding:10px 12px;cursor:pointer">'+one(g.m.w,true,g.wp)+one(g.m.l,false,g.lp)+'<div style="font-size:11px;color:#f5b524;font-weight:800;margin-top:2px">Won by '+f1(g.wp-g.lp)+' · tap for the full recap ›</div></div>'}).join('')+(byeT.length?'<div class="s" style="text-align:center">'+byeT.map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' had a bye.</div>':'')+'</div><div class="s" style="text-align:center">'+(hiT?'Top score: '+esc(teamOf(ownOf(hiT.r)).name)+' '+f1(hiT.p)+'. ':'')+(closest&&G.length>1?'Closest game: '+f1(closest.wp-closest.lp)+'. ':'')+'Next up: '+nxt+'.</div></div>');
     G.forEach(function(g,gi){
       var all=g.a.S.map(function(x){return {id:x.id,pts:x.pts,rid:g.m.w}}).concat(g.b.S.map(function(x){return {id:x.id,pts:x.pts,rid:g.m.l}})),mvp=top(all),ta=top(g.a.S),tb=top(g.b.S),bu=low(all),bn=top(g.a.B.map(function(x){x.rid=g.m.w;return x}).concat(g.b.B.map(function(x){x.rid=g.m.l;return x})));
       var tn=function(rid){return esc(teamOf(ownOf(rid)).name)};
@@ -396,6 +395,10 @@ function slides(){
         +(mvp?'<div class="row" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-color:rgba(245,181,36,.5)">'+pimg(mvp.id,52)+'<div style="flex:1;min-width:0"><small style="display:block;font-size:10px;font-weight:900;letter-spacing:1.6px;color:#f5b524">MATCHUP MVP</small><b style="font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(pl(mvp.id))+'</b><small style="color:#a9b3d1;font-weight:700">'+esc(pp2(mvp.id))+' · for '+tn(mvp.rid)+'</small></div><b style="font-size:22px;font-variant-numeric:tabular-nums">'+f1(mvp.pts)+'</b></div>':'')
         +'<div style="padding:0 4px">'
         +line('Margin','Won by '+f1(g.wp-g.lp),(closest===g&&G.length>1?'Closest game of the round':''))
+        +(function(){var wo=ownOf(g.m.w),lo=ownOf(g.m.l),ap=allPlay(wo,lo),ws=CUR.seed[g.m.w],ls=CUR.seed[g.m.l],od=seedOdds(),key=PR===maxBR?'fi':(PR===maxBR-1?'sm':null),lab2=PR===maxBR?'reached the final':'reached the semis',h='';
+          if(ap&&ap.n)h+=line('All-play this season',tn(g.m.w)+' outscored '+tn(g.m.l)+' in '+ap.w+' of '+ap.n+' weeks',ap.w*2>ap.n?'The result matched the season: the better scoring team won':(ap.w*2===ap.n?'A coin flip on the season':'An upset by all-play: '+tn(g.m.l)+' scored more in '+(ap.n-ap.w)+' of '+ap.n+' weeks'));
+          if(key&&od[ws-1]&&od[ls-1]&&od[ws-1].n&&od[ls-1].n)h+=line('Seed history','#'+ws+' seeds '+lab2+' '+od[ws-1][key]+'% of the time',(ws===ls?'':'#'+ls+' seeds: '+od[ls-1][key]+'% · ')+(ws>ls?'An upset by seed':(ws<ls?'The higher seed advanced, as usual':'Same seed')));
+          return h})()
         +(ta?line('Top starter · '+tn(g.m.w),esc(pl(ta.id)),f1(ta.pts)+' pts'):'')
         +(tb?line('Top starter · '+tn(g.m.l),esc(pl(tb.id)),f1(tb.pts)+' pts'):'')
         +(bu?line('Biggest dud',esc(pl(bu.id)),f1(bu.pts)+' pts · '+tn(bu.rid)):'')
