@@ -506,8 +506,34 @@ async function lldTkLoad(ids) {
     }
     return ok;
 }
+// Before a league's draft (teamView "placeholder"): the ticker shows the draft order, then the draft date; with neither set yet it is hidden
+async function lldPreDraftTicker() {
+    const tk = () => document.getElementById('lld-ticker'), hide = v => { const e = tk(); if (e) e.style.display = v ? 'none' : ''; };
+    hide(true);
+    try {
+        const yr = (window.LLD_YEAR ? String(window.LLD_YEAR) : (location.href.match(/\/(\d{4})\//) || [])[1]) || new Date().getFullYear(), arr = v => (Array.isArray(v) ? v : (v ? [v] : []));
+        const dj = (await lldTickJson(`${MFL_ORIGIN}/${yr}/export?TYPE=draftResults&L=${lid}&JSON=1`)) || {};
+        const units = arr(dj.draftResults && dj.draftResults.draftUnit), picks = units.reduce((a, u) => a.concat(arr(u.draftPick)), []);
+        if (picks.some(p => p && p.player)) { hide(false); return false; } // the draft has started: the normal ticker
+        const start = units.map(u => +u.startTime || 0).filter(Boolean).sort((a, b) => a - b)[0] || 0;
+        const first = picks.filter(p => p && p.franchise && (+p.round === 1 || p.round === '01'));
+        const secs = [];
+        if (first.length) {
+            const lj = (await lldTickJson(`${MFL_ORIGIN}/${yr}/export?TYPE=league&L=${lid}&JSON=1`)) || {}, nm = {};
+            arr(lj.league && lj.league.franchises && lj.league.franchises.franchise).forEach(f => { nm[String(f.id).padStart(4, '0')] = f.name; });
+            first.sort((a, b) => (+a.pick || 0) - (+b.pick || 0));
+            secs.push({ name: 'DRAFT ORDER', items: first.map((p, k) => `${k + 1}. [[T:${String(p.franchise).padStart(4, '0')}|${String(nm[String(p.franchise).padStart(4, '0')] || 'Team ' + p.franchise).toUpperCase()}]]`) });
+        }
+        if (start) secs.push({ name: 'DRAFT DATE', items: ['DRAFT: ' + new Date(start * 1000).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).toUpperCase()] });
+        if (!secs.length) return true; // nothing set yet: the ticker stays hidden
+        hide(false);
+        lldSetTicker(secs.reduce((a, x) => a.concat(x.items), []), secs);
+        return true;
+    } catch (e) { hide(false); return false; }
+}
 async function lldFillTicker(staticItems, attempt) {
     attempt = attempt || 0;
+    if (!attempt && LLD.teamView === 'placeholder' && await lldPreDraftTicker()) return;
     if (!attempt) { if (window._lldTickBusy && Date.now() - window._lldTickBusy < 20000) { lldTkRender(); return; } window._lldTickBusy = Date.now(); }
     let cached = null; try { cached = JSON.parse(lldGet('lld_tick_sec', 'null')); } catch (e) { }
     if (!window._lldTickData && cached && cached.d) window._lldTickData = cached.d;
@@ -22926,7 +22952,7 @@ async function lldAucDetect() {
     try {
         const r = await lldTickJson(`${MFL_ORIGIN}/${year}/export?TYPE=league&L=${lid}&JSON=1`); const L = r && r.league; LLD_AUC.L = L || {};
         const kinds = lldAucKeys(L).map(k => k + '=' + L[k]).join(' ');
-        LLD_AUC.loose = /auction(Start|Kind|Type)/i.test(kinds); LLD_AUC.on = /draftKind=auction|draft_?type=auction/i.test(kinds) || /auction/i.test(String(L.draftKind || L.draftType || '')) || (window.LLD_CONFIG && window.LLD_CONFIG.draftMode === 'auction') || lldGet('lld_auc', '') === '1';
+        LLD_AUC.loose = /auction(Start|Kind|Type)/i.test(kinds); LLD_AUC.on = /draftKind=auction|draft_?type=auction/i.test(kinds) || /auction/i.test(String(L.draftKind || L.draftType || '')) || /^(email|live)$/i.test(String(L.auction_kind || '')) || /auction/i.test(String(L.loadRosters || '')) || parseFloat(L.auctionStartAmount) > 0 || (window.LLD_CONFIG && window.LLD_CONFIG.draftMode === 'auction') || lldGet('lld_auc', '') === '1';
     } catch (e) { LLD_AUC.on = false; }
     return LLD_AUC.on;
 }
