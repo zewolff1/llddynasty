@@ -37,7 +37,7 @@ const LLD_TUNE = [
     ['Right side numbers', [['pjn', 'Projection number', 9, 26, 13, 'px'], ['pjl', 'PROJ label', 6, 20, 8, 'px'], ['rkr', 'Rank (LB#18)', 6, 20, 9, 'px'], ['rka', 'Average (8.0 AVG)', 6, 20, 9, 'px']]]
 ];
 // ===== League Rules saved by the commissioner (message10 on THIS league's MFL home page). Used only if it was saved for this very league. =====
-(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
 // ===== LLD CONFIG (per-league values come from window.LLD_CONFIG, set by loader.js) =====
 const LLD = Object.assign({
     leagueId: '',
@@ -26416,6 +26416,23 @@ async function loadLeagueTeams() {
         }).join('') + '</div>');
     } catch (e) { box.html('<div style="text-align:center; padding:40px; color:var(--text-dim);">Could not load teams.</div>'); }
 }
+// Name on the Draft tab: the commissioner can pick Draft, Auction, Free Agency or Salary Cap Draft (League rules); with no pick it says Auction when the league is an auction.
+function lldDraftTabName(nm) {
+    if (!nm) return;
+    $('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf('tab-draft') >= 0; }).each(function () {
+        const el = this, w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, done = false;
+        while ((n = w.nextNode())) { const t = n.nodeValue.trim(); if (t && /^(draft|auction|free agency|salary cap draft)$/i.test(t)) { if (t !== nm) n.nodeValue = n.nodeValue.replace(t, nm); done = true; break; } }
+        if (!done && !el.querySelector('*') && /^\s*(draft|auction|free agency|salary cap draft)\s*$/i.test(el.textContent)) el.textContent = nm;
+    });
+}
+async function lldDraftTabApply() {
+    try {
+        const c = String((window.LLD_CONFIG && window.LLD_CONFIG.draftName) || LLD.draftName || '').trim();
+        if (c) return lldDraftTabName(c);
+        lldDraftTabName(await lldAucDetect() ? 'Auction' : '');
+    } catch (e) { }
+}
+[600, 2000, 5000].forEach(t => setTimeout(lldDraftTabApply, t));
 // mainTabs: list the main tabs a league should show, in order, e.g. ["tab-draft","tab-league","tab-rules"] (a league before its draft). Leave it out to show every tab.
 if (Array.isArray(LLD.mainTabs) && LLD.mainTabs.length) { try { const bar = $('.league-tabs'), want = LLD.mainTabs.map(String); bar.find('.tab-btn').each(function () { const m = ($(this).attr('onclick') || '').match(/'(tab-[a-z-]+)'/); if (m && want.indexOf(m[1]) < 0) $(this).hide(); }); want.forEach(id => { const bt = bar.find('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf("'" + id + "'") >= 0; }); if (bt.length) bar.append(bt); }); const first = bar.find('.tab-btn').filter(function () { return ($(this).attr('onclick') || '').indexOf("'" + want[0] + "'") >= 0; }); if (first.length) setTimeout(() => first[0].click(), 0); } catch (e) { console.warn('mainTabs', e); } }
 const lldPel = true; // faster loading is on for everyone
@@ -28539,6 +28556,8 @@ function lldLrRender() {
         ${row('Cap ($ millions, 0 = no cap shown)', lldLrStep('cap', Math.round(+(LLD.salaryCap || 0)) === 200 && !(window.LLD_SAVED_RULES || {}).salaryCap && !(window.LLD_CONFIG || {}).salaryCap ? 0 : +(LLD.salaryCap || 0), 0, 5000, 5))}
         ${head('Tabs')}
         ${LLD_LR_TABS.map(t => chk('lr-tab', t[0], tabsOn.indexOf(t[0]) >= 0, t[1])).join('')}
+        ${head('Name of the Draft tab')}
+        <select id="lr-draftname" style="width:100%; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:9px 10px; color:#fff; font-weight:800;">${[['', 'Automatic (Auction if this league is an auction, otherwise Draft)'], ['Draft', 'Draft'], ['Auction', 'Auction'], ['Free Agency', 'Free Agency'], ['Salary Cap Draft', 'Salary Cap Draft']].map(o => `<option value="${o[0]}" ${((window.LLD_CONFIG && LLD_CONFIG.draftName) || '') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
         ${head('Before the draft')}
         ${chk('lr-flag', 'leagueView', LLD.leagueView === 'teams', 'League tab shows only the list of teams')}<br>${chk('lr-flag', 'teamView', LLD.teamView === 'placeholder', 'Team tab shows an empty roster')}
         ${head('First-login setup for new owners')}
@@ -28605,7 +28624,7 @@ $(document).off('click.lrs', '#lr-save').on('click.lrs', '#lr-save', async funct
         const og = R.groups.OFFENSE_MAX || { pos: ['QB', 'RB', 'WR', 'TE'] }, ig = R.groups.IDP_MAX || { pos: ['DE', 'DT', 'LB', 'CB', 'S'] }; og.max = lldLrVal('off_max'); ig.max = lldLrVal('idp_max'); R.groups.OFFENSE_MAX = og; R.groups.IDP_MAX = ig;
         R.groups.FLEX = $('#tab-lgrules .lr-fx:checked').map(function () { return $(this).data('k'); }).get(); R.groups.SFLEX = $('#tab-lgrules .lr-sf:checked').map(function () { return $(this).data('k'); }).get();
         const tabs = LLD_LR_TABS.map(t => t[0]).filter(id => $(`#tab-lgrules .lr-tab[data-k="${id}"]`).is(':checked'));
-        const out = { leagueId: String(lldLid()), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
+        const out = { leagueId: String(lldLid()), lineupRules: R, mainTabs: tabs.length && tabs.length < LLD_LR_TABS.length ? tabs : null, draftName: ($('#lr-draftname').val() || null), leagueView: $('#tab-lgrules .lr-flag[data-k="leagueView"]').is(':checked') ? 'teams' : null, teamView: $('#tab-lgrules .lr-flag[data-k="teamView"]').is(':checked') ? 'placeholder' : null, salaryCap: lldLrVal('cap') || null, onboarding: $('#tab-lgrules .lr-ob[data-k="on"]').is(':checked') ? { on: true, steps: ['name', 'logo', 'stadium'].filter(k => $(`#tab-lgrules .lr-obs[data-k="${k}"]`).is(':checked')), nameStyle: $('#tab-lgrules .lr-ob[data-k="two"]').is(':checked') ? 'two' : 'single', l1: ($('#lr-ob-l1').val() || 'Location').trim().slice(0, 20), l2: ($('#lr-ob-l2').val() || 'Nickname').trim().slice(0, 20) } : null, savedAt: new Date().toISOString().slice(0, 10) };
         const ok = await lldLrWrite('<!--LLDRULES:' + JSON.stringify(out).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '-->');
         lldLrDone(ok, ok ? 'Saved for this league. Reloading...' : 'MFL did not keep the change. Make sure you are signed in as the commissioner (Switch to Commish), then try again.');
     } catch (e) { lldLrDone(false, 'Could not save: ' + (e && e.message || e)); }
