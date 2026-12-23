@@ -28607,6 +28607,8 @@ async function lldLrWrite(msg) {
         const th2 = await lldRbThreads(); let found = false;
         for (const t of th2) { const posts = (await lldRbPosts(t.id)).filter(p => lldRbTrusted().indexOf(p.fid) >= 0).sort((a, b) => a.ms - b.ms), last = posts[posts.length - 1]; if (last && JSON.stringify(lldRbDec(last.text)) === JSON.stringify(obj)) found = true; }
         if (found) { window.lldLrLast = ''; window.lldLrSavedJson = Object.keys(obj).length ? JSON.stringify(obj) : ''; return true; }
+        let raw = ''; try { const rr = await fetch(`${MFL_ORIGIN}/${lldYr()}/export?TYPE=messageBoard&L=${lldLid()}&JSON=1`, { credentials: 'include', cache: 'no-store' }); raw = (await rr.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160); } catch (e2) { raw = String(e2 && e2.message || e2); }
+        detail += ' | MFL import said: "' + String(txt).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) + '" | board now reads: "' + raw + '"';
         window.lldLrLast = detail + ', but the board does not show it back as the latest post from you (' + th2.length + ' rules thread' + (th2.length === 1 ? '' : 's') + ' found)';
         return false;
     } catch (e) { window.lldLrLast = (detail ? detail + '; ' : '') + String(e && e.message || e); return false; }
