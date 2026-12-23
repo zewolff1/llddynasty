@@ -370,13 +370,38 @@ function slides(){
   if(pairs.length){var wc=function(p){var q=Math.max(5,Math.min(95,Math.round(winChance(p[0].o,p[1].o)*100)));return q};
     s.push('<div class="sl bg4"><div class="k">'+rlabel+'</div><div class="h">The matchups</div><div class="mid" style="justify-content:space-evenly;gap:0">'+pairs.map(function(p,gi){var q=wc(p);return '<div class="row tp" data-act="game" data-gi="'+gi+'" style="cursor:pointer;display:block;padding:12px 12px"><div style="display:flex;justify-content:space-between;font-size:10px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;color:#a9b3d1;margin-bottom:8px"><span>Game '+(gi+1)+'</span><span style="color:#f5b524">Tap to preview ›</span></div>'+[[p[0],q],[p[1],100-q]].map(function(x){var t=x[0];return '<div style="display:flex;align-items:center;gap:10px;padding:4px 0">'+lg(t.o,36)+'<div style="flex:1;min-width:0"><b style="display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(teamOf(t.o).name)+'</b><small style="font-size:11px;color:#a9b3d1;font-weight:700">#'+t.seed+' seed · '+rec(t.R)+'</small>'+poLines(t.o)+'</div><b style="font-size:15px;font-variant-numeric:tabular-nums">'+x[1]+'%</b></div>'}).join('')+'</div>'}).join('')+'</div>'+(byes&&!later?'<div class="s" style="text-align:center">'+F.slice(0,byes).map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' '+(byes===1?'has':'have')+' a bye. Swipe on for the rest.</div>':'<div class="s" style="text-align:center">Tap a game to preview it, or swipe on.</div>')+'</div>')}
   if(later){
-    var pw=CUR.ps+PR-2,pwk=CUR.weeks[pw]||[],ptsOf=function(rid){var e=pwk.find(function(m){return String(m.rid)===String(rid)});return e?e.pts:null};
+    if(!PLN&&!PLNREQ){PLNREQ=1;loadPl().then(function(){PLNREQ=2;build(idx)})}
+    var pw=CUR.ps+PR-2,pwk=CUR.weeks[pw]||[],entOf=function(rid){return pwk.find(function(m){return String(m.rid)===String(rid)})};
     var prn=PR-1===1?'Round 1':(PR-1===maxBR-1?'Semifinals':'Round '+(PR-1));
     var gm=BR.filter(function(m){return m.r===PR-1&&(m.p==null||m.p===1)&&m.w!=null&&m.l!=null});
     var played={};gm.forEach(function(m){played[m.w]=1;played[m.l]=1});
     var byeT=F.filter(function(t){return !played[t.rid]&&PR===2});
-    var one=function(rid,win){var t=CUR.rosters[rid],o=t&&t.owner,p=ptsOf(rid);return '<div style="display:flex;align-items:center;gap:10px;padding:5px 0;opacity:'+(win?1:.6)+'">'+lg(o,34)+'<b style="flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(teamOf(o).name)+'</b><span style="font-size:15px;font-weight:900;font-variant-numeric:tabular-nums">'+(p!=null?f1(p):'')+'</span>'+(win?'<span style="color:#22c55e;font-weight:900">✓</span>':'')+'</div>'};
-    s.splice(1,0,'<div class="sl bg3 tight"><div class="k">'+prn+' · Week '+pw+'</div><div class="h">The results</div><div class="mid" style="justify-content:space-evenly;gap:0">'+gm.map(function(m){return '<div class="row" style="display:block;padding:10px 12px">'+one(m.w,true)+one(m.l,false)+'</div>'}).join('')+(byeT.length?'<div class="s" style="text-align:center">'+byeT.map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' had a bye.</div>':'')+'</div><div class="s" style="text-align:center">Next up: '+(PR===maxBR?esc(champName()):(PR===maxBR-1?'the semifinals':'Round '+PR))+'.</div></div>');
+    var ownOf=function(rid){return CUR.rosters[rid]&&CUR.rosters[rid].owner};
+    var split=function(e){var st=(e&&e.st)||[],sp=(e&&e.sp)||[],pp=(e&&e.pp)||{},S1=[],B1=[],inS={};st.forEach(function(id,k){if(id&&id!=='0'){inS[id]=1;S1.push({id:id,pts:+sp[k]||0})}});Object.keys(pp).forEach(function(id){if(!inS[id])B1.push({id:id,pts:+pp[id]||0})});return {S:S1,B:B1}};
+    var top=function(a){return a.slice().sort(function(x,y){return y.pts-x.pts})[0]};
+    var low=function(a){return a.slice().sort(function(x,y){return x.pts-y.pts})[0]};
+    var sum=function(a){return a.reduce(function(t,x){return t+x.pts},0)};
+    var G=gm.map(function(m){var ea=entOf(m.w),eb=entOf(m.l),sa=split(ea),sb=split(eb);return {m:m,wp:ea?ea.pts:0,lp:eb?eb.pts:0,a:sa,b:sb}});
+    var closest=G.slice().sort(function(x,y){return (x.wp-x.lp)-(y.wp-y.lp)})[0],hiT=null;G.forEach(function(g){if(!hiT||g.wp>hiT.p)hiT={p:g.wp,r:g.m.w}});
+    var one=function(rid,win,p){var o=ownOf(rid);return '<div style="display:flex;align-items:center;gap:10px;padding:5px 0;opacity:'+(win?1:.6)+'">'+lg(o,34)+'<b style="flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(teamOf(o).name)+'</b><span style="font-size:15px;font-weight:900;font-variant-numeric:tabular-nums">'+f1(p)+'</span>'+(win?'<span style="color:#22c55e;font-weight:900">✓</span>':'')+'</div>'};
+    var nxt=PR===maxBR?esc(champName()):(PR===maxBR-1?'the semifinals':'Round '+PR);
+    var pl=function(id){var x=PLN&&PLN[id];return x?x.n:'Player'},pp2=function(id){var x=PLN&&PLN[id];return x?x.p:''};
+    var rec1=[];
+    rec1.push('<div class="sl bg3 tight"><div class="k">'+prn+' · Week '+pw+'</div><div class="h">The results</div><div class="mid" style="justify-content:space-evenly;gap:0">'+G.map(function(g){return '<div class="row tp" data-act="gset" data-g="'+G.indexOf(g)+'" style="display:block;padding:10px 12px;cursor:pointer">'+one(g.m.w,true,g.wp)+one(g.m.l,false,g.lp)+'<div style="font-size:11px;color:#f5b524;font-weight:800;margin-top:2px">Won by '+f1(g.wp-g.lp)+' · tap for the full recap ›</div></div>'}).join('')+(byeT.length?'<div class="s" style="text-align:center">'+byeT.map(function(t){return esc(teamOf(t.o).name)}).join(', ')+' had a bye.</div>':'')+'</div><div class="s" style="text-align:center">'+(hiT?'Top score: '+esc(teamOf(ownOf(hiT.r)).name)+' '+f1(hiT.p)+'. ':'')+(closest&&G.length>1?'Closest game: '+f1(closest.wp-closest.lp)+'. ':'')+'Next up: '+nxt+'.</div></div>');
+    G.forEach(function(g,gi){
+      var all=g.a.S.map(function(x){return {id:x.id,pts:x.pts,rid:g.m.w}}).concat(g.b.S.map(function(x){return {id:x.id,pts:x.pts,rid:g.m.l}})),mvp=top(all),ta=top(g.a.S),tb=top(g.b.S),bu=low(all),bn=top(g.a.B.map(function(x){x.rid=g.m.w;return x}).concat(g.b.B.map(function(x){x.rid=g.m.l;return x})));
+      var tn=function(rid){return esc(teamOf(ownOf(rid)).name)};
+      var line=function(a,b,c){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.1);font-size:12px"><span style="color:#a9b3d1;font-weight:700">'+a+'</span><span style="text-align:right;font-weight:800">'+b+(c?'<small style="display:block;color:#a9b3d1;font-weight:700">'+c+'</small>':'')+'</span></div>'};
+      s.push('<div class="sl bg3 tight" data-gs="'+gi+'"><div class="k">'+prn+' · Game '+(gi+1)+'</div><div class="h" style="font-size:22px">'+tn(g.m.w)+' beat '+tn(g.m.l)+'</div><div class="mid" style="justify-content:flex-start;gap:8px"><div class="row" style="display:block;padding:8px 12px">'+one(g.m.w,true,g.wp)+one(g.m.l,false,g.lp)+'</div>'
+        +(mvp?'<div class="row" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-color:rgba(245,181,36,.5)">'+pimg(mvp.id,52)+'<div style="flex:1;min-width:0"><small style="display:block;font-size:10px;font-weight:900;letter-spacing:1.6px;color:#f5b524">MATCHUP MVP</small><b style="font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(pl(mvp.id))+'</b><small style="color:#a9b3d1;font-weight:700">'+esc(pp2(mvp.id))+' · for '+tn(mvp.rid)+'</small></div><b style="font-size:22px;font-variant-numeric:tabular-nums">'+f1(mvp.pts)+'</b></div>':'')
+        +'<div style="padding:0 4px">'
+        +line('Margin','Won by '+f1(g.wp-g.lp),(closest===g&&G.length>1?'Closest game of the round':''))
+        +(ta?line('Top starter · '+tn(g.m.w),esc(pl(ta.id)),f1(ta.pts)+' pts'):'')
+        +(tb?line('Top starter · '+tn(g.m.l),esc(pl(tb.id)),f1(tb.pts)+' pts'):'')
+        +(bu?line('Biggest dud',esc(pl(bu.id)),f1(bu.pts)+' pts · '+tn(bu.rid)):'')
+        +line('Points left on the bench',tn(g.m.w)+' '+f1(sum(g.a.B))+' · '+tn(g.m.l)+' '+f1(sum(g.b.B)),bn?'Best on a bench: '+esc(pl(bn.id))+' '+f1(bn.pts)+' ('+tn(bn.rid)+')':'')
+        +'</div></div><div class="s" style="text-align:center">'+(gi===G.length-1?'Next up: '+nxt+'.':'Swipe for the next game.')+'</div></div>')});
+    s.splice.apply(s,[1,0].concat(rec1));
     return s}
   // missed teams
   var mi=s.length;
@@ -470,6 +495,8 @@ function rname(rid){return esc(teamOf(CUR.rosters[rid].owner).name)}
 
 /* ---------- season recap for teams that missed the playoffs ---------- */
 var EX=null;
+var PLN=null,PLNREQ=0;
+async function loadPl(){if(PLN)return PLN;try{var d=await J('/players/nfl'),o={};Object.keys(d).forEach(function(k){var p=d[k];o[k]={n:p.full_name||((p.first_name||'')+' '+(p.last_name||'')).trim()||k,p:normPos(p.position||(p.fantasy_positions||[])[0])}});PLN=o}catch(e){PLN={}}return PLN}
 function secH(t){return '<div style="font-size:10px;font-weight:900;letter-spacing:1.6px;text-transform:uppercase;color:#f5b524;margin:12px 2px 6px">'+t+'</div>'}
 function normPos(p){p=String(p||'?').toUpperCase();return p==='DEF'?'D/ST':p}
 async function loadExtras(){
@@ -585,6 +612,7 @@ function act(el){
   else if(A==='recap'){recap(rid)}
   else if(A==='race'){raceSheet(rid)}
   else if(A==='recapx'){recapx()}
+  else if(A==='gset'){var gk='data-gs="'+el.getAttribute('data-g')+'"',gx=-1;S_.forEach(function(h,k){if(gx<0&&h.indexOf(gk)>=0)gx=k});if(gx>=0)show(gx)}
   else if(A==='game'){window._mk='r1';window._mo=null;window._mg=+el.getAttribute('data-gi');var gi=+el.getAttribute('data-gi');if(GAMES[gi]){if(!MAINS)MAINS={s:S_,i:idx};S_=GAMES[gi].slice();$('pg').innerHTML=S_.map(function(){return '<i></i>'}).join('');show(0)}}
   else if(A==='rec'){var rows5=wkList(rid).map(function(x){var w=x.opp&&x.pts>x.opp.pts,t=x.opp&&x.pts===x.opp.pts;return srow(x.opp?(t?'T':(w?'W':'L')):'–',x.opp?(t?GRY:(w?GRN:RED)):GRY,'Week '+x.w,x.opp?'vs '+rname(x.opp.rid):'',f1(x.pts),x.opp?f1(x.opp.pts):'')});sheet(rname(rid),'Week by week',rows5,'Sleeper\'s record also counts a win or loss against the weekly median, so it can show more games than this list.')}
   else if(A==='ap'){var rows6=wkList(rid).map(function(x){var n=0,beat=0;x.all.forEach(function(y){if(String(y.rid)===String(rid))return;n++;if(x.pts>y.pts)beat++});return srow(Math.round(beat/Math.max(1,n)*100)+'%',beat*2>=n?GRN:RED,'Week '+x.w,'Beat '+beat+' of '+n+' teams',f1(x.pts))});sheet(rname(rid),'All-play by week',rows6,'Your score against every other team\'s score that week.')}
