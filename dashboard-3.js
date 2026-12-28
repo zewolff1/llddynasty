@@ -23184,6 +23184,22 @@ $(document).on('click', '.auc-go', async function () {
     $(this).prop('disabled', true).text('Sending…');
     try { const r = await fetch(`${MFL_ORIGIN}/${year}/auction_bid`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: p.toString(), credentials: 'include' }); const t = await r.text(); const em = t.match(/<error[^>]*>(.*?)<\/error>/i) || t.match(/class="warning"[^>]*>([^<]+)/i); if (!r.ok || em) { msg.css('color', '#ef4444').text(em ? em[1] : 'MFL did not accept the contract offer.'); $(this).prop('disabled', false).text('Finalize Offer'); return; } await lldAuctionRender($('#draft-content-container')); } catch (e) { msg.css('color', '#ef4444').text('Could not reach MFL.'); $(this).prop('disabled', false).text('Finalize Offer'); }
 });
+// Draft demo mode: fill about 60% of the board with real player names in ADP order. Uses the MFL draft order when there is one, otherwise the league's teams for 7 rounds (one per starter).
+function lldDraftDemo(realPicks, players) {
+    let picks = Object.assign({}, realPicks);
+    if (!Object.keys(picks).length) {
+        const fids = Object.keys(leagueFranchises || {}).filter(f => f !== '0000').sort();
+        (fids.length ? fids : ['0001']).forEach((f, i) => { for (let r = 1; r <= 7; r++) picks[`${r}.${String(i + 1).padStart(2,'0')}`] = { round: r, slot: i + 1, fid: f, teamName: leagueFranchises[f] || f, logoUrl: getFranchiseLogoUrl(f), traded: false, isMyPick: f === myFid, originalLogoUrl: null, draftedPlayer: null }; });
+    }
+    const keys = Object.keys(picks).sort((a, b) => picks[a].round - picks[b].round || picks[a].slot - picks[b].slot);
+    const pool = players.filter(p => ['QB', 'RB', 'WR', 'TE'].includes(p.pos));
+    const made = Math.min(pool.length, Math.floor(keys.length * 0.6));
+    keys.slice(0, made).forEach((k, i) => {
+        const p = pool[i], n = p.name.split(' ');
+        picks[k] = Object.assign({}, picks[k], { draftedPlayer: { pid: p.pid, name: p.name, shortName: n.length > 1 ? n[0].charAt(0) + '. ' + n.slice(1).join(' ') : p.name, pos: p.pos, team: p.team } });
+    });
+    return { picks, onClock: keys[made] || null, rounds: Math.max(...keys.map(k => picks[k].round)), slots: Math.max(...keys.map(k => picks[k].slot)) };
+}
 async function loadDraftData() {    const container = $('#draft-content-container');
     container.html('<div style="text-align:center; padding: 40px; color: var(--accent-blue); font-weight: 800; font-size: calc(12px * var(--ts,1)); text-transform: uppercase; letter-spacing: 1px; animation: pulse-blue 1.5s infinite;">Loading Draft Board...</div>');
     try {
@@ -23279,7 +23295,10 @@ picks[pickStr] = { round, slot, fid: localFid, teamName, logoUrl, traded, isMyPi
         }
       });
 
-        const round1Order = Array.from({length: 10}, (_, i) => {
+        // Board size comes from the MFL draft order (5 rounds x 10 slots only when MFL has none yet)
+        const ROUNDS = Math.max(0, ...Object.values(picks).map(p => p.round)) || 5;
+        const SLOTS = Math.max(0, ...Object.values(picks).map(p => p.slot)) || 10;
+        const round1Order = Array.from({length: SLOTS}, (_, i) => {
             return slotOriginalOwner[i+1] || null;
         });
 
@@ -23306,8 +23325,8 @@ const onClockKey = `draft_clock_${lid}`;
 let onClockPick = null;
 // Auto-detect the current pick on the clock by finding the first undrafted pick
 onClockPick = null;
-for (let r = 1; r <= 5; r++) {
-    for (let p = 1; p <= 10; p++) {
+for (let r = 1; r <= ROUNDS; r++) {
+    for (let p = 1; p <= SLOTS; p++) {
         const key = `${r}.${String(p).padStart(2,'0')}`;
         if (picks[key] && !picks[key].draftedPlayer) {
             onClockPick = key;
@@ -23337,8 +23356,8 @@ localStorage.setItem(onClockKey, onClockPick);
 } catch(e) { console.warn('ADP fetch failed', e); }
 // Auto-detect on the clock pick — first undrafted slot
         onClockPick = null;
-        for (let r = 1; r <= 5; r++) {
-            for (let p = 1; p <= 10; p++) {
+        for (let r = 1; r <= ROUNDS; r++) {
+            for (let p = 1; p <= SLOTS; p++) {
                 const key = `${r}.${String(p).padStart(2,'0')}`;
                 if (picks[key] && !picks[key].draftedPlayer) {
                     onClockPick = key;
@@ -23638,18 +23657,27 @@ function getNextProjectedPlayer(overallPick) {
     const sorted = [...available].sort((a, b) => (parseFloat(a.avgPick) || 999) - (parseFloat(b.avgPick) || 999));
     return sorted[0] || null;
 }
+        const realPicks = picks, realOnClock = onClockPick;
         async function renderBoard() {
+            // Demo mode: a pretend draft in progress, built on screen only (nothing is sent to MFL)
+            const canDemo = !Object.values(realPicks).some(p => p.draftedPlayer);
+            const demo = canDemo && window._draftDemo ? lldDraftDemo(realPicks, adpPlayers) : null;
+            const picks = demo ? demo.picks : realPicks;
+            const onClockPick = demo ? demo.onClock : realOnClock;
+            const rounds = demo ? demo.rounds : ROUNDS, slots = demo ? demo.slots : SLOTS;
+            const header = demo ? Array.from({length: slots}, (_, i) => { const p = picks[`1.${String(i + 1).padStart(2,'0')}`]; return p ? { logoUrl: p.logoUrl, isMyPick: p.isMyPick } : null; }) : round1Order;
+            const demoUsed = new Set(demo ? Object.values(picks).map(p => p.draftedPlayer?.pid) : []);
             projectedPids.clear();
-const myPickIsOnClock = onClockPick && picks[onClockPick]?.isMyPick && !picks[onClockPick]?.draftedPlayer;
+const myPickIsOnClock = !demo && onClockPick && picks[onClockPick]?.isMyPick && !picks[onClockPick]?.draftedPlayer;
             // Pre-assign projections in ADP order to undrafted slots only
             const projectionMap = {};
             let slotIndex = 0;
-            for (let r = 1; r <= 5; r++) {
-                for (let p = 1; p <= 10; p++) {
+            for (let r = 1; r <= rounds; r++) {
+                for (let p = 1; p <= slots; p++) {
                     const key = `${r}.${String(p).padStart(2,'0')}`;
                     const pick = picks[key];
                     if (!pick?.draftedPlayer) {
-                        const available = adpPlayers.filter(pl => !projectedPids.has(pl.pid));
+                        const available = adpPlayers.filter(pl => !projectedPids.has(pl.pid) && !demoUsed.has(pl.pid));
                         if (available.length > 0) {
                             projectionMap[key] = available[0];
                             projectedPids.add(available[0].pid);
@@ -23758,19 +23786,19 @@ const toggleHtml = `
 
             if (viewMode === 'grid') {
 let headerCells = `<div style="font-size:calc(9px * var(--ts,1)); font-weight:900; color:var(--text-dim); text-transform:uppercase; padding:6px 2px; text-align:center;">RD</div>`;
-            round1Order.forEach((p, i) => {
+            header.forEach((p, i) => {
                 headerCells += `
                     <div style="display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 2px;">
                         ${p ? `<img src="${p.logoUrl}" onerror="this.style.opacity='0'" style="width:22px; height:22px; border-radius:50%; object-fit:cover; background:var(--card-bg); border:1px solid ${p.isMyPick ? 'rgba(34,197,94,0.5)' : 'rgba(255,255,255,0.1)'};">` : '<div style="width:22px;height:22px;"></div>'}
                     </div>`;
             });
                 boardHtml += `<div style="overflow-x:auto; overflow-y:visible; -webkit-overflow-scrolling:touch; padding: 0 0 8px; margin: 0 -5px;">
-                    <div style="display:inline-grid; grid-template-columns: 20px repeat(10, 52px); gap:2px; min-width:max-content;">
+                    <div style="display:inline-grid; grid-template-columns: 20px repeat(${slots}, 52px); gap:2px; min-width:max-content;">
                         ${headerCells}`;
 
-                for (let r = 1; r <= 5; r++) {
+                for (let r = 1; r <= rounds; r++) {
                     boardHtml += `<div style="display:flex; align-items:center; justify-content:center; font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--accent-blue);">${r}</div>`;
-                    for (let p = 1; p <= 10; p++) {
+                    for (let p = 1; p <= slots; p++) {
                         const key = `${r}.${String(p).padStart(2,'0')}`;
                         const pick = picks[key];
                         const isMyPick = pick?.isMyPick || false;
@@ -23824,11 +23852,11 @@ ${pick?.draftedPlayer ? `
 
             } else {
                 boardHtml = `<div style="padding: 0 5px;">`;
-                for (let r = 1; r <= 5; r++) {
+                for (let r = 1; r <= rounds; r++) {
                     boardHtml += `
                         <div style="margin-bottom:12px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:8px; overflow:hidden;">
                             <div style="padding:10px 14px; background:rgba(59,130,246,0.08); border-bottom:1px solid var(--card-border); font-size:calc(11px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; letter-spacing:1px;">Round ${r}</div>`;
-                    for (let p = 1; p <= 10; p++) {
+                    for (let p = 1; p <= slots; p++) {
                         const key = `${r}.${String(p).padStart(2,'0')}`;
                         const pick = picks[key];
                         const isMyPick = pick?.isMyPick || false;
@@ -23880,7 +23908,9 @@ ${(() => { const realFid2 = (myFid === '0000' ? fid : myFid).padStart(4,'0'); co
                 boardHtml += `</div>`;
             }
 
-container.html(`<div style="padding:10px 0;">${draftSegHtml('last')}${clockHtml}${toggleHtml}${boardHtml}</div>`);
+const demoHtml = canDemo ? `<div style="text-align:center; margin-top:14px;"><button type="button" id="draft-demo-btn" style="padding:9px 16px; border-radius:999px; border:1px dashed ${demo ? 'var(--accent-blue)' : 'var(--card-border)'}; background:${demo ? 'rgba(0,205,184,.1)' : 'transparent'}; color:${demo ? 'var(--accent-blue)' : 'var(--text-dim)'}; font-weight:800; font-size:calc(11px * var(--ts,1)); cursor:pointer;">Demo mode: ${demo ? 'On (fake picks, nothing is sent to MFL)' : 'Off'}</button></div>` : '';
+container.html(`<div style="padding:10px 0;">${draftSegHtml('last')}${clockHtml}${toggleHtml}${boardHtml}${demoHtml}</div>`);
+$(document).off('click', '#draft-demo-btn').on('click', '#draft-demo-btn', function() { window._draftDemo = !window._draftDemo; renderBoard(); });
             // Start live countdown ticker
             if (window._draftClockTick) clearInterval(window._draftClockTick);
 window._draftClockTick = setInterval(() => {
