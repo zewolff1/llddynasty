@@ -11653,6 +11653,7 @@ $('body').append(`
                         <label style="font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--text-dim); text-transform:uppercase;">Team Name</label>
                         <input id="ts-teamname" type="text" style="background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:8px; padding:8px 12px; color:#fff; font-size:calc(13px * var(--ts,1)); font-weight:800; width:100%; box-sizing:border-box;">
                     </div>
+                   <div id="ts-franchise" style="display:none;"></div>
                    <button id="ts-save-btn" style="width:100%; padding:12px; background:var(--accent-blue); color:#fff; border:none; border-radius:8px; font-size:calc(12px * var(--ts,1)); font-weight:900; text-transform:uppercase; cursor:pointer; letter-spacing:1px;">Save Changes</button>
 <div id="ts-save-status" style="font-size:calc(10px * var(--ts,1)); font-weight:800; color:var(--accent-teal); text-align:center; min-height:16px;"></div>
             <div id="tab-style" class="ts-style-block"><div style="font-size:calc(11px * var(--ts,1)); font-weight:900; color:var(--accent-blue); text-transform:uppercase; letter-spacing:1px; margin:6px 0 12px; padding-top:12px; border-top:1px solid var(--card-border);">Team Style</div>
@@ -29156,6 +29157,16 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
     const money = n => '$' + (Math.round(n * 10) / 10) + 'M';
     FR.REG = 14;            // regular-season games
     FR.POOL_HALF = 800;     // the half of the $1,600 pool that is shared out by fans (half equally, half by revenue)
+    FR.MARKETS = {
+        big: { n: 'Big market', up: 1.25, down: 1.25, loy: 0.5, t: 'Fans grow faster, but losses sting more and fans are less loyal.' },
+        mid: { n: 'Mid market', up: 1, down: 1, loy: 0.75, t: 'Balanced growth and loyalty.' },
+        small: { n: 'Small town', up: 0.85, down: 0.7, loy: 1, t: 'Slower growth, but fans stick with you through losses.' }
+    };
+    FR.NAMING = {
+        plain: { n: 'Plain name', fan: 0, money: 0, t: 'No money, no fan cost.' },
+        corp: { n: 'Corporate sponsor', fan: -1.5, money: 3, t: '+$3M a season, but fans like it less (-1.5 fan happiness).' },
+        heritage: { n: 'Heritage name', fan: 1.5, money: 0, t: 'Fans like it (+1.5 fan happiness). No money.' }
+    };
     FR.STADIUMS = [
         { n: 'Standard', cap: 62000, suites: 2, cost: 0, fan: 0 },
         { n: 'Modern', cap: 70000, suites: 6, cost: 4, fan: 2 },
@@ -29195,7 +29206,8 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
     };
 
     /* ---------- the engine: results + answers in, happiness out (the same inputs always give the same numbers) ---------- */
-    FR.run = function (results, ans) {
+    FR.run = function (results, ans, st) {
+        const MK = FR.MARKETS[(st && st.city) || 'mid'] || FR.MARKETS.mid;
         const S = { fan: 55, ply: 60, stk: 1, bets: [], log: [], wins: 0, losses: 0 };
         const apply = e => {
             const bits = [];
@@ -29213,7 +29225,7 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
         if (ans && ans['0'] !== undefined && ans['0'] >= 0) answer(0, ans['0'], null);
         (results || []).slice().sort((a, b) => a.w - b.w).forEach(r => {
             S.stk += (1 - S.stk) * 0.05;
-            const df = (r.won ? 1.5 : -1.5) * S.stk, dp = (r.won ? 1.2 : -1.5) * S.stk;
+            const df = (r.won ? 1.5 * MK.up : -1.5 * MK.down) * S.stk, dp = (r.won ? 1.2 : -1.5) * S.stk;
             S.fan = clamp(S.fan + df, 0, 100); S.ply = clamp(S.ply + dp, 0, 100);
             if (r.won) S.wins++; else S.losses++;
             S.log.push({ w: r.w, t: 'Week ' + r.w + ': ' + (r.won ? 'win' : 'loss') + '. Fans ' + sgn(df) + ', players ' + sgn(dp) + ' (expectations x' + S.stk.toFixed(1) + ').' });
@@ -29246,11 +29258,13 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
         const fairT = Math.round(90 + (S.wp - 0.5) * 40 + (S.fan - 55) * 0.3), fairJ = Math.round(75 + (S.fan - 55) * 0.3);
         const tp = (st && st.tp) || fairT, jp = (st && st.jp) || fairJ;
         const priceTerm = -clamp((tp / fairT - 1) * 10, -3, 8) - clamp((jp / fairJ - 1) * 3, -1, 3);
-        const fanHap = clamp(S.fan + priceTerm + stad.fan, 0, 100), fans = Math.round(100 * (0.7 + 0.6 * fanHap / 100));
+        const MK = FR.MARKETS[(st && st.city) || 'mid'] || FR.MARKETS.mid, NM = FR.NAMING[(st && st.naming) || 'plain'] || FR.NAMING.plain;
+        const nameTerm = -6 * MK.loy * Math.min(3, (st && st.nmc) || 0);
+        const fanHap = clamp(S.fan + priceTerm + stad.fan + NM.fan + nameTerm, 0, 100), fans = Math.round(100 * (0.7 + 0.6 * fanHap / 100));
         const tix = Math.min(stad.cap, fans * 600 * Math.pow(fairT / tp, 1.3)), gate = 7 * tix * tp / 1e6;
         const jersey = fans * 1200 * Math.pow(fairJ / jp, 1.2) * jp / 1e6;
-        const gross = gate + jersey + stad.suites, net = gross - stad.cost;
-        return { fairT, fairJ, tp, jp, priceTerm, fanHap, fans, tix, gate, jersey, suites: stad.suites, cost: stad.cost, net, stad, sold: tix >= stad.cap - 1 };
+        const gross = gate + jersey + stad.suites + NM.money, net = gross - stad.cost;
+        return { fairT, fairJ, tp, jp, priceTerm, nameTerm, naming: NM, market: MK, fanHap, fans, tix, gate, jersey, suites: stad.suites, cost: stad.cost, net, stad, sold: tix >= stad.cap - 1 };
     };
     // the fan share of the payout: half of the fan half equally, half by revenue
     FR.payouts = function (nets) {
@@ -29321,13 +29335,13 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
         const nets = {}, ids = Object.keys(Q.names); const mine = me();
         ids.forEach(id => {
             const st = id === mine ? mineState() : (Q.saved[id] || { ans: {} });
-            const S = FR.run(id === mine ? myResults() : (Q.results[id] || []), st.ans || {});
+            const S = FR.run(id === mine ? myResults() : (Q.results[id] || []), st.ans || {}, st);
             nets[id] = FR.derive(S, st);
         });
         return nets;
     }
     function numbers() {
-        const st = mineState(), S = FR.run(myResults(), st.ans || {}), D = FR.derive(S, st), nets = leagueNets(), mine = me();
+        const st = mineState(), S = FR.run(myResults(), st.ans || {}, st), D = FR.derive(S, st), nets = leagueNets(), mine = me();
         const ids = Object.keys(nets).sort((a, b) => nets[b].fans - nets[a].fans), rank = ids.indexOf(mine) + 1;
         const pay = FR.payouts(Object.keys(nets).reduce((o, k) => (o[k] = nets[k].net, o), {}));
         const exp = S.stk < 0.7 ? 'Low (patient)' : S.stk < 1.2 ? 'Normal' : S.stk < 1.5 ? 'High' : 'Title or bust';
@@ -29345,7 +29359,7 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
           <div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim); line-height:1.5;">Prices above fair raise money and cost you fans (${sgn(D.priceTerm)} fan happiness right now). Prices below fair do the opposite.${D.sold ? ' <b style="color:#f59e0b;">Stadium sold out: a bigger stadium would earn more.</b>' : ''}</div></div>
         <div style="${box}"><div style="${lab}">Money this season (estimate)</div>
           <div style="margin-top:8px; display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-size:calc(12px * var(--ts,1)); color:#fff; font-weight:700;">
-            <span>Tickets (7 home games)</span><span>${money(D.gate)}</span><span>Jerseys</span><span>${money(D.jersey)}</span><span>Suites</span><span>${money(D.suites)}</span><span>Stadium loan</span><span>${D.cost ? '-' + money(D.cost) : '$0M'}</span>
+            <span>Tickets (7 home games)</span><span>${money(D.gate)}</span><span>Jerseys</span><span>${money(D.jersey)}</span><span>Suites</span><span>${money(D.suites)}</span>${D.naming.money ? `<span>Naming deal</span><span>${money(D.naming.money)}</span>` : ''}<span>Stadium loan</span><span>${D.cost ? '-' + money(D.cost) : '$0M'}</span>
             <b>Net revenue</b><b>${money(D.net)}</b></div>
           <div style="margin-top:8px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">Your share of the fan half of the payout right now: <b style="color:#fff;">$${Math.round(pay[mine] || 0)}</b> of $${FR.POOL_HALF}. Revenue only matters as payout, so teams stay close.</div></div>
         <div style="${box}"><div style="${lab}">Stadium</div>
@@ -29353,7 +29367,7 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
           <div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">Bigger stadiums add suites and fan happiness (${sgn(stad.fan)} now) but the loan comes out of revenue.</div></div>`;
     }
     function mediaBlock() {
-        const st = mineState(), S = FR.run(myResults(), st.ans || {}), P = FR.pending(S, st.ans || {});
+        const st = mineState(), S = FR.run(myResults(), st.ans || {}, st), P = FR.pending(S, st.ans || {});
         let h = `<div style="${box}"><div style="${lab}">Media${P ? ' \u00B7 ' + esc(P.q.kind) : ''}</div>`;
         if (P) {
             h += `<div style="margin-top:8px; font-weight:800; color:#fff;">${esc(P.q.text)}</div><div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">` + P.q.a.map((a, i) => `<button type="button" class="fr-ans" data-w="${P.w}" data-i="${i}" style="text-align:left; padding:10px 12px; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:9px; color:#fff; cursor:pointer;"><div style="font-weight:900;">${esc(a.label)}</div><div style="font-size:calc(11px * var(--ts,1)); font-weight:700; color:var(--text-dim); line-height:1.5;">${esc(a.sub)}<br>${FR.nums(a.e)}</div></button>`).join('') + `<button type="button" class="fr-ans" data-w="${P.w}" data-i="-1" style="padding:9px; background:rgba(255,255,255,0.03); border:1px solid var(--card-border); border-radius:9px; color:#fff; font-weight:900; cursor:pointer;">No comment</button></div><div style="margin-top:8px; font-size:calc(10px * var(--ts,1)); color:var(--text-dim); line-height:1.5;">Expectations set how much every later win and loss moves fans and players. A promise pays off big if you keep it and costs more if you break it.</div>`;
@@ -29362,7 +29376,7 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
         return h + '</div>';
     }
     function logBlock() {
-        const st = mineState(), S = FR.run(myResults(), st.ans || {});
+        const st = mineState(), S = FR.run(myResults(), st.ans || {}, st);
         return `<div style="${box}"><div style="${lab}">What has happened</div>` + (S.log.length ? S.log.slice(-12).reverse().map(l => `<div style="font-size:calc(11px * var(--ts,1)); color:#fff; margin-top:6px; line-height:1.45;">${esc(l.t)}</div>`).join('') : `<div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">Nothing yet. Results will appear here as games finish.</div>`) + '</div>';
     }
     function leagueBlock() {
@@ -29410,6 +29424,37 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
         d.results = d.results.concat([{ w: n + 1, won: Math.random() < 0.5 }]); lsSet('lld_fr_demo_' + lid(), d); render();
     });
     $(document).on('click', '#fr-demo-reset', function () { try { localStorage.removeItem('lld_fr_demo_' + lid()); } catch (e) { } render(); });
+
+    /* ---------- team settings: city, stadium naming deal, and the cost of changing the team name ---------- */
+    FR.renderSettings = async function () {
+        const el = $('#ts-franchise'); if (!el.length) return;
+        if (!(window.LLD && LLD.franchise && LLD.franchise.on)) { el.hide().empty(); return; }
+        if (!Q.loaded) { try { await FR.load(); } catch (e) { Q.loaded = true; } }
+        const st = mineState(), city = st.city || 'mid', nam = st.naming || 'plain', locked = myResults().length > 0, MK = FR.MARKETS[city];
+        const btn = (cls, k, on, title, sub, dis) => `<button type="button" class="${cls}" data-k="${k}" ${dis ? 'disabled' : ''} style="flex:1; min-width:0; padding:9px 4px; border-radius:8px; border:1px solid ${on ? 'transparent' : 'var(--card-border)'}; background:${on ? '#22c55e' : 'rgba(255,255,255,0.05)'}; color:${on ? '#000' : '#fff'}; opacity:${dis && !on ? 0.45 : 1}; font-size:calc(11px * var(--ts,1)); font-weight:900; cursor:pointer;">${title}<br><span style="font-weight:700; font-size:calc(9px * var(--ts,1));">${sub}</span></button>`;
+        const lb = 'font-size:calc(10px * var(--ts,1)); font-weight:900; color:var(--text-dim); text-transform:uppercase;', nt = 'font-size:calc(10px * var(--ts,1)); color:var(--text-dim); line-height:1.5; margin-top:6px;';
+        el.show().html(`<div style="padding:12px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px; display:flex; flex-direction:column; gap:14px;">
+            <div style="${lb} color:var(--accent-blue);">Franchise</div>
+            <div><div style="${lb}">City size</div><div style="display:flex; gap:6px; margin-top:6px;">${Object.keys(FR.MARKETS).map(k => btn('fr-city', k, city === k, FR.MARKETS[k].n, 'loyalty ' + (FR.MARKETS[k].loy >= 1 ? 'high' : FR.MARKETS[k].loy >= 0.75 ? 'medium' : 'low'), locked && city !== k)).join('')}</div>
+              <div style="${nt}">${MK.t}${locked ? ' Your city is locked once games are played (moving to a new city is relocation, which comes later).' : ' Pick it before your first game. After that it is locked.'}</div></div>
+            <div><div style="${lb}">Stadium naming deal</div><div style="display:flex; gap:6px; margin-top:6px;">${Object.keys(FR.NAMING).map(k => btn('fr-nam', k, nam === k, FR.NAMING[k].n, FR.NAMING[k].money ? '+$' + FR.NAMING[k].money + 'M' : (FR.NAMING[k].fan > 0 ? 'fans +' + FR.NAMING[k].fan : 'no change'))).join('')}</div>
+              <div style="${nt}">${FR.NAMING[nam].t} This is the deal, separate from the stadium name you type above.</div></div>
+            <div><div style="${lb}">Changing your team name</div>
+              <div id="fr-nm-note" style="${nt}">${(st.nmc || 0) ? 'You have changed your name or location ' + st.nmc + (st.nmc === 1 ? ' time' : ' times') + ' (' + sgn(-6 * MK.loy * Math.min(3, st.nmc)) + ' fan happiness so far). ' : ''}Each change to the location or team name above costs about ${Math.round(6 * MK.loy)} fan happiness in your ${MK.n.toLowerCase()}. The first name you set when you join is free.</div></div>
+            <div id="fr-set-sync" style="${nt} color:#f59e0b;">${syncText()}</div></div>`);
+    };
+    $(document).on('click', '.fr-city:not([disabled])', function () { const st = Object.assign({ ans: {}, stad: 1 }, mineState()); st.city = String($(this).data('k')); if (Q.mode === 'demo') lsSet('lld_fr_demo_' + lid(), st); else Q.saved[me()] = st; persist(st); FR.renderSettings(); });
+    $(document).on('click', '.fr-nam', function () { const st = Object.assign({ ans: {}, stad: 1 }, mineState()); st.naming = String($(this).data('k')); if (Q.mode === 'demo') lsSet('lld_fr_demo_' + lid(), st); else Q.saved[me()] = st; persist(st); FR.renderSettings(); });
+    // remember what the name looked like before the owner edits it, then count a change when they save a different one
+    $(document).on('focusin', '#ts-teamname, #ts-location', function () { if (window.LLD && LLD.franchise && LLD.franchise.on && window._frNmBase === undefined) window._frNmBase = String($('#ts-location').val() || '') + '|' + String($('#ts-teamname').val() || ''); });
+    $(document).on('click', '#ts-save-btn', function () {
+        if (!(window.LLD && LLD.franchise && LLD.franchise.on) || window._frNmBase === undefined) return;
+        const now = String($('#ts-location').val() || '') + '|' + String($('#ts-teamname').val() || '');
+        if (now === window._frNmBase) return; window._frNmBase = now;
+        const st = Object.assign({ ans: {}, stad: 1 }, mineState()); st.nmc = Math.min(9, (st.nmc || 0) + 1);
+        if (Q.mode === 'demo') lsSet('lld_fr_demo_' + lid(), st); else Q.saved[me()] = st; persist(st); setTimeout(FR.renderSettings, 300);
+    });
+    $(document).on('click touchend', '.open-settings-btn, .settings-tab-btn', function () { setTimeout(FR.renderSettings, 450); setTimeout(FR.renderSettings, 1500); });
 
     /* ---------- the tab itself: added only when the commissioner has turned the layer on ---------- */
     FR.install = function () {

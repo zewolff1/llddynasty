@@ -332,7 +332,7 @@ export default {
         }
         if (req.method !== 'POST') return json(req, { ok: false, error: 'POST only' }, 405);
         const b = await req.json(), fid = String((b && b.fid) || '').replace(/\D/g, '').slice(0, 4).padStart(4, '0'), s = (b && b.state) || {};
-        const num = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; }, clean = { v: 1, t: Date.now(), tp: num(s.tp, 20, 400, null), jp: num(s.jp, 20, 400, null), stad: num(s.stad, 1, 3, 1), ans: {} };
+        const num = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; }, clean = { v: 1, t: Date.now(), tp: num(s.tp, 20, 400, null), jp: num(s.jp, 20, 400, null), stad: num(s.stad, 1, 3, 1), nmc: num(s.nmc, 0, 9, 0), city: ['big', 'mid', 'small'].includes(s.city) ? s.city : 'mid', naming: ['plain', 'corp', 'heritage'].includes(s.naming) ? s.naming : 'plain', ans: {} };
         Object.keys(s.ans || {}).slice(0, 40).forEach(k => { if (/^\d{1,2}$/.test(k)) clean.ans[k] = num(s.ans[k], -1, 5, -1); });
         await env.STATE.put('fr:' + L + ':' + fid, JSON.stringify(clean));
         return json(req, { ok: true });
