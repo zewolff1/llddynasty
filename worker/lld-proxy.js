@@ -9,13 +9,15 @@
 // Needs on this Worker: a KV binding named STATE; variables LEAGUE_ID (63085), FRANCHISE_ID (0001); secrets MFL_APIKEY, ADMIN_KEY;
 // a Cron Trigger every 5 minutes (*/5 * * * *). Optional variables: CONTACT (mailto:you@...), YEAR, TX_TYPES.
 const ALLOW_ORIGINS = ['https://zewolff1.github.io', 'http://localhost:8080', 'http://127.0.0.1:8080'];
+const MFL_SITE_RE = /^https:\/\/www\d+\.myfantasyleague\.com$/; // the league site itself may only use /fr/* (the Franchise layer)
+const originOk = o => ALLOW_ORIGINS.includes(o) || MFL_SITE_RE.test(o);
 const HOST_RE = /^www\d+\.myfantasyleague\.com$/;
 const DEFAULT_HOST = 'www45.myfantasyleague.com';
 
 function cors(req, extra) {
   const o = req.headers.get('Origin') || '';
   const h = new Headers(extra || {});
-  if (ALLOW_ORIGINS.includes(o)) h.set('Access-Control-Allow-Origin', o);
+  if (originOk(o)) h.set('Access-Control-Allow-Origin', o);
   h.set('Vary', 'Origin');
   h.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   h.set('Access-Control-Allow-Headers', 'Content-Type, X-MFL-Cookie, X-MFL-Host');
@@ -313,7 +315,29 @@ export default {
     const url = new URL(req.url), p = url.pathname;
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     const o = req.headers.get('Origin');
-    if (o && !ALLOW_ORIGINS.includes(o)) return json(req, { ok: false, error: 'origin not allowed' }, 403);
+    if (o && !originOk(o)) return json(req, { ok: false, error: 'origin not allowed' }, 403);
+    if (o && MFL_SITE_RE.test(o) && !p.startsWith('/fr/')) return json(req, { ok: false, error: 'origin not allowed here' }, 403);
+    // FRANCHISE LAYER (fans, prices, stadium, media answers). One KV record per team: fr:<leagueId>:<franchiseId>.
+    //   GET  /fr/get?l=<leagueId>                         -> { ok, teams: { "0001": {...}, ... } }
+    //   POST /fr/set?l=<leagueId>  { fid, state }          -> { ok }   (state is cleaned and size-limited; the site cannot prove who is signed in, so this trusts the franchise id it is given)
+    if (p === '/fr/get' || p === '/fr/set') {
+      try {
+        if (!env.STATE) return json(req, { ok: false, error: 'The STATE KV binding is missing on this Worker.' }, 500);
+        const L = String(url.searchParams.get('l') || '').replace(/\D/g, '').slice(0, 8);
+        if (!L) return json(req, { ok: false, error: 'no league' }, 400);
+        if (p === '/fr/get') {
+          const lst = await env.STATE.list({ prefix: 'fr:' + L + ':', limit: 64 }), teams = {};
+          await Promise.all(lst.keys.map(async k => { const v = await env.STATE.get(k.name, { type: 'json' }); if (v) teams[k.name.split(':')[2]] = v; }));
+          return json(req, { ok: true, teams });
+        }
+        if (req.method !== 'POST') return json(req, { ok: false, error: 'POST only' }, 405);
+        const b = await req.json(), fid = String((b && b.fid) || '').replace(/\D/g, '').slice(0, 4).padStart(4, '0'), s = (b && b.state) || {};
+        const num = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; }, clean = { v: 1, t: Date.now(), tp: num(s.tp, 20, 400, null), jp: num(s.jp, 20, 400, null), stad: num(s.stad, 1, 3, 1), ans: {} };
+        Object.keys(s.ans || {}).slice(0, 40).forEach(k => { if (/^\d{1,2}$/.test(k)) clean.ans[k] = num(s.ans[k], -1, 5, -1); });
+        await env.STATE.put('fr:' + L + ':' + fid, JSON.stringify(clean));
+        return json(req, { ok: true });
+      } catch (e) { return json(req, { ok: false, error: 'franchise error' }, 500); }
+    }
     const ALERT = ['/vapid', '/subscribe', '/prefs', '/feed', '/latest', '/testme', '/test', '/faketrade', '/probe', '/check', '/sample', '/lineupnow'];
     if (ALERT.includes(p)) {
       try {

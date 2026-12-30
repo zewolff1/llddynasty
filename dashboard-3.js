@@ -37,8 +37,8 @@ const LLD_TUNE = [
     ['Right side numbers', [['pjn', 'Projection number', 9, 26, 13, 'px'], ['pjl', 'PROJ label', 6, 20, 8, 'px'], ['rkr', 'Rank (LB#18)', 6, 20, 9, 'px'], ['rka', 'Average (8.0 AVG)', 6, 20, 9, 'px']]]
 ];
 // ===== League Rules saved by the commissioner (message10 on THIS league's MFL home page). Used only if it was saved for this very league. =====
-(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
-(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}), href = location.href; if (window.LLD_SAVED_RULES) return; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); const raw = here && localStorage.getItem('lld_rules_cache_' + here); if (!raw) return; const r = JSON.parse(raw); if (!r || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })(); // the saved league rules from the last time this device read the board (see lldRulesSync)
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}); const m = document.documentElement.innerHTML.match(/<!--LLDRULES:([\s\S]*?)-->/); if (!m || !m[1]) return; const r = JSON.parse(m[1]); const href = location.href; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); if (!r || !here || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName', 'franchise'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })();
+(function () { try { const c = (window.LLD_CONFIG = window.LLD_CONFIG || {}), href = location.href; if (window.LLD_SAVED_RULES) return; const here = String(c.leagueId || (href.match(/\/home\/(\d+)/) || [])[1] || (href.match(/[?&]L=(\d+)/) || [])[1] || ''); const raw = here && localStorage.getItem('lld_rules_cache_' + here); if (!raw) return; const r = JSON.parse(raw); if (!r || String(r.leagueId) !== here) return; ['lineupRules', 'mainTabs', 'leagueView', 'teamView', 'salaryCap', 'onboarding', 'slotLabels', 'positionNames', 'draftName', 'franchise'].forEach(k => { if (r[k] !== undefined) c[k] = (k === 'onboarding' && r[k] && typeof r[k] === 'object' && c[k] && typeof c[k] === 'object') ? Object.assign({}, c[k], r[k]) : r[k]; }); window.LLD_SAVED_RULES = r; } catch (e) { } })(); // the saved league rules from the last time this device read the board (see lldRulesSync)
 // ===== LLD CONFIG (per-league values come from window.LLD_CONFIG, set by loader.js) =====
 const LLD = Object.assign({
     leagueId: '',
@@ -13855,6 +13855,8 @@ window._teamDataDirty = true;
             loadDraftData();
 } else if (tabId === 'tab-rules') {
     loadRulesContent();
+} else if (tabId === 'tab-franchise') {
+    try { window.lldFrOpen && window.lldFrOpen(); } catch (e) { console.warn('franchise', e); }
 } else if (tabId === 'tab-scoreboard') {
     loadLiveScores();
 }
@@ -28940,6 +28942,8 @@ function lldLsRender(keep) {
         <div style="${two ? '' : 'opacity:.45;'} margin-top:8px;"><div style="font-size:${fs(10)}; ${dim} margin-bottom:4px;">Names of the two boxes</div><div style="display:flex; gap:6px;">${inp('lls-l1', ob.l1 || '', 'Location')}${inp('lls-l2', ob.l2 || '', 'Name')}</div>
         <div id="llp-box"></div></div>
         ${sbtn('lls-save-names', 'Save box names and locations')}</div>
+    <div style="${box}">${ttl('Franchise layer')}${sub('Off by default. When on, this league gets a Franchise tab: fan and player happiness, ticket and jersey prices, stadium, and weekly media questions with promises. It never changes MFL scores. Turning it off hides the tab; teams\' saved choices are kept.')}
+        <div style="display:flex; gap:6px;">${btn('lls-fr-off', 'Off', !(C.franchise && C.franchise.on))}${btn('lls-fr-on', 'On', !!(C.franchise && C.franchise.on))}</div></div>
     <div id="lls-msg" style="font-size:${fs(11)}; font-weight:700; ${dim} min-height:14px;"></div></div>`);
     lldLpRender();
 }
@@ -28973,6 +28977,8 @@ $(document).on('click', '#lls-save-slots', function () {
     lldLsSave({ slotLabels: Object.keys(m).length ? m : null });
 });
 $(document).on('click', '#lls-rm-lr', () => lldLsSave({ lineupRules: null }));
+$(document).on('click', '#lls-fr-on', e => { e.stopPropagation(); lldLsSave({ franchise: { on: true } }); });
+$(document).on('click', '#lls-fr-off', e => { e.stopPropagation(); lldLsSave({ franchise: null }); });
 function lldLsPick(two) { $('#lls-one, #lls-two').css({ background: 'rgba(255,255,255,0.05)', color: 'var(--text-dim)', borderColor: 'var(--card-border)' }); $(two ? '#lls-two' : '#lls-one').css({ background: '#22c55e', color: '#000', borderColor: 'transparent' }); lldLsSave(lldLsOb({ nameStyle: two ? 'two' : 'single' })); }
 $(document).on('click', '#lls-one', () => lldLsPick(false));
 $(document).on('click', '#lls-two', () => lldLsPick(true));
@@ -29137,4 +29143,282 @@ $(document).off('click.lrp', '#lr-ob-preview').on('click.lrp', '#lr-ob-preview',
         if (localStorage.getItem(key)) return;
         if (needs) lldOnbOpen(false); else localStorage.setItem(key, '1');
     } catch (e) { }
+})();
+
+/* ===== FRANCHISE LAYER (fans, prices, stadium, weekly media questions). Off unless the commissioner turns it on in Settings > League Setup (saved as "franchise" in this league's rules).
+   Everything on screen is worked out from three things: this league's real game results (MFL schedule), each team's saved choices (prices, stadium, media answers), and fixed rules. Nothing here changes MFL scores. ===== */
+(function () {
+    if (window.LLD_FR) return;
+    const FR = window.LLD_FR = {};
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const sgn = (x, d) => (x > 0 ? '+' : '') + (d === undefined ? (Math.round(x * 10) / 10) : x.toFixed(d));
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const money = n => '$' + (Math.round(n * 10) / 10) + 'M';
+    FR.REG = 14;            // regular-season games
+    FR.POOL_HALF = 800;     // the half of the $1,600 pool that is shared out by fans (half equally, half by revenue)
+    FR.STADIUMS = [
+        { n: 'Standard', cap: 62000, suites: 2, cost: 0, fan: 0 },
+        { n: 'Modern', cap: 70000, suites: 6, cost: 4, fan: 2 },
+        { n: 'Premier', cap: 78000, suites: 11, cost: 8, fan: 4 }
+    ];
+
+    /* ---------- media questions ---------- */
+    const A = (label, sub, e) => ({ label, sub, e });
+    FR.question = function (w, last) {
+        if (w <= 0) return { kind: 'Preseason', text: '"What are the expectations for this team this year?"', a: [
+            A('Title or bust', 'Promise 10+ wins', { team: -2, fan: 5, stk: 0.6, bet: { kind: 'season', need: 10, label: '10+ wins in 14 games', win: { team: 6, fan: 10 }, lose: { team: -10, fan: -17 } } }),
+            A('One week at a time', 'Stay measured', { team: 1, fan: -1 }),
+            A('We\'re building for the future', 'Be patient', { team: 2, fan: -2, stk: -0.5 })] };
+        if (w >= FR.REG) return { kind: 'Postseason', text: '"Are you happy with how this season went?"', a: [
+            A('Full support', 'Back everyone', { team: 2, fan: -1, stk: -0.2 }),
+            A('Everything is under review', 'Keep them guessing', { team: -2, fan: 2, stk: 0.3 }),
+            A('It\'s too early to say', 'Wait and see', { team: 1, fan: -1 })] };
+        if (last && last.won) return { kind: 'After a win', text: w % 2 ? '"Is this team a contender?"' : '"That was a big win. What changed?"', a: [
+            A('We\'re the best', 'Bold', { team: -2, fan: 3, stk: 0.4 }),
+            A('Credit the players', 'Share it', { team: 5, fan: -1 }),
+            A('Stay humble', 'Measured', { team: 2, fan: -1, stk: -0.2 }),
+            A('Promise another win', 'Raise the stakes', { bet: { kind: 'next', label: 'win next week', win: { team: 4, fan: 6 }, lose: { team: -8, fan: -11 } } })] };
+        return { kind: 'After a loss', text: w % 2 ? '"What went wrong out there?"' : '"Are you worried about this team?"', a: [
+            A('Blame yourself', 'Take responsibility', { team: 3, fan: -2 }),
+            A('Call out the effort', 'Challenge them', { team: -5, fan: 2, stk: 0.3 }),
+            A('Stay calm', 'Move on', { team: 1, fan: -1, stk: -0.2 }),
+            A('Guarantee a win next week', 'Put your name on it', { bet: { kind: 'next', label: 'win next week', win: { team: 7, fan: 10 }, lose: { team: -14, fan: -20 } } })] };
+    };
+    FR.nums = function (e) {
+        const o = [], s = x => (x > 0 ? '\u25B2 +' : '\u25BC ') + x;
+        if (e.team) o.push('Players ' + s(e.team));
+        if (e.fan) o.push('Fans ' + s(e.fan));
+        if (e.stk) o.push('Expectations ' + (e.stk > 0 ? '\u25B2 higher: wins and losses matter more' : '\u25BC lower: wins and losses matter less'));
+        let t = o.join(' \u00B7 ');
+        if (e.bet) t = 'Promise: ' + esc(e.bet.label) + '<br>Keep it: ' + FR.nums(e.bet.win) + '<br>Break it: ' + FR.nums(e.bet.lose) + (t ? '<br>Right now: ' + t : '');
+        return t || 'No effect';
+    };
+
+    /* ---------- the engine: results + answers in, happiness out (the same inputs always give the same numbers) ---------- */
+    FR.run = function (results, ans) {
+        const S = { fan: 55, ply: 60, stk: 1, bets: [], log: [], wins: 0, losses: 0 };
+        const apply = e => {
+            const bits = [];
+            if (e.stk) { S.stk = clamp(S.stk + e.stk, 0.4, 1.8); bits.push('expectations ' + (e.stk > 0 ? 'higher' : 'lower') + ' (x' + S.stk.toFixed(1) + ')'); }
+            if (e.team) { S.ply = clamp(S.ply + e.team, 0, 100); bits.push('players ' + sgn(e.team)); }
+            if (e.fan) { S.fan = clamp(S.fan + e.fan, 0, 100); bits.push('fans ' + sgn(e.fan)); }
+            return bits.join(', ');
+        };
+        const answer = (w, idx, last) => {
+            const a = (FR.question(w, last).a || [])[idx]; if (!a) return;
+            const e = a.e, bits = apply(e);
+            if (e.bet) { S.bets.push(Object.assign({ placed: w }, e.bet)); }
+            S.log.push({ w, t: 'You said "' + a.label + '"' + (bits ? ': ' + bits : '') + (e.bet ? '. Promise made: ' + e.bet.label : '') + '.' });
+        };
+        if (ans && ans['0'] !== undefined && ans['0'] >= 0) answer(0, ans['0'], null);
+        (results || []).slice().sort((a, b) => a.w - b.w).forEach(r => {
+            S.stk += (1 - S.stk) * 0.05;
+            const df = (r.won ? 1.5 : -1.5) * S.stk, dp = (r.won ? 1.2 : -1.5) * S.stk;
+            S.fan = clamp(S.fan + df, 0, 100); S.ply = clamp(S.ply + dp, 0, 100);
+            if (r.won) S.wins++; else S.losses++;
+            S.log.push({ w: r.w, t: 'Week ' + r.w + ': ' + (r.won ? 'win' : 'loss') + '. Fans ' + sgn(df) + ', players ' + sgn(dp) + ' (expectations x' + S.stk.toFixed(1) + ').' });
+            S.bets = S.bets.filter(b => {
+                if (b.kind === 'next' && b.placed < r.w) { const t = apply(r.won ? b.win : b.lose); S.log.push({ w: r.w, t: 'PROMISE ' + (r.won ? 'KEPT' : 'BROKEN') + ' (' + b.label + '): ' + t + '.' }); return false; }
+                return true;
+            });
+            if (ans && ans[String(r.w)] !== undefined && ans[String(r.w)] >= 0) answer(r.w, ans[String(r.w)], r);
+            if (r.w === FR.REG) S.bets = S.bets.filter(b => {
+                if (b.kind !== 'season') return true;
+                const ok = S.wins >= b.need, t = apply(ok ? b.win : b.lose);
+                S.log.push({ w: r.w, t: 'SEASON PROMISE ' + (ok ? 'KEPT' : 'BROKEN') + ' (' + b.label + ', finished ' + S.wins + '-' + S.losses + '): ' + t + '.' }); return false;
+            });
+        });
+        const n = S.wins + S.losses;
+        S.wp = n ? S.wins / n : 0.5;
+        const last = (results || []).slice().sort((a, b) => a.w - b.w).pop();
+        S.lastW = last ? last.w : 0; S.lastRes = last || null;
+        return S;
+    };
+    // what the owner sees right now: the newest question that has not been answered yet
+    FR.pending = function (S, ans) {
+        const w = S.lastW; if (ans && ans[String(w)] !== undefined) return null;
+        if (w > FR.REG) return null;
+        return { w, q: FR.question(w, S.lastRes) };
+    };
+    // prices, stadium, fans and money for one team
+    FR.derive = function (S, st) {
+        const stad = FR.STADIUMS[clamp((st && st.stad) || 1, 1, 3) - 1];
+        const fairT = Math.round(90 + (S.wp - 0.5) * 40 + (S.fan - 55) * 0.3), fairJ = Math.round(75 + (S.fan - 55) * 0.3);
+        const tp = (st && st.tp) || fairT, jp = (st && st.jp) || fairJ;
+        const priceTerm = -clamp((tp / fairT - 1) * 10, -3, 8) - clamp((jp / fairJ - 1) * 3, -1, 3);
+        const fanHap = clamp(S.fan + priceTerm + stad.fan, 0, 100), fans = Math.round(100 * (0.7 + 0.6 * fanHap / 100));
+        const tix = Math.min(stad.cap, fans * 600 * Math.pow(fairT / tp, 1.3)), gate = 7 * tix * tp / 1e6;
+        const jersey = fans * 1200 * Math.pow(fairJ / jp, 1.2) * jp / 1e6;
+        const gross = gate + jersey + stad.suites, net = gross - stad.cost;
+        return { fairT, fairJ, tp, jp, priceTerm, fanHap, fans, tix, gate, jersey, suites: stad.suites, cost: stad.cost, net, stad, sold: tix >= stad.cap - 1 };
+    };
+    // the fan share of the payout: half of the fan half equally, half by revenue
+    FR.payouts = function (nets) {
+        const ids = Object.keys(nets), n = ids.length, tot = ids.reduce((a, k) => a + Math.max(0.1, nets[k]), 0), o = {};
+        ids.forEach(k => { o[k] = (FR.POOL_HALF * 0.5) / n + (FR.POOL_HALF * 0.5) * Math.max(0.1, nets[k]) / tot; });
+        return o;
+    };
+
+    /* ---------- data in: league teams, real results, saved choices ---------- */
+    const lid = () => { try { return lldLid(); } catch (e) { return String((window.LLD && LLD.leagueId) || ''); } };
+    const yr = () => { try { return lldYr(); } catch (e) { return String(window.LLD_YEAR || (location.href.match(/\/(\d{4})\//) || [])[1] || new Date().getFullYear()); } };
+    const me = () => String(window._lldMyFid || '').replace(/\D/g, '').padStart(4, '0');
+    const workerUrl = () => String((LLD.franchise && LLD.franchise.worker) || 'https://lld-proxy.y9d7rsw57p.workers.dev').replace(/\/$/, '');
+    const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
+    const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+    const tmo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    const Q = { loaded: false, mode: 'live', teams: {}, names: {}, results: {}, saved: {}, online: null };
+
+    FR.load = async function () {
+        const L = lid(), Y = yr();
+        try {
+            const lg = await tmo(fetch(`${MFL_ORIGIN}/${Y}/export?TYPE=league&L=${L}&JSON=1`, { credentials: 'include', cache: 'no-store' }).then(r => r.json()), 12000);
+            arr(lg && lg.league && lg.league.franchises && lg.league.franchises.franchise).forEach(f => { Q.names[String(f.id).padStart(4, '0')] = f.name || ('Team ' + f.id); });
+        } catch (e) { }
+        Q.results = {};
+        try {
+            const sc = await tmo(fetch(`${MFL_ORIGIN}/${Y}/export?TYPE=schedule&L=${L}&JSON=1`, { credentials: 'include', cache: 'no-store' }).then(r => r.json()), 12000);
+            arr(sc && sc.schedule && sc.schedule.weeklySchedule).forEach(w => {
+                const wk = parseInt(w.week, 10); if (!(wk >= 1 && wk <= FR.REG)) return;
+                arr(w.matchup).forEach(m => arr(m.franchise).forEach(f => {
+                    const id = String(f.id).padStart(4, '0'); if (f.result !== 'W' && f.result !== 'L') return;
+                    (Q.results[id] = Q.results[id] || []).push({ w: wk, won: f.result === 'W' });
+                    if (!Q.names[id]) Q.names[id] = 'Team ' + id;
+                }));
+            });
+        } catch (e) { }
+        // everybody's saved choices: from the Worker if it answers, otherwise this device's copy
+        Q.saved = {}; Q.online = false;
+        try {
+            const r = await tmo(fetch(`${workerUrl()}/fr/get?l=${encodeURIComponent(L)}`).then(r => r.json()), 6000);
+            if (r && r.ok) { Q.saved = r.teams || {}; Q.online = true; }
+        } catch (e) { }
+        const mine = me(), local = lsGet('lld_fr_' + L + '_' + mine, null);
+        if (local && (!Q.saved[mine] || (local.t || 0) > (Q.saved[mine].t || 0))) Q.saved[mine] = local;
+        Q.loaded = true;
+    };
+    FR.save = async function (st) {
+        const L = lid(), mine = me(); st.t = Date.now(); st.v = 1;
+        Q.saved[mine] = st; lsSet('lld_fr_' + L + '_' + mine, st);
+        if (Q.mode === 'demo') return;
+        try {
+            const r = await tmo(fetch(`${workerUrl()}/fr/set?l=${encodeURIComponent(L)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fid: mine, state: st }) }).then(r => r.json()), 6000);
+            Q.online = !!(r && r.ok);
+        } catch (e) { Q.online = false; }
+        const el = document.getElementById('fr-sync'); if (el) el.innerHTML = syncText();
+    };
+    const syncText = () => Q.mode === 'demo' ? 'Demo mode. Nothing here is saved to the league.' : (Q.online ? 'Saved to the league.' : 'Saved on this device only. The league server is not set up yet, so other teams cannot see your choices.');
+
+    /* ---------- screen ---------- */
+    const demo = () => lsGet('lld_fr_demo_' + lid(), { results: [], ans: {}, tp: null, jp: null, stad: 1 });
+    const mineState = () => Q.mode === 'demo' ? demo() : (Q.saved[me()] || { ans: {}, tp: null, jp: null, stad: 1 });
+    const myResults = () => Q.mode === 'demo' ? demo().results : (Q.results[me()] || []);
+    function bar(label, v, color) { return `<div style="margin-top:10px;"><div style="display:flex; justify-content:space-between; font-size:calc(10px * var(--ts,1)); font-weight:900; text-transform:uppercase; letter-spacing:.5px; color:var(--text-dim);"><span>${label}</span><b style="color:#fff;">${Math.round(v)}</b></div><div style="height:8px; background:rgba(255,255,255,0.08); border-radius:5px; margin-top:4px; overflow:hidden;"><i style="display:block; height:100%; width:${clamp(v, 0, 100)}%; background:${color};"></i></div></div>`; }
+    const box = 'padding:12px; background:rgba(0,0,0,0.2); border:1px solid var(--card-border); border-radius:10px; margin-top:12px;';
+    const lab = 'font-size:calc(10px * var(--ts,1)); font-weight:900; text-transform:uppercase; letter-spacing:.5px; color:var(--text-dim);';
+    function leagueNets() {
+        const nets = {}, ids = Object.keys(Q.names); const mine = me();
+        ids.forEach(id => {
+            const st = id === mine ? mineState() : (Q.saved[id] || { ans: {} });
+            const S = FR.run(id === mine ? myResults() : (Q.results[id] || []), st.ans || {});
+            nets[id] = FR.derive(S, st);
+        });
+        return nets;
+    }
+    function numbers() {
+        const st = mineState(), S = FR.run(myResults(), st.ans || {}), D = FR.derive(S, st), nets = leagueNets(), mine = me();
+        const ids = Object.keys(nets).sort((a, b) => nets[b].fans - nets[a].fans), rank = ids.indexOf(mine) + 1;
+        const pay = FR.payouts(Object.keys(nets).reduce((o, k) => (o[k] = nets[k].net, o), {}));
+        const exp = S.stk < 0.7 ? 'Low (patient)' : S.stk < 1.2 ? 'Normal' : S.stk < 1.5 ? 'High' : 'Title or bust';
+        const stad = D.stad;
+        return `${bar('Fan happiness', D.fanHap, 'var(--accent-gold,#f59e0b)')}${bar('Player happiness', S.ply, '#5ecbb8')}
+        <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:calc(12px * var(--ts,1)); color:#fff; font-weight:800;">
+          <div><div style="${lab}">Fans</div>${D.fans}${rank ? ' <span style="color:var(--text-dim);">#' + rank + ' of ' + ids.length + '</span>' : ''}</div>
+          <div><div style="${lab}">Record</div>${S.wins}-${S.losses}</div>
+          <div><div style="${lab}">Expectations</div>${exp} <span style="color:var(--text-dim);">x${S.stk.toFixed(1)}</span></div></div>
+        <div style="${box}"><div style="${lab}">Prices</div>
+          <div style="margin-top:8px; font-size:calc(12px * var(--ts,1)); font-weight:800; color:#fff;">Ticket $${D.tp} <span style="color:var(--text-dim); font-weight:700;">fair price about $${D.fairT}</span></div>
+          <input id="fr-tp" type="range" min="40" max="200" step="1" value="${D.tp}" style="width:100%;">
+          <div style="margin-top:6px; font-size:calc(12px * var(--ts,1)); font-weight:800; color:#fff;">Jersey $${D.jp} <span style="color:var(--text-dim); font-weight:700;">fair price about $${D.fairJ}</span></div>
+          <input id="fr-jp" type="range" min="30" max="180" step="1" value="${D.jp}" style="width:100%;">
+          <div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim); line-height:1.5;">Prices above fair raise money and cost you fans (${sgn(D.priceTerm)} fan happiness right now). Prices below fair do the opposite.${D.sold ? ' <b style="color:#f59e0b;">Stadium sold out: a bigger stadium would earn more.</b>' : ''}</div></div>
+        <div style="${box}"><div style="${lab}">Money this season (estimate)</div>
+          <div style="margin-top:8px; display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-size:calc(12px * var(--ts,1)); color:#fff; font-weight:700;">
+            <span>Tickets (7 home games)</span><span>${money(D.gate)}</span><span>Jerseys</span><span>${money(D.jersey)}</span><span>Suites</span><span>${money(D.suites)}</span><span>Stadium loan</span><span>${D.cost ? '-' + money(D.cost) : '$0M'}</span>
+            <b>Net revenue</b><b>${money(D.net)}</b></div>
+          <div style="margin-top:8px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">Your share of the fan half of the payout right now: <b style="color:#fff;">$${Math.round(pay[mine] || 0)}</b> of $${FR.POOL_HALF}. Revenue only matters as payout, so teams stay close.</div></div>
+        <div style="${box}"><div style="${lab}">Stadium</div>
+          <div style="display:flex; gap:6px; margin-top:8px;">${FR.STADIUMS.map((s, i) => `<button type="button" class="fr-stad" data-i="${i + 1}" style="flex:1; padding:9px 4px; border-radius:8px; border:1px solid ${D.stad === s ? 'transparent' : 'var(--card-border)'}; background:${D.stad === s ? '#22c55e' : 'rgba(255,255,255,0.05)'}; color:${D.stad === s ? '#000' : '#fff'}; font-size:calc(11px * var(--ts,1)); font-weight:900; cursor:pointer;">${s.n}<br><span style="font-weight:700; font-size:calc(9px * var(--ts,1));">${(s.cap / 1000)}k seats${s.cost ? ' \u00B7 ' + money(s.cost) + '/yr' : ''}</span></button>`).join('')}</div>
+          <div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">Bigger stadiums add suites and fan happiness (${sgn(stad.fan)} now) but the loan comes out of revenue.</div></div>`;
+    }
+    function mediaBlock() {
+        const st = mineState(), S = FR.run(myResults(), st.ans || {}), P = FR.pending(S, st.ans || {});
+        let h = `<div style="${box}"><div style="${lab}">Media${P ? ' \u00B7 ' + esc(P.q.kind) : ''}</div>`;
+        if (P) {
+            h += `<div style="margin-top:8px; font-weight:800; color:#fff;">${esc(P.q.text)}</div><div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">` + P.q.a.map((a, i) => `<button type="button" class="fr-ans" data-w="${P.w}" data-i="${i}" style="text-align:left; padding:10px 12px; background:rgba(255,255,255,0.05); border:1px solid var(--card-border); border-radius:9px; color:#fff; cursor:pointer;"><div style="font-weight:900;">${esc(a.label)}</div><div style="font-size:calc(11px * var(--ts,1)); font-weight:700; color:var(--text-dim); line-height:1.5;">${esc(a.sub)}<br>${FR.nums(a.e)}</div></button>`).join('') + `<button type="button" class="fr-ans" data-w="${P.w}" data-i="-1" style="padding:9px; background:rgba(255,255,255,0.03); border:1px solid var(--card-border); border-radius:9px; color:#fff; font-weight:900; cursor:pointer;">No comment</button></div><div style="margin-top:8px; font-size:calc(10px * var(--ts,1)); color:var(--text-dim); line-height:1.5;">Expectations set how much every later win and loss moves fans and players. A promise pays off big if you keep it and costs more if you break it.</div>`;
+        } else h += `<div style="margin-top:8px; color:var(--text-dim); font-size:calc(12px * var(--ts,1));">No question right now. A new one comes after each game.</div>`;
+        if (S.bets.length) h += `<div style="margin-top:10px; ${lab}">Open promises</div>` + S.bets.map(b => `<div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); margin-top:4px;">\u2022 ${esc(b.label)} (${b.kind === 'season' ? 'decided after week ' + FR.REG : 'decided next game'})<br>Keep: ${FR.nums(b.win)} \u00B7 Break: ${FR.nums(b.lose)}</div>`).join('');
+        return h + '</div>';
+    }
+    function logBlock() {
+        const st = mineState(), S = FR.run(myResults(), st.ans || {});
+        return `<div style="${box}"><div style="${lab}">What has happened</div>` + (S.log.length ? S.log.slice(-12).reverse().map(l => `<div style="font-size:calc(11px * var(--ts,1)); color:#fff; margin-top:6px; line-height:1.45;">${esc(l.t)}</div>`).join('') : `<div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim);">Nothing yet. Results will appear here as games finish.</div>`) + '</div>';
+    }
+    function leagueBlock() {
+        const nets = leagueNets(), ids = Object.keys(nets); if (ids.length < 2) return '';
+        const pay = FR.payouts(Object.keys(nets).reduce((o, k) => (o[k] = nets[k].net, o), {})), mine = me();
+        return `<div style="${box}"><div style="${lab}">League fan table</div>` + ids.sort((a, b) => nets[b].fans - nets[a].fans).map((id, i) => `<div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-top:${i ? '1px solid var(--card-border)' : 'none'}; font-size:calc(12px * var(--ts,1)); font-weight:${id === mine ? 900 : 700}; color:${id === mine ? '#fff' : 'var(--text-dim)'};"><span>${i + 1}. ${esc(Q.names[id])}</span><span>${nets[id].fans} fans \u00B7 ${money(nets[id].net)} \u00B7 $${Math.round(pay[id])}</span></div>`).join('') + '</div>';
+    }
+    function render() {
+        const c = $('#franchise-content-container'); if (!c.length) return;
+        const demoOn = Q.mode === 'demo', can = (typeof lldLrCan === 'function') && lldLrCan();
+        c.html(`<div style="padding:12px 4px 30px;">
+          <div style="font-size:calc(16px * var(--ts,1)); font-weight:900; color:#fff;">Franchise</div>
+          <div style="font-size:calc(11px * var(--ts,1)); color:var(--text-dim); margin-top:2px;">${esc(Q.names[me()] || 'Your team')} \u00B7 fans, prices and what you tell the press</div>
+          <div id="fr-sync" style="font-size:calc(10px * var(--ts,1)); font-weight:700; color:#f59e0b; margin-top:6px;">${syncText()}</div>
+          <div id="fr-nums">${numbers()}</div><div id="fr-media">${mediaBlock()}</div>${leagueBlock()}<div id="fr-log">${logBlock()}</div>
+          <div style="${box}"><div style="${lab}">Try it before the season</div>
+            <div style="margin-top:6px; font-size:calc(11px * var(--ts,1)); color:var(--text-dim); line-height:1.5;">Demo mode plays made-up games on this device only, so you can see every number move. It never touches the league.</div>
+            <div style="display:flex; gap:8px; margin-top:8px;"><button type="button" id="fr-demo" style="flex:1; padding:10px; border-radius:8px; border:none; background:${demoOn ? '#22c55e' : 'var(--accent-blue)'}; color:${demoOn ? '#000' : '#fff'}; font-weight:900; font-size:calc(11px * var(--ts,1)); text-transform:uppercase; cursor:pointer;">${demoOn ? 'Demo on (tap to leave)' : 'Start demo'}</button>
+              ${demoOn ? `<button type="button" id="fr-demo-sim" style="flex:1; padding:10px; border-radius:8px; border:none; background:#5ecbb8; color:#06231d; font-weight:900; font-size:calc(11px * var(--ts,1)); text-transform:uppercase; cursor:pointer;">Sim next week</button><button type="button" id="fr-demo-reset" style="padding:10px 12px; border-radius:8px; border:1px solid var(--card-border); background:rgba(255,255,255,0.05); color:#fff; font-weight:900; font-size:calc(11px * var(--ts,1)); cursor:pointer;">Reset</button>` : ''}</div></div></div>`);
+    }
+    function refreshParts() { $('#fr-nums').html(numbers()); $('#fr-media').html(mediaBlock()); $('#fr-log').html(logBlock()); }
+    function persist(st) { if (Q.mode === 'demo') { lsSet('lld_fr_demo_' + lid(), st); } else FR.save(st); }
+    FR.open = async function () {
+        const c = $('#franchise-content-container'); if (!c.length) return;
+        if (!Q.loaded) { c.html('<div class="loading-indicator" style="padding:30px; text-align:center;">Loading Franchise\u2026</div>'); try { await FR.load(); } catch (e) { Q.loaded = true; } }
+        if (!Q.names[me()]) Q.names[me()] = 'Your team';
+        render();
+    };
+    window.lldFrOpen = FR.open;
+    let sliderT = null;
+    $(document).on('input', '#fr-tp, #fr-jp', function () {
+        const st = Object.assign({ ans: {}, stad: 1 }, mineState()), v = +this.value; if (this.id === 'fr-tp') st.tp = v; else st.jp = v;
+        if (Q.mode === 'demo') lsSet('lld_fr_demo_' + lid(), st); else Q.saved[me()] = st;
+        const keep = this.id; $('#fr-nums').html(numbers()); const el = document.getElementById(keep); if (el) el.focus();
+        clearTimeout(sliderT); sliderT = setTimeout(() => persist(st), 700);
+    });
+    $(document).on('click', '.fr-stad', function () { const st = Object.assign({ ans: {} }, mineState()); st.stad = +$(this).data('i'); if (Q.mode === 'demo') lsSet('lld_fr_demo_' + lid(), st); else Q.saved[me()] = st; refreshParts(); persist(st); });
+    $(document).on('click', '.fr-ans', function () {
+        const st = Object.assign({ ans: {}, stad: 1 }, mineState()); st.ans = Object.assign({}, st.ans); st.ans[String($(this).data('w'))] = +$(this).data('i');
+        if (Q.mode === 'demo') lsSet('lld_fr_demo_' + lid(), st); else Q.saved[me()] = st; refreshParts(); persist(st);
+    });
+    $(document).on('click', '#fr-demo', function () { Q.mode = Q.mode === 'demo' ? 'live' : 'demo'; render(); });
+    $(document).on('click', '#fr-demo-sim', function () {
+        const d = demo(), n = d.results.length; if (n >= FR.REG) return;
+        d.results = d.results.concat([{ w: n + 1, won: Math.random() < 0.5 }]); lsSet('lld_fr_demo_' + lid(), d); render();
+    });
+    $(document).on('click', '#fr-demo-reset', function () { try { localStorage.removeItem('lld_fr_demo_' + lid()); } catch (e) { } render(); });
+
+    /* ---------- the tab itself: added only when the commissioner has turned the layer on ---------- */
+    FR.install = function () {
+        try {
+            if (!(window.LLD && LLD.franchise && LLD.franchise.on)) return;
+            const bar = $('.league-tabs'); if (!bar.length) return;
+            if (!$('#tab-franchise').length) $('#tab-rules').after('<div id="tab-franchise" class="tab-content"><div id="franchise-content-container"></div></div>');
+            if (!bar.find('.tab-btn[onclick*="tab-franchise"]').length) bar.append('<button class="tab-btn" onclick="openMainTab(event, \'tab-franchise\')">Franchise</button>');
+        } catch (e) { console.warn('franchise tab', e); }
+    };
+    [900, 2500, 6000, 12000].forEach(t => setTimeout(FR.install, t));
 })();
